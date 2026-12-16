@@ -1164,7 +1164,7 @@ $('#svGo').addEventListener('click', async () => {
 
 /* ================= detail (full-screen view) ================= */
 const LANGS = ['Indonesian', 'Malay', 'Javanese and Sundanese (Latin)', 'English', 'Dutch', 'German', 'French', 'Spanish', 'Portuguese', 'Italian', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Polish', 'Czech', 'Slovak', 'Hungarian', 'Romanian', 'Turkish', 'Croatian', 'Slovenian', 'Latvian', 'Lithuanian', 'Esperanto'];
-const TABS = [['test', 'Test'], ['weights', 'Weights'], ['mockups', 'Mockups'], ['custom', 'Customize'], ['glyphs', 'Glyphs'], ['metrics', 'Metrics'], ['features', 'Features'], ['languages', 'Languages'], ['specs', 'Specs'], ['use', 'How to use'], ['license', 'License']];
+const TABS = [['test', 'Test'], ['weights', 'Weights'], ['lookup', 'Lookup'], ['mockups', 'Mockups'], ['custom', 'Customize'], ['glyphs', 'Glyphs'], ['metrics', 'Metrics'], ['features', 'Features'], ['languages', 'Languages'], ['specs', 'Specs'], ['use', 'How to use'], ['license', 'License']];
 let DET = null, disposeCustom;
 const detailObservers = [];
 function releaseDetail() {
@@ -1263,7 +1263,7 @@ function renderDetail(e) {
   showAll(e);
   const io = new IntersectionObserver(ents => { for (const en of ents) if (en.isIntersecting) { const k = en.target.dataset.sec; $$('.dnav [data-tab]').forEach(x => x.setAttribute('aria-current', x.dataset.tab === k)); } }, { root: $('#dscroll'), rootMargin: '-30% 0px -60% 0px' });
   $$('.dsec').forEach(s => io.observe(s));
-  detailObservers.push(io, Mockups.mount($('#dscroll'), e.family));
+  detailObservers.push(io, Lookup.mount($('#dscroll'), e.family), Mockups.mount($('#dscroll'), e.family));
 }
 function showAll(e) {
   const r = e.res, i = r.info, st = e.st, fam = famCSS(e), isMine = e.kind === 'mine', P = $('#dpanel');
@@ -1284,6 +1284,7 @@ function showAll(e) {
       <div class="cprev"><textarea id="cuArea" spellcheck="false" aria-label="Preview text" style="font-family:${fam}">${esc(e.name)}
 The quick brown fox jumps over the lazy dog.
 AaBbCcDdEe 0123456789</textarea></div></div>`,
+    lookup: Lookup.markup,
     mockups: () => `<div class="mkgrid2">${Mockups.markup()}</div>`,
     glyphs: () => `<p class="lede">${num(i.glyphCount)} glyphs, including ${i.alternates} alternates for lowercase letters. ${i.fromSamples ? `Written by hand: <b style="color:var(--ink)">${esc(i.sampleChars)}</b>.` : ''} Pick a character to see its measurements.</p>
       <div class="gwrap"><div>${glyphGroups(r).map(([t, a]) => `<div class="gsub">${t}</div><div class="ggrid">${a.map(c => `<button data-g="${esc(c)}" aria-pressed="false" style="font-family:${fam}" aria-label="Character ${esc(c)}">${esc(c)}</button>`).join('')}</div>`).join('')}</div><aside class="insp" id="insp" aria-live="polite"></aside></div>`,
