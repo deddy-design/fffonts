@@ -141,14 +141,17 @@ async function resolveMallow() {
   });
 }
 async function resolveBallpointe() {
-  if (!['localhost','127.0.0.1','[::1]',''].includes(location.hostname)) return;
+  // Resolve the same face files on every host, including Vercel.
   const e=PRESETS.find(p=>p.id==='ballpointe');
   const styles = await Promise.all(['Cursive','Print'].map(async style => {
     const family = 'Belmonte-' + style;
     const face = new FontFace(family, 'url("local-fonts/belmonte-' + style.toLowerCase() + '.woff2")');
     await face.load();
     return [style, face];
-  })).catch(()=>null);
+  })).catch(error=>{
+    console.warn('Ballpointe web fonts unavailable. Using the bundled FFFonts design.',error);
+    return null;
+  });
   if (!styles) return;
   Object.assign(e,{designer:'Typeheist',external:true,tags:['Ballpoint','Cursive + Print'],
     desc:'Textured ballpoint lettering by Typeheist. Try the connected Cursive hand or the more separated Print style.'});
