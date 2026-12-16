@@ -62,7 +62,67 @@ const Mockups = (() => {
     ctx.putImageData(pixels, x, y);
   }
 
-  function draw(canvas, image, family) {
+  // Map ink and paper separately. Keep photographic areas outside the prints intact.
+  function tone(ctx, key, p) {
+    const {width:w,height:h}=ctx.canvas;
+    const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+    const bg=rgb(p.color), ink=rgb(p.ink), accent=rgb(p.accent);
+    const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+    const dark=rgb(p.dark), light=rgb(p.light);
+    const shadow=dark[1]>80?mix(dark,[28,14,6],.53):dark;
+    const paper=mix(light,[255,255,255],.62);
+    function print(low,high,min,max,x=0,y=0,W=w,H=h,mask=null) {
+      const pixels=ctx.getImageData(x,y,W,H), data=pixels.data;
+      const lut=Array.from({length:256},(_,i)=>mix(low,high,Math.max(-.12,Math.min(1.12,(i-min)/(max-min)))));
+      for(let j=0,i=0;j<H;j++) for(let k=0;k<W;k++,i+=4){
+        if(mask && !mask(x+k,y+j)) continue;
+        const c=lut[(data[i]*3+data[i+1]*6+data[i+2]) / 10 | 0];
+        if(key==='shirt'){
+          const alpha=Math.max(0,Math.min(1,(202-data[i+1])/100));
+          for(let channel=0;channel<3;channel++) data[i+channel]+=(c[channel]-data[i+channel])*alpha;
+        } else {data[i]=c[0];data[i+1]=c[1];data[i+2]=c[2];}
+      }
+      ctx.putImageData(pixels,x,y);
+    }
+    switch(key) {
+      case 'coffee': print(ink,bg,35,242,166,246,404,404); break;
+      case 'basement':
+        print(ink,bg,6,118,43,168,312,601);
+        print(dark,paper,12,247,381,170,311,600); break;
+      case 'ambre':
+        print(dark,paper,25,255,137,96,473,815,(x,y)=>x<150||x>=597||y<109||y>=668);
+        break;
+      case 'arcto':
+        print(dark,paper,5,255,48,186,629,624,(x,y)=>
+          (x>=48+(y-203)*.06 && x<344+(y-187)*.06 && y>=204-(x-48)*.056 && y<795-(x-84)*.057) ||
+          (x>=380-(y-204)*.046 && x<676-(y-217)*.046 && y>=204+(x-380)*.045 && y<795+(x-353)*.047));
+        break;
+      case 'night': print(bg,ink,19,202,0,0,w,h,(x,y)=>x<430||x>=770||y<604||y>=996); break;
+      case 'brera': print(bg,ink,48,232); break;
+      case 'mallorca': print(ink,bg,26,108); break;
+      case 'buum':
+        print(dark,paper,0,235,0,0,w,h,(x,y)=>x<641-y*.36 || y>648+x*.365);
+        print(ink,bg,0,207,0,0,w,h,(x,y)=>x>=641-y*.36 && y<=648+x*.365);
+        break;
+      case 'agency': print(bg,ink,54,234); break;
+      case 'beans': print(bg,ink,29,220); break;
+      case 'cup': print(shadow,mix(light,accent,.12),10,255); break;
+      case 'shirt':
+        // Feather the fabric tint below the collar.
+        ctx.save();
+        ctx.globalCompositeOperation='source-atop';
+        const fabric=ctx.createLinearGradient(0,245,0,640);
+        fabric.addColorStop(0,'transparent');
+        fabric.addColorStop(1,'rgba('+light.join(',')+',.15)');
+        ctx.fillStyle=fabric;
+        ctx.fillRect(0,245,w,h-245);
+        ctx.restore();
+        print(shadow,[245,245,245],56,245,0,382,w,275);
+        break;
+    }
+  }
+
+  function draw(canvas, image, family, brand) {
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -162,7 +222,7 @@ const Mockups = (() => {
       case 'ambre':
         paper(ctx, 293, 564, 262, 104, (r,g) => g < 198);
         rect('#fff', 353, 668, 74, 55);
-        type('before', 420, 635, 216, 100, -5, '#531616');
+        type('before', 420, 635, 216, 100, -5, brand.dark);
         break;
       case 'coffee':
         paper(ctx, 172, 316, 393, 257, (r,g) => g < 211);
@@ -266,19 +326,20 @@ const Mockups = (() => {
         type('arcto',364,509,475,91,-24,'#38383b');
         break;
     }
+    tone(ctx,canvas.dataset.mockup,brand);
     canvas.dataset.family = family;
   }
 
   // Keep the photo order intact. A typographic print completes an odd row
   // without downloading another asset or duplicating a photograph.
-  function balanceGallery(grid, family) {
+  function balanceGallery(grid, family, brand) {
     const count = grid.querySelectorAll('[data-mockup]').length;
     const needed = count === 0 ? 2 : count % 2;
     const prints = grid.querySelectorAll('[data-print]');
     for (let i = needed; i < prints.length; i++) prints[i].remove();
     const editions = [
-      ['After hours', 'Music poster', '#242ed6', '#fff4d9', 'LATE NIGHT JAZZ', 'After', 'hours', 'FRIDAY     /     22:00'],
-      ['Slow mornings', 'Coffee label', '#f8e8be', '#6d2217', 'HOUSE BLEND', 'Slow', 'mornings', 'WHOLE BEAN     /     250 G']
+      ['After hours', 'Music poster', brand.color, brand.ink, 'LATE NIGHT JAZZ', 'After', 'hours', 'FRIDAY     /     22:00'],
+      ['Slow mornings', 'Coffee label', brand.ink, brand.color, 'HOUSE BLEND', 'Slow', 'mornings', 'WHOLE BEAN     /     250 G']
     ];
     for (let i = prints.length; i < needed; i++) {
       const [title, caption, bg, fg, top, first, second, bottom] = editions[i];
@@ -303,7 +364,7 @@ const Mockups = (() => {
     }
   }
 
-  function mount(root, family) {
+  function mount(root, family, brand) {
     const observer = new IntersectionObserver(entries => {
       for (const {target, isIntersecting} of entries) {
         if (!isIntersecting) continue;
@@ -311,12 +372,12 @@ const Mockups = (() => {
         const image = new Image();
         image.src = 'mockups/' + target.dataset.mockup + '.jpg';
         image.decode().then(() => {
-          if (target.isConnected) draw(target, image, family);
+          if (target.isConnected) draw(target, image, family, brand);
         }).catch(() => {
           if (!target.isConnected) return;
           const grid = target.closest('.mkgrid2');
           target.closest('figure').remove();
-          balanceGallery(grid, family);
+          balanceGallery(grid, family, brand);
         });
       }
     }, { root, rootMargin: '500px 0px' });

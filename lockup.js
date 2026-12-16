@@ -45,7 +45,6 @@ const Lockup = (() => {
   // and maximum ink bounds in the 960 × 1200 print coordinate system.
   const identities = {
     lunetta: {
-      paper: '#ffd1c1', ink: '#75172b',
       lines: [
         ['Dal 1962',480,108,230,53],
         ['Caffè',290,357,393,172,-12],
@@ -55,7 +54,6 @@ const Lockup = (() => {
       ]
     },
     mallow: {
-      paper: '#ffe68b', ink: '#183e30',
       lines: [
         ['Fresh daily',213,112,296,62], ['7am - 3pm',751,112,289,62],
         ['Mallow',480,375,829,242],
@@ -65,7 +63,6 @@ const Lockup = (() => {
       ]
     },
     rivet: {
-      paper: '#232220', ink: '#ff773f',
       lines: [
         ['RIVET',480,234,841,357],
         ['AUTO',195,554,264,100], ['SERVICE',195,673,264,100],
@@ -75,7 +72,6 @@ const Lockup = (() => {
       ]
     },
     ballpointe: {
-      paper: '#e2ff00', ink: '#141414',
       lines: [
         ['Typeheist',480,113,315,78],
         ['Ballpointe',480,562,869,365,-8],
@@ -84,7 +80,6 @@ const Lockup = (() => {
       ]
     },
     kobar: {
-      paper: '#fb4c2b', ink: '#241718',
       lines: [
         ['MOTOR SPORT',240,112,376,62], ['1986',793,112,194,62],
         ['Kobar',402,381,713,251,-13],
@@ -94,7 +89,6 @@ const Lockup = (() => {
       ]
     },
     tinta: {
-      paper: '#c2d2af', ink: '#153e32',
       lines: [
         ['LISBOA',480,112,274,64],
         ['Casa',353,373,570,243],
@@ -108,7 +102,7 @@ const Lockup = (() => {
   function wordmark({ type, p }) {
     const design = identities[p.id];
     if (design) {
-      for (const [text,x,y,w,h,angle] of design.lines) type(text,x,y,w,h,design.ink,angle);
+      for (const [text,x,y,w,h,angle] of design.lines) type(text,x,y,w,h,p.ink,angle);
       return;
     }
     const name = /[a-z0-9]/i.test(p.name) ? p.name : 'Handwriting';
@@ -118,8 +112,8 @@ const Lockup = (() => {
     type('Letters by hand', 480, 1082, 467, 65, p.ink);
   }
 
-  function alphabet({ type, rule }) {
-    const dark = '#211e1a';
+  function alphabet({ type, rule, p }) {
+    const dark = p.dark;
     type('A to Z', 480, 100, 500, 98, dark);
     rule(190, dark);
     ['ABCDEFG', 'HIJKLMN', 'OPQRST', 'UVWXYZ'].forEach((row,i) => {
@@ -206,11 +200,9 @@ const Lockup = (() => {
   }
 
   function mount(root, e, preset, cuts, buildWeight) {
-    const p = preset || { name: e.name, tags: ['Handwriting', 'Original'],
-      words: ['Written', 'by', 'hand.'], line: 'Every letter leaves a mark.',
-      color: '#642334', ink: '#ffedd1', accent: '#de7165' };
-    const identity = identities[p.id];
-    const papers = [identity?.paper || p.color, '#f5f1e7', p.ink, p.color];
+    const p = preset, identity = identities[p.id];
+    const tint = 'color-mix(in srgb, '+p.light+' 66%, white)';
+    const papers = [p.color, tint, p.ink, p.color];
     const title = root.querySelector('#ds-lockup [data-print-index="0"]');
     if (title && identity) title.alt = identity.lines.map(line => line[0]).join(', ');
     const urls = new Map();

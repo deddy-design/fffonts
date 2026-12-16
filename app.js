@@ -154,7 +154,7 @@ async function ensureFull(e) {
 /* ================= samples ================= */
 const S = { samples: {}, rows: { up: ['H', 'O', 'A'], low: ['n', 'o', 'a'], dig: [] }, pen: 'pulpen', nib: 'round', ink: 'smooth', base: 'print', over: {}, alts: true, editingId: null, ver: 0 };
 const INKC = { rough: '1', grain: 'g', dry: 'd', blot: 'b', ball: 'p', chalk: 'c', dots: 't', bristle: 's', spray: 'y' }, INKD = Object.fromEntries(Object.entries(INKC).map(([k, v]) => [v, k]));
-const encStroke = s => s.w + (s.n && s.n !== 'round' || s.r ? ',' + (s.n || 'round') + ',' + (INKC[s.r] || '0') : '') + '|' + s.pts.map(p => Math.round(p[0]) + ',' + Math.round(p[1])).join(' ');
+const encStroke = s => s.w + (s.n && s.n !== 'round' || s.r ? ',' + (s.n || 'round') + ',' + (INKC[s.r] || '0') : '') + '|' + s.pts.map(p => Math.round(p[0]) + ',' + Math.round(p[1]) + (p[2]==null?'':','+p[2].toFixed(3))).join(' ');
 const decStroke = t => { const [h, d] = t.split('|'), [w, n, r] = h.split(','); return { w: +w, n: n || 'round', r: INKD[r] || '', pts: (d || '').split(' ').filter(Boolean).map(q => q.split(',').map(Number)) }; };
 function serSamples(samples) {
   const o = {};
@@ -174,9 +174,9 @@ async function deserSamples(o) {
 }
 function pngToCanvas(url) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.onerror = rej; im.src = url; }); }
 const hsh = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
-function stampPath(ctx, s, k) { const ink = s.r === true ? 'rough' : s.r || ''; TK.inkStroke(ctx, s.pts.map(p => [p[0] * k, p[1] * k]), s.w * k, s.n || 'round', ink, s.pts.length); }
+function stampPath(ctx, s, k) { const ink = s.r === true ? 'rough' : s.r || ''; TK.inkStroke(ctx, s.pts.map(p => [p[0] * k, p[1] * k,p[2]]), s.w * k, s.n || 'round', ink, s.pts.length); }
 function strokePath(ctx, s, k) {
-  if ((s.n && s.n !== 'round') || s.r) return stampPath(ctx, s, k);
+  if ((s.n && s.n !== 'round') || s.r || s.pts.some(p=>p[2]!=null)) return stampPath(ctx, s, k);
   const P = s.pts; ctx.lineWidth = s.w * k;
   if (P.length === 1 || (P.length === 2 && Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) < 1)) { ctx.beginPath(); ctx.arc(P[0][0] * k, P[0][1] * k, s.w * k / 2, 0, 7); ctx.fill(); return; }
   ctx.beginPath(); ctx.moveTo(P[0][0] * k, P[0][1] * k);
@@ -392,7 +392,11 @@ function stepLetter(d) { const all = allLetters(), i = all.indexOf(activeLetter(
 (function bindPad() {
   const el = $('#pad'), cv = el.querySelector('canvas'); let cur = null, raf = 0;
   let rect, pointer;
-  const pt = e => { const r = rect; return [(e.clientX - r.left) / r.width * CW, (e.clientY - r.top) / r.height * CH]; };
+  const pt = e => {
+    const p = [(e.clientX-rect.left)/rect.width*CW, (e.clientY-rect.top)/rect.height*CH];
+    if (e.pointerType === 'pen' && e.pressure > 0) p.push(e.pressure);
+    return p;
+  };
   cv.addEventListener('pointerdown', e => {
     if (cur || e.button > 0) return;
     const ch = el.dataset.ch;
@@ -964,7 +968,7 @@ function renderRight() {
   const stat = (ic, v, l) => `<div class="stat">${icon(ic, 16)}<b>${v}</b><span>${l}</span></div>`;
   $('#rInfo').innerHTML = i ? `${preset ? `<div class="sec"><p class="pdesc">${esc(preset.desc)}</p></div>` : ''}<div class="sec"><div class="stats">${stat('grid', num(i.glyphCount), CUR === 'draft' && !draft.full ? 'glyphs in preview' : 'glyphs')}${stat('kern', num(i.kernPairs), 'kerning pairs')}${stat('shuffle', i.alternates, 'alternates')}${stat('globe', '25', 'languages')}</div></div>
     ${i.fromSamples ? `<div class="sec"><div class="sh">Written by hand <span>${i.fromSamples} letters</span></div><div class="handchips">${[...i.sampleChars].map(c => `<span>${esc(c)}</span>`).join('')}</div></div>` : ''}
-    ${i.hand ? `<div class="sec"><div class="sh">How you write <span>used for every other letter</span></div><div class="htraits">${[['Vertical lines', i.hand.bowV ? `bowed ${i.hand.bowV > 0 ? 'right' : 'left'} ${Math.round(Math.abs(i.hand.bowV) * 100)}%` : 'straight'], ['Horizontal lines', i.hand.tilt ? `${i.hand.tilt > 0 ? 'rising' : 'falling'} ${Math.abs(i.hand.tilt)}°` : 'level'], ['Curves', i.hand.corner > .5 ? 'angular, with corners' : i.hand.corner < .2 ? 'very smooth' : 'smooth'], ['Loops', i.hand.gap > .02 ? 'left slightly open' : 'closed'], ['Line jitter', i.hand.jitter > .006 ? 'shaky' : i.hand.jitter > .002 ? 'a little' : 'steady']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></div>` : ''}
+    ${i.hand ? `<div class="sec"><div class="sh">How you write <span>used for every other letter</span></div><div class="htraits">${[['Stroke contrast', i.hand.weights && i.hand.variable ? 'varies by direction' : 'even'], ...(i.hand.force ? [['Pressure','from stylus']] : []), ['Vertical lines', i.hand.bowV ? `bowed ${i.hand.bowV > 0 ? 'right' : 'left'} ${Math.round(Math.abs(i.hand.bowV) * 100)}%` : 'straight'], ['Horizontal lines', i.hand.tilt ? `${i.hand.tilt > 0 ? 'rising' : 'falling'} ${Math.abs(i.hand.tilt)}°` : 'level'], ['Curves', i.hand.corner > .5 ? 'angular, with corners' : i.hand.corner < .2 ? 'very smooth' : 'smooth'], ['Loops', i.hand.ring ? 'from your sample' : i.hand.gap > .02 ? 'left slightly open' : 'closed'], ['Line jitter', i.hand.jitter > .006 ? 'shaky' : i.hand.jitter > .002 ? 'a little' : 'steady']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></div>` : ''}
     ${i.derivedChars ? `<div class="sec"><div class="sh">Rebuilt from your strokes <span>${i.derivedChars.length} letters</span></div><p class="pdesc" style="margin-bottom:8px">Cut and reassembled from your own stems, bowls and arches, so they share your anatomy.</p><div class="handchips">${[...i.derivedChars].map(c => `<span>${esc(c)}</span>`).join('')}</div></div>` : ''}
     <div class="sec"><div class="stack">${CUR === 'draft' ? `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details page</button><button class="pill" data-act="save">${icon('save', 15)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details</button><button class="pill" data-act="pdf">${icon('book', 15)}PDF guide</button>`}<button class="pill" data-act="otf">${icon('download', 15)}Download .otf</button></div>${CUR === 'draft' ? `<p class="muted" style="font-size:11.5px">The preview holds the basic set. Saving or exporting builds the full font with accents.</p>` : ''}</div>` : `<div class="sec"><div class="locked">Preparing font…</div></div>`;
 }
@@ -1032,15 +1036,23 @@ addEventListener('resize', () => { if (!isNarrow()) { closePanels(); $('#closeL'
 $('#openL').addEventListener('click', () => openPanel('left')); $('#openR').addEventListener('click', () => openPanel('right'));
 $('#closeL').addEventListener('click', closePanels); $('#closeR').addEventListener('click', closePanels);
 
+// Sample canvases are replaced on each edit. Slider changes reuse their analysis.
+let analysisCache;
 function styleFor(smp, base, over, alts, meta) {
-  const semi = base === 'semi', st = { ...TK.analyze(smp, semi ? 'script' : base) };
+  const semi = base === 'semi', mode = semi ? 'script' : base;
+  if (analysisCache?.mode !== mode || analysisCache.samples.length !== smp.length ||
+      smp.some(({ch,img,src},i) => {
+        const old=analysisCache.samples[i];
+        return old.img!==img || old.ch!==ch || old.src!==src;
+      })) analysisCache = {mode, samples:smp, style:TK.analyze(smp,mode)};
+  const st = { ...analysisCache.style };
   if (semi) st.join = 'semi';
-  if (st.base === 'script') st.slant = Math.max(st.slant || 0, semi ? 0.1 : 0.24); // joined hands lean forward, the way they're taught
+  if (!st.hand && st.base === 'script') st.slant = Math.max(st.slant || 0, semi ? 0.1 : 0.24); // joined hands lean forward, the way they're taught
   for (const k of Object.keys(over || {})) if (over[k] != null && TUNE.some(t => t.k === k)) st[k] = over[k];
   st.alts = alts !== false; st.seed = 'tulisku';
-  st.nib = meta.nib && meta.nib !== 'round' ? meta.nib : undefined;
-  st.ink = meta.ink && meta.ink !== 'smooth' ? meta.ink : undefined; st.nib = meta.nib && meta.nib !== 'round' ? meta.nib : undefined;
-  const inkTex = { grain: .1, rough: .2, dry: .2, blot: .05, chalk: .25, ball: .04 }[meta.ink]; if (inkTex && !(over && over.texture != null)) st.texture = Math.max(st.texture || 0, inkTex);
+  st.nib ||= meta.nib || 'round';
+  st.ink ||= meta.ink || 'smooth';
+  const inkTex = { grain: .1, rough: .2, dry: .2, blot: .05, chalk: .25, ball: .04 }[st.ink]; if (inkTex && !(over && over.texture != null)) st.texture = Math.max(st.texture || 0, inkTex);
   st.family = meta.name || 'My Font'; st.designer = meta.designer || 'FFFonts'; st.description = meta.desc || '';
   return st;
 }
@@ -1479,7 +1491,7 @@ async function showDetail(id) {
   if (location.hash.slice(1) !== 'font-' + id) return;
   DET = e; renderDetail(e); $('#dBack').focus({ preventScroll: true });
 }
-function headBg(e) { const C = COVER[e.id]; return C ? { bg: C.bg, ink: C.ink } : { bg: e.color || '#e7f7d2', ink: '#141414' }; }
+function headBg(e) { return { bg: PAT[e.id] || e.color || '#e7f7d2', ink: INK[e.id] || '#141414' }; }
 function makeMyVersion(e) {
   if (!newFont('Start a new draft inspired by ' + e.name + '? This replaces your current draft. Saved fonts will stay available.')) return;
   closeDetail();
@@ -1569,7 +1581,13 @@ function renderDetail(e) {
   detailObservers.push({ disconnect() { scroll.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); } });
   if (requestedSection?.id === e.id) goTab(requestedSection.section);
   requestedSection = null;
-  detailObservers.push(io, Lockup.mount($('#dscroll'), e, PRESETS.find(p => p.id === e.id), WEIGHTS, buildWeight), Mockups.mount($('#dscroll'), e.family));
+  const {bg, ink} = headBg(e);
+  const brightness = hex => .2126*parseInt(hex.slice(1,3),16) + .7152*parseInt(hex.slice(3,5),16) + .0722*parseInt(hex.slice(5),16);
+  const [dark, light] = brightness(bg)<brightness(ink) ? [bg,ink] : [ink,bg];
+  const preset = PRESETS.find(p => p.id === e.id);
+  const brand = {dark, light, name:e.name, color:bg, ink, accent:bg,
+    words:['Written','by','hand.'], line:'Every letter leaves a mark.', ...preset};
+  detailObservers.push(io, Lockup.mount($('#dscroll'), e, brand, WEIGHTS, buildWeight), Mockups.mount($('#dscroll'), e.family, brand));
 }
 function showAll(e, sectionsList) {
   const r = e.res, i = r?.info, st = e.st, fam = famCSS(e), isMine = e.kind === 'mine', P = $('#dpanel');

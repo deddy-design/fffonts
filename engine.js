@@ -162,11 +162,30 @@ const NIBP = {
   brush: { rx: .55, ry: .55, rot: 0, taper: .45, speed: 1 }, pointed: { rx: .5, ry: .5, rot: 0, taper: .3, down: 1 },
 };
 const hs = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
-function inkStroke(ctx, P, w, nibId, ink, seed = 0) { // P: points in canvas px, w: pen width in px
+function inkStroke(ctx, P, w, nibId, ink, seed = 0, hand = null) { // P: points in canvas px, w: pen width in px
   const nb = NIBP[nibId] || NIBP.round, step = Math.max(.5, w * .08);
   const pts = [], raw = [];
-  for (let i = 0; i < P.length; i++) { const q = P[i]; if (!i) { pts.push(q); raw.push(w); continue; } const p0 = P[i - 1], d = Math.hypot(q[0] - p0[0], q[1] - p0[1]), n = Math.max(1, Math.ceil(d / step)); for (let j = 1; j <= n; j++) { pts.push([p0[0] + (q[0] - p0[0]) * j / n, p0[1] + (q[1] - p0[1]) * j / n]); raw.push(d); } }
+  for (let i = 0; i < P.length; i++) { const q = P[i]; if (!i) { pts.push(q); raw.push(w); continue; } const p0 = P[i - 1], d = Math.hypot(q[0] - p0[0], q[1] - p0[1]), n = Math.max(1, Math.ceil(d / step)); for (let j = 1; j <= n; j++) { pts.push([p0[0] + (q[0] - p0[0]) * j / n, p0[1] + (q[1] - p0[1]) * j / n, (p0[2]??.5)+((q[2]??.5)-(p0[2]??.5))*j/n]); raw.push(d); } }
   const N = pts.length, f = new Float32Array(N).fill(1);
+  let envelope, reverse=false;
+  if(hand?.force && N>2){
+    const dx=pts[N-1][0]-pts[0][0],dy=pts[N-1][1]-pts[0][1];
+    let length=0;
+    for(let j=1;j<N;j++) length+=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]);
+    const kind=Math.hypot(dx,dy)<length*.75?'curve':direction(dx,dy);
+    envelope=hand.force[kind] || hand.force.all;
+    reverse=kind!=='curve' && (kind==='v'?dy:dx)<0;
+  }
+  for (let i=0;i<N;i++) {
+    f[i] *= .4+1.2*(pts[i][2]??.5);
+    if (!hand || N<3) continue;
+    if (envelope) f[i] *= profileAt(envelope,reverse ? 1-i/(N-1) : i/(N-1));
+    if (nb===NIBP.round && hand.weights) {
+      const a=pts[Math.max(i-3,0)], b=pts[Math.min(i+3,N-1)];
+      const t=(Math.atan2(b[1]-a[1],b[0]-a[0])*8/Math.PI+8)%8, j=Math.floor(t);
+      f[i] *= hand.weights[j]+(hand.weights[(j+1)%8]-hand.weights[j])*(t-j);
+    }
+  }
   if (nb.taper) for (let i = 0; i < N; i++) { const t = N > 1 ? i / (N - 1) : .5, e = Math.min(1, Math.min(t, 1 - t) / nb.taper); f[i] *= .22 + .78 * Math.sqrt(e); }
   if (nb.speed) for (let i = 0; i < N; i++) f[i] *= Math.max(.5, Math.min(1.15, 1.25 - raw[i] / (w * 1.6)));
   if (nb.down) for (let i = 0; i < N; i++) { const a = pts[Math.max(0, i - 2)], b = pts[Math.min(N - 1, i + 2)], dy = b[1] - a[1], L = Math.hypot(b[0] - a[0], dy) || 1; f[i] *= .5 + .6 * Math.max(0, dy / L); }
@@ -315,7 +334,7 @@ function renderOps(ops, opt = {}) {
       for (const s of o.strokes) {
         const P = s.map(p => [(p[0] - x0) * RS + pad, (y1 - p[1]) * RS + pad]);
         let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
-        if (nib || inkT) { inkStroke(ctx, P, lw, nib || 'round', inkT, (opt.seed || 0) % 997 + si++); continue; }
+        if (nib || inkT || opt.hand?.variable) { inkStroke(ctx, P, lw, nib || 'round', inkT, (opt.seed || 0) % 997 + si++, opt.hand); continue; }
         if (len < 0.5) { ctx.beginPath(); ctx.arc(P[0][0], P[0][1], o.pen * RS / 2, 0, Math.PI * 2); ctx.fill(); continue; }
         ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.stroke();
       }
@@ -408,6 +427,156 @@ function rdpIdx(P, eps, a = 0, b = P.length - 1, out = null) {
   return out;
 }
 const medianOr = (a, d) => a.length ? median(a) : d;
+// Store small, scale-independent profiles. Paths use canvas coordinates here.
+function profileAt(values, t) {
+  const x = clamp(t, 0, 1) * (values.length - 1), i = Math.floor(x);
+  return values[i] + (values[Math.min(i + 1, values.length - 1)] - values[i]) * (x - i);
+}
+function direction(dx, dy) {
+  return Math.abs(dx) < .52 * Math.abs(dy) ? 'v' : Math.abs(dy) < .52 * Math.abs(dx) ? 'h' : dx * dy > 0 ? 'fall' : 'rise';
+}
+function penProfile(samples, st) {
+  const runs = {}, loops = [], widths = Array.from({length: 8}, () => []);
+  const pressure = {}, toolWidths = [], tools = new Map(), grain = [], tremor = [];
+  function add(kind, points, length) {
+    const P = points.slice().sort((a,b) => a[0]-b[0]);
+    let j = 1;
+    const wave = Array.from({length: 25}, (_,i) => {
+      const t = i/24;
+      while (j < P.length-1 && P[j][0] < t) j++;
+      const a = P[j-1], b = P[j];
+      return clamp(a[1]+(b[1]-a[1])*clamp((t-a[0])/(b[0]-a[0] || 1),0,1),-.085,.085);
+    });
+    wave[0] = wave[24] = 0;
+    (runs[kind] ||= []).push({wave,length});
+    tremor.push(Math.sqrt(wave.slice(1,-1).reduce((s,v,i)=>s+(v-(wave[i]+wave[i+2])/2)**2,0)/23));
+  }
+  for (const s of samples) {
+    const scale = st.groups[s.src || 'x'].s || CAP/s._st.h;
+    for (const k of s.strokes || []) {
+      const P = k.pts;
+      if (P.length < 2) continue;
+      if(k.w>0) toolWidths.push(k.w*scale*median(P.map(p=>.4+1.2*(p[2]??.5))));
+      if(P.some(p=>p[2]!=null)){
+        const values=P.map(p=>.4+1.2*(p[2]??.5)), mid=median(values);
+        // Use distance instead of event count so a pause doesn't widen a letter.
+        const arc=[0];
+        for(let i=1;i<P.length;i++) arc.push(arc[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+        const dx=P[P.length-1][0]-P[0][0],dy=P[P.length-1][1]-P[0][1];
+        const length=arc[arc.length-1], kind=Math.hypot(dx,dy)<length*.75?'curve':direction(dx,dy);
+        let j=1;
+        const envelope=Array.from({length:17},(_,i)=>{
+          const pos=i*length/16;
+          while(j<arc.length-1 && arc[j]<pos) j++;
+          const t=(pos-arc[j-1])/(arc[j]-arc[j-1]||1);
+          return (values[j-1]+t*(values[j]-values[j-1]))/mid;
+        });
+        if(kind!=='curve' && (kind==='v'?dy:dx)<0) envelope.reverse();
+        (pressure[kind] ||= []).push(envelope);
+      }
+      const key = (k.n || 'round') + ':' + (k.r || 'smooth');
+      // Split at the farthest point when the endpoints coincide.
+      const last=P[P.length-1], eps=Math.max(2,s._st.h*.065);
+      let I=rdpIdx(P,eps);
+      if(Math.hypot(last[0]-P[0][0],last[1]-P[0][1])<eps){
+        let far=0,dist=0;
+        P.forEach(([x,y],i)=>{const d=Math.hypot(x-P[0][0],y-P[0][1]);if(d>dist){far=i;dist=d;}});
+        if(far && far<P.length-1) I=rdpIdx(P,eps,0,far).concat(rdpIdx(P,eps,far,P.length-1,[far]).slice(1));
+      }
+      for (let j=1;j<I.length;j++) {
+        const a=P[I[j-1]], b=P[I[j]], dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy);
+        tools.set(key,(tools.get(key)||0)+L*scale);
+        if ('Oo0'.includes(s.ch) || L < .34*s._st.h || I[j]-I[j-1]<3) continue;
+        const kind=direction(dx,dy), sign=Math.sign(kind==='v'?dy:dx);
+        add(kind,P.slice(I[j-1],I[j]+1).map(([x,y])=>{
+          const t=((x-a[0])*dx+(y-a[1])*dy)/(L*L);
+          return [sign>0?t:1-t,sign*((y-a[1])*dx-(x-a[0])*dy)/(L*L)];
+        }), L*scale);
+      }
+    }
+    const {m,W,H}=imgMask(s.img), pen=s._st.pen;
+    // Measure local thickness across the stroke, excluding intersections.
+    // Pair opposite edges along four axes, keeping only near-normal cuts.
+    const at=(x,y)=>x>=0&&x<W&&y>=0&&y<H&&m[y*W+x];
+    for (let y=1;y<H-1;y++) for(let x=1;x<W-1;x++) {
+      if (!at(x,y) || (at(x+1,y)&&at(x-1,y)&&at(x,y-1)&&at(x,y+1))) continue;
+      let u=0,v=0;
+      const r=clamp(Math.round(pen*.4),2,9);
+      for(let a=-r;a<=r;a++) for(let b=-r;b<=r;b++) if(at(x+a,y+b)){u+=a;v+=b;}
+      const l=Math.hypot(u,v); if(!l) continue;
+      u/=l; v/=l;
+      let d=1;
+      while(d<pen*2.6 && at(Math.round(x+d*u),Math.round(y+d*v))) d++;
+      if(d>=pen*2.6 || d<pen*.26) continue;
+      const angle=Math.atan2(u,-v);
+      widths[(Math.round(angle*8/Math.PI)+8)%8].push(d*scale);
+    }
+    if (!s.strokes?.length && pen>=4) {
+      let rough=0,total=0;
+      for(const line of trace(m,W,H)) {
+        const len=q=>q.reduce((n,p,i)=>n+Math.hypot(p[0]-q[(i+1)%q.length][0],p[1]-q[(i+1)%q.length][1]),0);
+        if(line.length>20){rough+=len(rdp(line,.8));total+=len(rdp(line,Math.max(1,pen*.18)));}
+      }
+      if(total) grain.push(clamp((rough/total-1.02)*1.6,0,.48));
+      // Follow uninterrupted stems and bars in imported handwriting.
+      for(const vertical of [true,false]) {
+        let path=[];
+        const end=vertical?H:W, cross=vertical?W:H;
+        const flush=()=>{
+          const L=path.length-1;
+          if(L>Math.max(10,s._st.h*.34)){
+            const points=path.map((x,i)=>[i/L,(vertical?-1:1)*(x-path[0]-(path[L]-path[0])*i/L)/L]);
+            if(points.every(p=>Math.abs(p[1])<.09)) add(vertical?'v':'h',points,L*scale);
+          }
+          path=[];
+        };
+        for(let i=1;i<end;i++){
+          let best,delta=Infinity;
+          for(let j=1;j<cross;j++){
+            const start=j;
+            while(j<cross && (vertical?at(j,i):at(i,j))) j++;
+            if(j-start<pen*.4 || j-start>pen*1.9) continue;
+            const center=(start+j)/2, diff=path.length?Math.abs(center-path[path.length-1]):0;
+            if(diff<delta){delta=diff;best=center;}
+          }
+          if(delta>Math.max(2,pen*.28)) flush();
+          if(best!=null) path.push(best);
+        }
+        flush();
+      }
+    }
+    if(!'Oo0'.includes(s.ch)) continue;
+    // Sample the actual middle of the ink ring after removing slant.
+    const {left,top,w,h,slant}=s._st, cx=left+1+w/2, cy=top+1+h/2;
+    const ring=Array.from({length:40},(_,i)=>{
+      const a=i*Math.PI/20, dy=Math.sin(a)*h/2, dx=Math.cos(a)*w/2-clamp(slant,-.5,.5)*dy;
+      let sum=0,count=0;
+      for(let j=32;j<=144;j++) if(at(Math.round(cx+dx*j/100),Math.round(cy+dy*j/100))){sum+=j/100;count++;}
+      return count?sum/count:NaN;
+    });
+    const radius=median(ring);
+    if(radius>.45 && ring.filter(Number.isFinite).length>=32) loops.push(ring.map(v=>clamp((v||radius)/radius-1,-.22,.22)));
+  }
+  const paths={};
+  for(const [kind,list] of Object.entries(runs)){
+    list.sort((a,b)=>b.length-a.length);
+    paths[kind]=list.slice(0,4).map(r=>r.wave);
+  }
+  const values=widths.map(a=>a.length>=5?median(a):NaN), typical=median(values);
+  const weights=values.map((v,i)=>{
+    if(!Number.isFinite(v)) v=median([values[(i+7)%8],values[(i+1)%8]]);
+    return Number.isFinite(v)?clamp(v/typical,.38,1.85):1;
+  });
+  const ring=loops.length?loops[0].map((_,i)=>median(loops.map(r=>r[i]))):null;
+  const tool=[...tools].sort((a,b)=>b[1]-a[1])[0]?.[0].split(':');
+  const all=Object.values(pressure).flat();
+  const force=all.length?{}:null;
+  if(force) for(const [key,group] of Object.entries({...pressure,all})) {
+    force[key]=group[0].map((_,i)=>clamp(median(group.map(p=>p[i])),.45,1.55));
+  }
+  return {paths,ring,weights,tool,force,toolWidth:medianOr(toolWidths,0),grain:medianOr(grain,0),tremor:medianOr(tremor,0)};
+}
+
 function handStyle(samples) {
   const bowV = [], bowH = [], tilt = [], jit = [], gaps = [], turnS = [], turnT = [], ends = [], sharpA = [];
   let n = 0;
@@ -450,12 +619,24 @@ function handStyle(samples) {
   return H;
 }
 /* reshape a skeleton stroke (font units, y up) with the writer's traits */
-function handShape(s, H, size) {
+function handShape(s, H, size, index, slant, ch) {
   const closed = s.length > 3 && Math.hypot(s[0][0] - s[s.length - 1][0], s[0][1] - s[s.length - 1][1]) < 2;
   let p = s;
   // corners: angular writers get polygonal curves, smooth writers get extra smoothing
-  if (H.corner > .5) { const eps = clamp(size / 2 * (1 - Math.cos((H.turn || .8) / 2)) * (.6 + .8 * (H.corner - .5)), size * .01, size * .09); p = rdpIdx(p, eps).map(i => p[i]); if (closed && p.length > 2) p[p.length - 1] = p[0]; }
+  if (H.corner > .5 && s.length>1) { const eps = clamp(size / 2 * (1 - Math.cos((H.turn || .8) / 2)) * (.6 + .8 * (H.corner - .5)), size * .01, size * .09); p = rdpIdx(p, eps).map(i => p[i]); if (closed && p.length > 2) p[p.length - 1] = p[0]; }
   else p = chaikin(p, H.corner < .2 ? 3 : 2);
+  // Transfer asymmetry from round counters to open and closed bowls.
+  if(H.ring && p.length>=5 && (closed || 'BCDGOPQRabcdegopqs0689'.includes(ch))){
+    const X=p.map(([x,y])=>x-y*slant), Y=p.map(q=>q[1]);
+    const w=Math.max(...X)-Math.min(...X),h=Math.max(...Y)-Math.min(...Y);
+    const cx=Math.min(...X)+w/2,cy=Math.min(...Y)+h/2;
+    if(w>size*.2 && h>size*.22) p=p.map(([x,y],i)=>{
+      const dx=X[i]-cx,dy=y-cy;
+      const t=(Math.atan2(-dy/h,dx/w)*20/Math.PI+40)%40,j=Math.floor(t);
+      const d=(H.ring[j]+(H.ring[(j+1)%40]-H.ring[j])*(t-j))*(closed ? .9 : .55);
+      return [x+(dx+slant*dy)*d,y+dy*d];
+    });
+  }
   // straight runs: bow and tilt
   const out = [p[0]];
   for (let i = 1; i < p.length; i++) {
@@ -464,7 +645,14 @@ function handShape(s, H, size) {
     const vert = Math.abs(dx) < .45 * Math.abs(dy), hor = Math.abs(dy) < .45 * Math.abs(dx);
     if (len > size * .22 && hor && H.tilt) { const r = H.tilt * Math.PI / 180 * Math.sign(dx || 1); b = [a[0] + dx * Math.cos(r) - dy * Math.sin(r), a[1] + dx * Math.sin(r) + dy * Math.cos(r)]; }
     const bow = len > size * .22 ? (vert ? H.bowV : hor ? H.bowH : 0) : 0;
-    if (bow) { const m = Math.max(3, Math.round(len / 40)); for (let j = 1; j < m; j++) { const t = j / m, f = 4 * t * (1 - t) * bow * len; out.push([a[0] + (b[0] - a[0]) * t + (vert ? f : 0), a[1] + (b[1] - a[1]) * t + (hor ? f : 0)]); } }
+    const kind=direction(dx,-dy), paths=H.paths?.[kind];
+    if (paths && len>size*.21) {
+      const wave=paths[index%paths.length], sign=Math.sign(kind==='v'?-dy:dx);
+      for(let j=1;j<24;j++){
+        const t=j/24, d=sign*wave[sign>0?j:24-j];
+        out.push([a[0]+(b[0]-a[0])*t+dy*d,a[1]+(b[1]-a[1])*t-dx*d]);
+      }
+    } else if (bow) { const m = Math.max(3, Math.round(len / 40)); for (let j = 1; j < m; j++) { const t = j / m, f = 4 * t * (1 - t) * bow * len; out.push([a[0] + (b[0] - a[0]) * t + (vert ? f : 0), a[1] + (b[1] - a[1]) * t + (hor ? f : 0)]); } }
     out.push(b);
   }
   p = out;
@@ -508,8 +696,20 @@ function analyze(samples, base = 'print') {
   }
   st.slant = +clamp(fin(median(ds), 0), -0.3, 0.55).toFixed(3);
   st.width = +clamp(fin(median(ws), 1), 0.65, 1.6).toFixed(3);
-  st.hand = handStyle(samples);
-  if (st.hand && st.hand.jitter) st.wobble = +clamp(st.hand.jitter * 26, .05, 1).toFixed(2);
+  if (good.length) {
+    const profile = penProfile(good,st);
+    const traits = handStyle(good);
+    st.hand = {bowV:0,bowH:0,tilt:0,corner:.3,gap:0,jitter:profile.tremor,...traits,...profile};
+    st.hand.variable = !!profile.force || profile.weights.some(v=>Math.abs(v-1)>.09);
+    if (profile.tool) {
+      [st.nib,st.ink]=profile.tool;
+      // The physical nib already provides contrast and taper. Use its original
+      // diameter so thin strokes are not thinned a second time.
+      if (st.nib!=='round' && profile.toolWidth) st.pen=Math.round(clamp(profile.toolWidth,14,180));
+    }
+    st.texture=profile.grain;
+    st.wobble=+clamp(Math.max(st.hand.jitter,profile.tremor)*18,0,1).toFixed(2);
+  }
   st.detected = { pen: st.pen, slant: st.slant, width: st.width, wobble: st.wobble };
   return st;
 }
@@ -704,9 +904,9 @@ function build(samples, st, opt = {}) {
     }
     const sk = letterPath(ch, st) || skelStrokes(ch, st, { ...extra, origin: script }); if (!sk) return null;
     let strokes;
-    if (st.hand) { let y0 = Infinity, y1 = -Infinity; for (const s of sk) for (const p of s) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const size = Math.max(st.xH, y1 - y0); strokes = sk.map(s => handShape(s, st.hand, size)); }
+    if (st.hand) { let y0 = Infinity, y1 = -Infinity; for (const s of sk) for (const p of s) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const size = Math.max(st.xH, y1 - y0); strokes = sk.map((s,i) => handShape(s, st.hand, size, i+hash(ch)%97, st.slant, ch)); }
     else strokes = sk.map(s => chaikin(s));
-    strokes = wobble(strokes, amp, hash(ch + ':' + alt) ^ seed0);
+    strokes = wobble(strokes, st.hand?.paths ? amp*.52 : amp, hash(ch + ':' + alt) ^ seed0);
     let bx0 = Infinity, bx1 = -Infinity; for (const s of strokes) for (const p of s) { bx0 = Math.min(bx0, p[0]); bx1 = Math.max(bx1, p[0]); }
     const MJ = mul(T(0, dy), about(mul(R(rot), S(sc, sc)), (bx0 + bx1) / 2, 0));
     strokes = tfStrokes(strokes, MJ);
@@ -751,7 +951,7 @@ function build(samples, st, opt = {}) {
   const opsBox = ch => glyphs[ch] && glyphs[ch].bbox;
   function make(name, ops, info, ropt = {}) {
     if (!ops) return;
-    let res = renderOps(ops, { texture: st.texture * Math.min(16, 5 + pen * 0.12), seed: hash(name) ^ seed0, nib: st.nib, ink: st.ink, ...ropt });
+    let res = renderOps(ops, { texture: st.texture * Math.min(16, 5 + pen * 0.12), seed: hash(name) ^ seed0, nib: st.nib, ink: st.ink, hand: st.hand, ...ropt });
     if (ops.warp) res = warp(res, ops.warp, Math.max(0.5, st.wobble));
     if (!res.bbox) return;
     glyphs[name] = { ...res, ...info, entry: ops.entry, exit: ops.exit, core: ops.core }; recipes[name] = ops;
