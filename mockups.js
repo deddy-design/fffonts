@@ -11,7 +11,9 @@ const Mockups = (() => {
     ['mallorca', 736, 920, 'Mallorca', 'Invitation'],
     ['night', 1200, 1600, 'The place', 'Poster'],
     ['agency', 1200, 1500, 'Diez Agency', 'Branding'],
-    ['shirt', 736, 981, 'Arcto', 'T-shirt']
+    ['shirt', 736, 981, 'Arcto', 'T-shirt'],
+    ['beans', 828, 1035, 'P(u)blica', 'Coffee packaging'],
+    ['cup', 736, 981, 'Arcto', 'Takeaway cup']
   ];
 
   function markup() {
@@ -94,7 +96,69 @@ const Mockups = (() => {
       ctx.fillText(text, dx, dy);
       ctx.restore();
     }
+    function print(text, x, baseline, width, font, color) {
+      ctx.save();
+      ctx.font = font;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = color;
+      ctx.translate(x, baseline);
+      ctx.scale(width / ctx.measureText(text).width, 1);
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    }
+
     switch (canvas.dataset.mockup) {
+      case 'beans': {
+        // The original signature crosses the printed copy on both surfaces.
+        const copy = [
+          'The Drink Has A Rich, Creamy Taste, Which Smoothly Turns Into Sweet Notes Of Caramel And',
+          'Vanilla. This Combination Creates A Feeling Of Coziness And Comfort. In The Aroma, You Can',
+          'Catch Light Fruity Shades That Make The Taste More Multifaceted And Interesting.'
+        ];
+        const ink = '#1d1d1b', white = '#e6e5e2';
+        // Sample the unprinted paper below the label, following its folds.
+        ctx.drawImage(image,222,485,388,77,222,385,388,98);
+        ctx.drawImage(image,318,485,192,30,318,355,192,31);
+        // The upright of the old b intersects the right parenthesis.
+        ctx.save();
+        ctx.translate(658,0); ctx.scale(-1,1);
+        ctx.drawImage(image,282,298,29,71,282,298,29,71);
+        ctx.restore();
+        patch(374,329,4,26,372,301);
+        print('Coffee Brand',414,380,158,'500 25px Helvetica, Arial',ink);
+        copy.forEach((line,i) => print(line,414,395+i*9,i===2?305:366,'600 8px Helvetica, Arial',ink));
+        type('beans',408,462,267,90,-6,ink);
+
+        patch(293,715,57,22,355,715);
+        patch(293,737,57,17,355,737);
+        rect('#1d1d1d',60,754,706,265);
+        copy.forEach((line,i) => print(line,408,854+i*18,i===2?579:670,'16px Helvetica, Arial',white));
+        type('beans',400,944,483,141,-5,white);
+        break;
+      }
+      case 'cup': {
+        // Keep the oversized, pale lettering behind the tapered cup.
+        clip([[0,376],[195,376],[225,709],[0,749]], () => {
+          rect('#fff',0,376,225,373);
+          type('arcto',364,529,931,198,-14,'#e7e7e7');
+        });
+        clip([[522,350],[736,350],[736,664],[494,664]], () => {
+          rect('#fff',490,350,246,314);
+          type('arcto',364,529,931,198,-14,'#e7e7e7');
+        });
+        // Continue the cylindrical shading down the cup instead of covering
+        // the print with a flat grey panel.
+        paper(ctx,215,478,28,69,(r,g) => g < 153,'y');
+        for (let y = 396; y < 550; y++) {
+          const edge = (y - 396) * .08;
+          ctx.drawImage(image,218+edge,397,288-2*edge,1,218+edge,y,288-2*edge,1);
+        }
+        print('Designed For Daily',348,423,192,'24px Helvetica, Arial','#151515');
+        print('Rhythm',349,449,85,'24px Helvetica, Arial','#151515');
+        type('arcto',361,503,266,77,-13,'#090909');
+        break;
+      }
+
       case 'ambre':
         paper(ctx, 293, 564, 262, 104, (r,g) => g < 198);
         rect('#fff', 353, 668, 74, 55);
