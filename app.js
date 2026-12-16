@@ -63,10 +63,10 @@ const PRESETS = [
     line: 'Platform 07, North Station.', words: ['NORTH', 'BOUND', '07:45'],
     desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
     st: { base: 'print', pen: 54, xH: 536, asc: 748, desc: -208, slant: .025, width: .64, wobble: .31, texture: .12, spacing: .84, nib: 'square' } },
-  { name: 'Sillage', tags: ['Signature', 'Semi-script'], color: '#d4c3ee', ink: '#28173c', accent: '#ad8dd5',
-    line: 'A trace of jasmine, left behind.', words: ['Scent', 'of the', 'sea.'],
-    desc: 'A fine, fast signature with long loops and low, widely spaced bowls. Brief pen lifts break the rhythm of the joined lowercase.',
-    st: { base: 'script', join: 'semi', pen: 37, xH: 328, asc: 842, desc: -335, slant: .41, width: 1.42, wobble: .51, texture: .21, spacing: 1.12, nib: 'round' } },
+  { id: 'belmonte', name: 'Belmonte Ballpoint', designer: 'Typeheist', external: true,
+    tags: ['Ballpoint', 'Cursive + Print'], color: '#e2ff00', ink: '#121212', accent: '#e2ff00',
+    line: 'A handwritten note, tucked between the pages.', words: ['Notes', 'from the', 'road.'],
+    desc: 'Textured ballpoint lettering by Typeheist. Try the connected Cursive hand or the more separated Print style.' },
   { name: 'Kobar', tags: ['Brush', 'Forward slant'], color: '#2038be', ink: '#fff595', accent: '#5164ef',
     line: 'Fast ink, faster nights!', words: ['After', 'the last', 'train!'],
     desc: 'A loaded brush pulled forward at speed. Tapered tips, a high kick on the K and a long cross stroke on the t carry the line.',
@@ -75,7 +75,7 @@ const PRESETS = [
     line: 'An atlas of forgotten gardens.', words: ['Wild', 'olive', 'groves.'],
     desc: 'A broad nib held at an angle gives this book hand its cut edges. Wide capitals and a looped g leave a dark, measured impression.',
     st: { base: 'print', pen: 85, maxPen: 156, xH: 437, asc: 744, desc: -242, slant: -.115, width: 1.14, wobble: .36, texture: .12, spacing: .94, nib: 'obl' } }
-].map(p => ({ ...p, id: p.name.toLowerCase(), designer: 'FFFonts', st: { ...p.st, design: p.name, alts: true } }));
+].map(p => p.external ? p : ({ ...p, id: p.name.toLowerCase(), designer: 'FFFonts', st: { ...p.st, design: p.name, alts: true } }));
 const PALETTE = ['#ffd9c4', '#f3e6cf', '#e8dcc6', '#ffc8a8', '#efe2cb', '#f6d6bf'];
 
 /* ================= theme ================= */
@@ -129,7 +129,25 @@ async function buildEntry(e, full) {
   e.res = res; e.otf = otf; e.full = full; if (e !== draft && e.family !== e._shown) { e._shown = e.family; setTimeout(() => { try { if (curEntry() === e) renderPreview(); renderList(); if (e.kind === 'preset') renderFan(); if (curEntry() === e && e.kind === 'mine') renderRight(); const rt = $('#rTile'); if (rt && curEntry() === e) rt.style.fontFamily = famCSS(e); } catch { } }); } e.ms = performance.now() - t0;
   return e;
 }
+const foundryURL = 'https://typeheist.co/font/belmonte-ballpoint/';
+const foundryLink = '<a class="pill" target="_blank" rel="noopener" href="' + foundryURL + '">Get font at Typeheist ↗</a>';
+async function loadBelmonte(e) {
+  const styles = await Promise.all(['Cursive','Print'].map(async style => {
+    const family = 'Belmonte-' + style;
+    const face = new FontFace(family, 'url("local-fonts/belmonte-' + style.toLowerCase() + '.woff2")');
+    await face.load();
+    return [style, face];
+  }));
+  for (const [, face] of styles) document.fonts.add(face);
+  e.styles = Object.fromEntries(styles);
+  e.family = e.styles.Cursive.family;
+  e.full = true;
+}
 async function ensureFull(e) {
+  if (e.external) {
+    if (!e.full) await (e.loading ||= loadBelmonte(e).finally(() => e.loading = null));
+    return e;
+  }
   if (e === draft && !await flushDraft()) throw new Error('Draft not ready');
   if (!e.full) { if (!e._fullP) e._fullP = buildEntry(e, true).finally(() => e._fullP = null); await e._fullP; } return e; }
 
@@ -698,6 +716,10 @@ const entryName = e => e.id === 'draft' ? (S.dname || (S.editingId ? editingName
 function setMode(m) { $('#stage').dataset.mode = m; $('#rEdit').hidden = m !== 'write'; $('#tray').classList.toggle('w', m === 'write'); const w = $('#writeBtn'); if (w) w.setAttribute('aria-pressed', m === 'write'); setTimeout(() => { if ($('#stage').dataset.mode !== m) return; renderRight(); renderList(); if (m === 'home') fitCovers(); }); }
 async function select(id) {
   if (id !== 'draft' && !FONTS.has(id) && !(await openMine(id))) return;
+  const selected = FONTS.get(id);
+  if (selected?.external && !selected.full) {
+    try { await ensureFull(selected); } catch { openDetail(id); return; }
+  }
   if (id === 'draft') {
     if (!draft.family) return;
     SEEN = true;
@@ -782,7 +804,7 @@ const motifs = {
   lunetta: series(10, i => '<ellipse cx="300" cy="200" rx="340" ry="' + (102+i*9) + '" transform="rotate(' + (-28+i*2) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="2"/>'),
   mallow: series(6, i => '<ellipse cx="300" cy="200" rx="175" ry="380" transform="rotate(' + (i*30) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="45"/>'),
   rivet: series(36, i => '<path d="M' + (20+16*i) + ' 0v' + (i%3 ? 52 : 82) + 'm0 400v-110" stroke="currentColor" stroke-width="6"/>'),
-  sillage: '<path d="M-70 360Q520 -160 335 66T210 340T690 22" stroke="currentColor" stroke-width="78" fill="none"/>',
+  belmonte: '',
   kobar: series(8, i => '<path d="M' + (i*49+198) + ' -10l-260 420" stroke="currentColor" stroke-width="' + (5+i*4) + '"/>'),
   tinta: series(12, i => '<ellipse cx="300" cy="200" rx="210" ry="90" transform="rotate(' + (i*15) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="3"/>')
 };
@@ -790,7 +812,7 @@ const COVER = Object.fromEntries(PRESETS.map((p,i) => [p.id, {
   bg: p.color, ink: p.ink,
   html: f => '<svg aria-hidden="true" class="motif" viewBox="0 0 600 400" style="color:'+p.accent+'">'+motifs[p.id]+'</svg>' +
     '<span class="c tl">FF / 0'+(i+1)+'</span><span class="c tr">'+p.tags[1]+'</span>' +
-    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [26,24,31,28,25,26][i] +'cqw">'+(p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
+    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [26,24,31,21,25,26][i] +'cqw">'+(p.external?'Belmonte<br>Ballpoint':p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
     '<span class="c bl">'+p.tags[0]+'</span><span class="c br">Aa – 09</span>'
 }]));
 let fitFrame;
@@ -900,10 +922,19 @@ function renderRight() {
   const rt = $('#rTile'); rt.style.background = patOf(e.id, e.color); rt.style.color = INK[e.id] || 'var(--ink)'; rt.style.fontFamily = famCSS(e);
   $('#rKind').innerHTML = CUR === 'draft' ? (draft.family ? (pendingUpdate ? 'Draft · Update to save' : '<i class="live"></i>Your font · live') : 'Your font · not started') : e.kind === 'mine' ? 'Saved font' : 'Ready-made font';
   $('#saveBtn').hidden = CUR !== 'draft'; $('#saveBtn').innerHTML = icon('save', 15) + (S.editingId ? 'Update' : 'Save'); $('#saveBtn').disabled = !draft.family || !isReady();
-  $('#exportBtn').disabled = !e.family; $('#rDet').disabled = !e.family;
+  $('#exportBtn').innerHTML = e.external ? 'Get font at Typeheist ↗' : icon('download', 14) + 'Download .otf';
+  $('#rtW').lastChild.textContent = e.external ? 'Styles' : 'Weights';
+  $('#exportBtn').disabled = !e.family && !e.external; $('#rDet').disabled = !e.family;
   paintBase(); $('#altsBtn').setAttribute('aria-checked', S.alts);
   $('#tuneNote').textContent = 'measured from your letters';
   for (const id of ['#baseSec', '#tuneHead', '#altsWrap', '#resetTune']) $(id).hidden = !editable;
+  if (e.external) {
+    $('#rKind').textContent = 'Typeheist · Preview';
+    $('#tgrid').innerHTML = '<p class="pdesc">' + esc(e.desc) + '</p><button class="pill" id="seeStyles">Compare styles</button>';
+    $('#seeStyles').onclick = () => openDetail(e.id, 'styles');
+    $('#rInfo').innerHTML = '<div class="sec"><p class="pdesc">' + esc(e.desc) + '</p>' + foundryLink + '</div>';
+    return;
+  }
   $('#tgrid').innerHTML = CUR !== 'draft' ? `<div class="locked">${icon('sliders',16)}<span>Adjust a copy of ${esc(entryName(e))}. The original stays unchanged.</span></div><button class="pill" id="adjustCopy">Customize a copy</button>` : !editable ? `<div class="locked">${icon('lock', 16)}<span>Style controls appear once you write 3 capitals and 3 lowercase letters.</span></div>` :
     TUNE.map(t => { const v = st[t.k] ?? (t.k === 'width' || t.k === 'spacing' ? 1 : 0); return tuneCtl(t, v, 'tu-' + t.k, 'tv-' + t.k, tuneDef(e, t.k), true); }).join('');
   $('#adjustCopy')?.addEventListener('click', () => openDetail(e.id, 'custom'));
@@ -1046,6 +1077,7 @@ async function saveFontFile(e, name, data, ext) {
 }
 async function downloadOTF(id, btn) {
   const e = id === 'draft' ? draft : (FONTS.get(id) || await openMine(id));
+  if (e?.external) { window.open(foundryURL, '_blank', 'noopener'); return; }
   if (!e) return; const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.textContent = 'Building…'; }
   try { await ensureFull(e); await saveFontFile(e, fileBase(e.st.family) + '-Regular.otf', e.otf.slice(0), 'otf'); }
   catch { toast('Font export failed. Check your letters and try again.'); }
@@ -1114,7 +1146,7 @@ async function editFont(id) {
 /* ================= font actions (⋯ menu) ================= */
 function openCtx(id, anchor) {
   const m = $('#ctx'), isD = id === 'draft', rec = MINE.find(r => r.id === id), mi = (act, ic, l, cls = '') => `<button role="menuitem" data-a="${act}" class="${cls}">${icon(ic, 17)}<span>${l}</span></button>`;
-  m.innerHTML = mi('preview', 'eye', 'Preview') + mi('details', 'upright', 'Open details page') + mi('otf', 'download', 'Download .otf') + mi('weights', 'weight', 'Weights & zip') +
+  m.innerHTML = mi('preview', 'eye', 'Preview') + mi('details', 'upright', 'Open details page') + (FONTS.get(id)?.external ? mi('otf','upright','Get font at Typeheist') : mi('otf', 'download', 'Download .otf') + mi('weights', 'weight', 'Weights & zip')) +
     (isD ? '<hr>' + mi('rename', 'edit', 'Rename') + mi('save', 'save', S.editingId ? 'Update saved font' : 'Save font') + mi('restart', 'trash', 'Start over', 'danger') :
       mi('share', 'link', rec ? 'Copy link for this browser' : 'Copy link') + (rec ? '<hr>' + mi('rename', 'edit', 'Rename') + mi('edit', 'pen', 'Edit letters') + mi('delete', 'trash', 'Delete', 'danger') : ''));
   m.trigger = anchor; m.dataset.id = id; $$('.menu').forEach(x => x.hidden = true); m.hidden = false;
@@ -1220,6 +1252,10 @@ function weightPen(base, W, cap = 200) { // heavy pens would clamp Bold and Blac
 function renderWeights() {
   const focus = document.activeElement.closest('#rW [data-w], #rW [data-wdl], #wAll');
   const e = curEntry(), box = $('#rW'); if (!e || !e.family) { box.innerHTML = `<div class="locked">${icon('lock', 17)}<span>Write 3 capitals and 3 lowercase letters to make weights.</span></div>`; return; }
+  if (e.external) {
+    box.innerHTML = '<div class="sec">' + styleSamples(e) + '</div>';
+    return;
+  }
   const w = e.wts || {}, done = WEIGHTS.filter(W => w[W.name]).length;
   box.innerHTML = `<div class="sec"><p class="pdesc">Six weights from the same hand. Each one is a full .otf with its own name, so apps group them as one family.</p></div>
   <div class="sec"><div class="wtools"><span>${WSEL.size} of 6 selected</span><button id="wAll" ${WBUSY ? 'disabled' : ''}>${WSEL.size === 6 ? 'Select none' : 'Select all'}</button></div>
@@ -1414,7 +1450,7 @@ async function showDetail(id) {
   if (location.hash !== '#font-' + id) return;
   if (!e) { D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>Font not found</h2><p class="muted">It may have been deleted, or saved in another browser.</p></div>`; $('#dBack').addEventListener('click', closeDetail); return; }
   if (!e.full) { const hb = headBg(e); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:${hb.bg};color:${hb.ink}"><p style="font-size:22px">Preparing ${esc(e.name)}…</p></div>`; $('#dBack').addEventListener('click', closeDetail); }
-  try { await ensureFull(e); } catch (err) { if (location.hash !== '#font-' + id) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>This font could not be built</h2><p>Your other fonts are still available.</p><button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
+  try { await ensureFull(e); } catch (err) { if (location.hash !== '#font-' + id) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e.external ? 'Belmonte is unavailable on this device' : 'This font could not be built'}</h2>${e.external ? foundryLink : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
   if (location.hash.slice(1) !== 'font-' + id) return;
   DET = e; renderDetail(e); $('#dBack').focus({ preventScroll: true });
 }
@@ -1436,36 +1472,57 @@ function glyphGroups(res) {
   return [['Capitals', f(UP)], ['Lowercase', f(LOW)], ['Numbers', f(DIG)], ['Punctuation and symbols', f(punct)], ['Accented and special letters', f(TK.LATIN1.concat(TK.EXTA))]].filter(g => g[1].length);
 }
 const gName = (res, ch) => res.names.find(n => res.glyphs[n] && res.glyphs[n].ch === ch && !n.includes('.alt'));
+function styleSamples(e) {
+  return Object.entries(e.styles).map(([style, face]) =>
+    `<div class="sec"><b>${style}</b><p style="font-family:${face.family};font-size:clamp(28px,4vw,56px);overflow-wrap:anywhere">Belmonte Ballpoint<br>Letters from home, 0123456789</p></div>`).join('');
+}
 function renderDetail(e) {
-  const r = e.res, i = r.info, isMine = e.kind === 'mine';
+  const sectionsList = e.external ? [['test','Test'],['styles','Styles'],['lockup','Lockup'],['mockups','Mockups'],['license','License']] : TABS;
+  const i = e.res?.info, isMine = e.kind === 'mine';
   $('#detail').innerHTML = `<button class="dclose" id="dBack" aria-label="Close details" title="Close">${icon('x', 17)}</button><div class="dscroll" id="dscroll">
   <div class="dhead${headBg(e).ink.startsWith('#f') ? ' dk' : ''}" style="background:${headBg(e).bg};color:${headBg(e).ink};--hk:${headBg(e).ink}">
-    <div><h1 class="dname" style="font-family:${famCSS(e)}">${esc(e.name)}</h1><p class="dmeta">Handwritten font · by ${esc(e.designer || 'FFFonts')} · ${isMine ? 'made ' + fdate(e.created || Date.now()) + ' · ' : ''}version 1.000 · 6 weights · ${num(i.glyphCount)} glyphs</p></div>
-    <div class="dact"><button class="pill acc" id="dTryIt">${icon('type', 14)}Try it</button><button class="pill" id="dCust">${icon('sliders', 14)}Customize</button>${isMine ? `<button class="pill" id="dEdit">${icon('pen', 14)}Edit letters</button>` : e.id === 'draft' ? `<button class="pill" id="dTry">${icon('save', 14)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill" id="dMine">${icon('pen', 14)}Start a similar font</button>`}<span class="dsep"></span><button class="pill ghost" id="dDl">${icon('download', 14)}Download .otf</button><button class="pill ghost" id="dPdf">${icon('file', 14)}PDF guide</button>${isMine ? `<button class="pill ghost" id="dDel">${icon('trash', 14)}Delete</button>` : ''}</div>
+    <div><h1 class="dname" style="font-family:${famCSS(e)}">${esc(e.name)}</h1><p class="dmeta">Handwritten font · by ${esc(e.designer || 'FFFonts')} · ${isMine ? 'made ' + fdate(e.created || Date.now()) + ' · ' : ''}${e.external ? 'Cursive & Print' : `version 1.000 · 6 weights · ${num(i.glyphCount)} glyphs`}</p></div>
+    <div class="dact"><button class="pill acc" id="dTryIt">${icon('type', 14)}Try it</button>${e.external ? foundryLink : `<button class="pill" id="dCust">${icon('sliders', 14)}Customize</button>${isMine ? `<button class="pill" id="dEdit">${icon('pen', 14)}Edit letters</button>` : e.id === 'draft' ? `<button class="pill" id="dTry">${icon('save', 14)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill" id="dMine">${icon('pen', 14)}Start a similar font</button>`}<span class="dsep"></span><button class="pill ghost" id="dDl">${icon('download', 14)}Download .otf</button><button class="pill ghost" id="dPdf">${icon('file', 14)}PDF guide</button>${isMine ? `<button class="pill ghost" id="dDel">${icon('trash', 14)}Delete</button>` : ''}`}</div>
   </div>
-  <div class="dbody"><nav class="dnav" aria-label="Font sections">${TABS.map(([k, l], n) => `<button data-tab="${k}" aria-current="${n === 0}"><i>${String(n + 1).padStart(2, '0')}</i>${l}</button>`).join('')}</nav>
+  <div class="dbody"><nav class="dnav" aria-label="Font sections">${sectionsList.map(([k, l], n) => `<button data-tab="${k}" aria-current="${n === 0}"><i>${String(n + 1).padStart(2, '0')}</i>${l}</button>`).join('')}</nav>
   <div class="dpanel" id="dpanel"></div></div></div>`;
   $('#dBack').addEventListener('click', closeDetail);
   const goTab = t => { const s = $('#ds-' + t); if (s) s.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); };
   $('#dTryIt').addEventListener('click', () => { goTab('test'); const ta = $('#tArea'); if (ta) { ta.focus({ preventScroll: true }); ta.select(); } });
-  $('#dCust').addEventListener('click', () => goTab('custom'));
+  $('#dCust')?.addEventListener('click', () => goTab('custom'));
   if ($('#dMine')) $('#dMine').addEventListener('click', () => makeMyVersion(e));
-  $('#dDl').addEventListener('click', () => downloadOTF(e.id, $('#dDl')));
-  $('#dPdf').addEventListener('click', () => makePDF(e, $('#dPdf')));
+  $('#dDl')?.addEventListener('click', () => downloadOTF(e.id, $('#dDl')));
+  $('#dPdf')?.addEventListener('click', () => makePDF(e, $('#dPdf')));
   if (isMine) {
     $('#dEdit').addEventListener('click', () => editFont(e.id));
     $('#dDel').addEventListener('click', () => askDelete(e.id));
   } else if ($('#dTry')) $('#dTry').addEventListener('click', () => { closeDetail(); openSave(); });
   $$('.dnav [data-tab]').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
-  showAll(e);
+  showAll(e, sectionsList);
   const test = $('#tArea'), custom = $('#cuArea');
-  if (!i.alternates) {
+  if (!e.external && !i.alternates) {
     $('#tCalt').closest('label').hidden = true;
     $('#fCalt').closest('.demo').hidden = true;
   }
   let customEdited = false;
-  test.addEventListener('input', () => { if (!customEdited) custom.value = test.value; });
-  custom.addEventListener('input', () => { customEdited = true; });
+  if (custom) {
+    test.addEventListener('input', () => { if (!customEdited) custom.value = test.value; });
+    custom.addEventListener('input', () => { customEdited = true; });
+  } else if (e.external) {
+    const chooser = document.createElement('div');
+    chooser.className = 'segc';
+    chooser.setAttribute('role', 'group');
+    chooser.setAttribute('aria-label', 'Belmonte style');
+    chooser.innerHTML = '<button aria-pressed="true">Cursive</button><button aria-pressed="false">Print</button>';
+    test.before(chooser);
+    chooser.onclick = event => {
+      const selected = event.target.closest('button');
+      if (!selected) return;
+      for (const btn of chooser.children) btn.setAttribute('aria-pressed', btn === selected);
+      const family = e.styles[selected.textContent].family;
+      for (const el of $$('#ds-test textarea, #ds-test .water p')) el.style.fontFamily = family;
+    };
+  }
   const scroll = $('#dscroll'), nav = $('.dnav'), sections = $$('.dsec'), tabs = $$('[data-tab]', nav);
   let active = -1, frame;
   function trackSection() {
@@ -1489,8 +1546,8 @@ function renderDetail(e) {
   requestedSection = null;
   detailObservers.push(io, Lockup.mount($('#dscroll'), e, PRESETS.find(p => p.id === e.id), WEIGHTS, buildWeight), Mockups.mount($('#dscroll'), e.family));
 }
-function showAll(e) {
-  const r = e.res, i = r.info, st = e.st, fam = famCSS(e), isMine = e.kind === 'mine', P = $('#dpanel');
+function showAll(e, sectionsList) {
+  const r = e.res, i = r?.info, st = e.st, fam = famCSS(e), isMine = e.kind === 'mine', P = $('#dpanel');
   const typoAsc = Math.round(Math.max(st.asc, TK.CAP) + 160), typoDesc = Math.round(st.desc - 90), mp = minPt(st.pen);
   const css = `@font-face {\n  font-family: "${st.family}";\n  src: url("${fileBase(st.family)}-Regular.otf") format("opentype");\n  font-display: swap;\n}\n\nh1, .handwritten {\n  font-family: "${st.family}", cursive;\n  font-feature-settings: "calt" 1, "kern" 1;\n}`;
   const preset = PRESETS.find(p => p.id === e.id);
@@ -1533,8 +1590,12 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
       <div><b>For websites</b><div class="codebox"><pre><code>${esc(css)}</code></pre><button class="pill" id="copyCss">Copy</button></div></div></div>`,
     license: () => `<p style="max-width:70ch">${isMine ? `This font belongs to ${esc(e.designer || 'its maker')}. You're free to use it for personal and commercial work, including shirts you sell, and to share the file with whoever you choose.` : `${esc(e.name)} is free for personal and commercial use, including printed shirts, packaging and social media.`} The automatically built letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards), which may be used for any purpose as long as that origin is credited. This credit is already stored inside the font file.</p><p class="small muted" style="margin-top:10px">This isn't legal advice. For trademarks or large production runs, ask an intellectual property lawyer.</p>`,
   };
-  P.innerHTML = TABS.map(([k, l]) => `<section class="dsec" id="ds-${k}" data-sec="${k}"><h2 class="dsh">${l}</h2><div>${H[k]()}</div></section>`).join('');
-  for (const tab of TABS.map(t => t[0])) {
+  if (e.external) {
+    H.styles = () => styleSamples(e);
+    H.license = () => '<p>Belmonte Ballpoint is a Typeheist font. For font files and licensing, visit the foundry.</p><br>' + foundryLink;
+  }
+  P.innerHTML = sectionsList.map(([k, l]) => `<section class="dsec" id="ds-${k}" data-sec="${k}"><h2 class="dsh">${l}</h2><div>${H[k]()}</div></section>`).join('');
+  for (const tab of sectionsList.map(t => t[0])) {
   if (tab === 'custom') {
     paintTune($('.cctl'));
     const base = { ...st }, V = { id: e.id + '-custom', kind: 'remix', name: e.name + ' Custom', samples: e.samples, st: { ...st, family: e.name + ' Custom' } };
@@ -1765,7 +1826,7 @@ function renderRail() {
   } else {
     const e = curEntry();
     h += `<button class="rb" data-r="open" data-tip="${esc(entryName(e))}" aria-label="${esc(entryName(e))}"><span class="rtile" style="background:${patOf(e.id, e.color)};color:${INK[e.id] || 'var(--ink)'};font-family:${famCSS(e)}">Aa</span></button>`;
-    h += btn('style', 'sliders', 'Style', RTAB === 'style') + btn('w', 'weight', 'Weights', RTAB === 'w') + btn('info', 'info', 'Info', RTAB === 'info') + '<span class="rsep"></span>' + btn('otf', 'download', 'Download .otf') + btn('det', 'upright', 'Details page');
+    h += btn('style', 'sliders', 'Style', RTAB === 'style') + btn('w', 'weight', e.external ? 'Styles' : 'Weights', RTAB === 'w') + btn('info', 'info', 'Info', RTAB === 'info') + '<span class="rsep"></span>' + btn('otf', 'download', e.external ? 'Get font at Typeheist' : 'Download .otf') + btn('det', 'upright', 'Details page');
   }
   R.innerHTML = h;
 }
@@ -1867,7 +1928,7 @@ async function init() {
       if (k === 'write') enterWrite(); if (k === 'photo') $('#photoIn').click(); if (k === 'go') $('#goBtn').click(); if (k === 'otf') downloadOTF(CUR, null); if (k === 'det') openDetail(CUR); }); } paintThemeBtn(); $('#thmBtn').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
   dlCap();
   storeP = (async () => { await store.init(); MINE = await store.list(); storeReady = true; syncDraftStatus(); renderAll(); updateCounts(); warmMine(); })();
-  for (const p of PRESETS) FONTS.set(p.id, { id: p.id, kind: 'preset', name: p.name, designer: p.designer, desc: p.desc, color: p.color, st: presetStyle(p) });
+  for (const p of PRESETS) FONTS.set(p.id, { id: p.id, kind: 'preset', external: p.external, name: p.name, designer: p.designer, desc: p.desc, color: p.color, st: presetStyle(p) });
   const d = lsGet('tulisku.draft.v1');
   if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = d.base || 'print'; S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }
   storeP.then(() => {
@@ -1882,6 +1943,15 @@ async function init() {
   // only when a visitor opens or selects the corresponding family.
   await Promise.all(PRESETS.map(async p => {
     const e = FONTS.get(p.id);
+    if (e.external) {
+      try { await ensureFull(e); }
+      catch {
+        // A checkout without the local web fonts must not show a fallback as Belmonte.
+        const index = PRESETS.indexOf(p);
+        if (index >= 0) PRESETS.splice(index, 1);
+      }
+      return;
+    }
     try {
       const face = new FontFace('cover-' + p.id, 'url("previews/' + p.id + '.woff")');
       await face.load();

@@ -16,9 +16,9 @@ const Lockup = (() => {
 
   // Scale the visible ink uniformly, preserving each hand's proportions.
   function tools(c, e, p) {
-    const supported = new Set(e.res.names.flatMap(n => e.res.glyphs[n]?.uni || []));
+    const supported = !e.external && new Set(e.res.names.flatMap(n => e.res.glyphs[n]?.uni || []));
     function type(text, x, y, w, h, color, angle = 0, family = e.family) {
-      text = [...text].filter(ch => ch === ' ' || supported.has(ch.codePointAt(0))).join('');
+      if (supported) text = [...text].filter(ch => ch === ' ' || supported.has(ch.codePointAt(0))).join('');
       c.save();
       c.font = '200px "' + family + '"';
       const m = c.measureText(text);
@@ -74,14 +74,13 @@ const Lockup = (() => {
         ['HOURS',645,1075,490,130], ['NYC',190,1075,245,130]
       ]
     },
-    sillage: {
-      paper: '#e1defe', ink: '#35218d',
+    belmonte: {
+      paper: '#e2ff00', ink: '#141414',
       lines: [
-        ['Maison',480,172,335,109],
-        ['Sillage',480,485,855,345],
-        ['Eau de Parfum',480,755,541,133],
-        ['Paris',480,864,177,66],
-        ['No. 04',168,1085,202,67], ['50 ml',790,1085,210,67]
+        ['Typeheist',480,113,315,78],
+        ['Belmonte',480,435,872,252],
+        ['Ballpoint',480,735,850,282],
+        ['Cursive & Print',480,1090,455,83]
       ]
     },
     kobar: {
@@ -159,8 +158,8 @@ const Lockup = (() => {
       type(p.line, 480, 983, 472, 52, p.color);
       return;
     }
-    const angle = { Lunetta: -6, Sillage: -11, Kobar: -12 }[p.name] || 0;
-    const offsets = { Mallow: [-40,45,-28], Sillage: [-18,0,35] }[p.name] || [34,-30,12];
+    const angle = { Lunetta: -6, 'Belmonte Ballpoint': -11, Kobar: -12 }[p.name] || 0;
+    const offsets = { Mallow: [-40,45,-28], 'Belmonte Ballpoint': [-18,0,35] }[p.name] || [34,-30,12];
     c.save();
     c.translate(480, 590);
     c.rotate(angle * Math.PI / 180);
@@ -171,6 +170,14 @@ const Lockup = (() => {
   }
 
   function weights({ type, rule, p, e }, cuts) {
+    if (e.external) {
+      Object.entries(e.styles).forEach(([style, face], i) => {
+        type(style, 480, 123 + 580*i, 360, 88, p.ink, 0, face.family);
+        type('On paper', 480, 352 + 580*i, 835, 248, p.ink, 0, face.family);
+      });
+      rule(600, p.ink);
+      return;
+    }
     type(p.name, 480, 105, 690, 122, p.ink);
     cuts.forEach(({ name, cls }, i) => {
       const y = 290 + i*156;
@@ -234,7 +241,10 @@ const Lockup = (() => {
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue;
         observer.unobserve(target);
-        if (target.dataset.printIndex !== '3') render(target);
+        if (e.external && target.dataset.printIndex === '3') {
+          target.alt = 'Belmonte Ballpoint in Cursive and Print';
+          render(target);
+        } else if (target.dataset.printIndex !== '3') render(target);
         else (async () => {
           if (!cuts.every(w => e.wts[w.name])) {
             target.alt = 'Family name at descending sizes';
