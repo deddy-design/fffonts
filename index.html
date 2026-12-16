@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FFFonts</title>
+<link rel="icon" href="data:,">
 <meta name="claude:search" content="FFFonts is a one-screen handwriting font maker in a soft studio layout: a font list on the left, a grid canvas with fanned font cards and a live type preview in the middle, a style panel on the right, and a writing tray at the bottom where you draw a few capitals and lowercase letters or upload a photo. Purple accent buttons save and export. It completes every character in the same style and exports an installable OpenType .otf font, with three ready-made handwritten fonts and a detail view per font with type tester, glyph map, metrics, features, install guide and PDF specimen.">
 <style>
 :root{color-scheme:light;--out:#ecebe6;--frame:#f8f7f4;--cell:#f6f5f1;--cell-h:#f0eee9;--cell-has:#fbe6d6;--line2:#dcd8cf;--on-acc:#ffffff;--g-fg:#ffffff;--on-lime:#ffffff;--acc-h:#ee4a10;--sc-bg:#fff1e8;--gridc:rgba(80,50,20,.07);--card:#ffffff;--ink:#1e1a15;--muted:#8a7f70;--line:#ebe8e1;--soft:#f4f2ee;--lime:#ff5a1f;--lime-soft:#ffe3d2;--green:#ff5a1f;--hi:#e2490f;--pos:#e2490f;--neg:#e5484d;--acc:#ff5a1f;--acc-soft:#ffe3d2;--ring:rgba(80,50,20,.1);--hl:rgba(255,255,255,.75);--ui:"Helvetica Neue",Helvetica,Arial,sans-serif;--serif:"Helvetica Neue",Helvetica,Arial,sans-serif;--sh:none}
@@ -35,7 +36,7 @@ svg{flex:none}
 input[type=range]{accent-color:var(--lime);height:24px;width:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script>try{delete document.documentElement.dataset.theme;localStorage.removeItem('fffonts.theme');sessionStorage.removeItem('fffonts.theme')}catch(e){}</script>
+<script>try{if(JSON.parse(localStorage.getItem('fffonts.theme'))==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
 </head>
 <body>
 
@@ -489,10 +490,10 @@ html[data-theme=dark] .szp{background:#141311}
       <div class="fan" id="fan"></div>
     </div>
     <section class="writer" id="writer" aria-label="Write your letters">
-      <div class="wtop"><div><b id="wTitle">Write the capital H</b><span id="wSub">1 of 6</span></div><button class="ib" id="wClose" aria-label="Close writing" title="Close"><i data-ic="x" data-s="14"></i></button></div>
+      <div class="wtop"><div><b id="wTitle" aria-live="polite">Write the capital H</b><span id="wSub">1 of 6</span></div><button class="ib" id="wClose" aria-label="Close writing" title="Close"><i data-ic="x" data-s="14"></i></button></div>
       <div class="wstyle"><span>Font output</span><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-selected="true">Casual</button><button data-base="semi" aria-selected="false">Semi-latin</button><button data-base="script" aria-selected="false">Latin</button></div></div>
       <div class="wmain"><button class="ib wnav" id="wPrev" aria-label="Previous letter"><i data-ic="left" data-s="17"></i></button>
-        <div class="pad" id="pad" data-ch="H"><canvas aria-label="Writing pad. Draw the letter with a mouse, pen or finger."></canvas><span class="tag"></span><button class="x" id="padClear" aria-label="Clear this letter" title="Clear this letter"><i data-ic="trash" data-s="14"></i></button></div>
+        <div class="pad" id="pad" data-ch="H"><canvas tabindex="0" aria-label="Writing pad. Draw the letter with a mouse, pen or finger."></canvas><span class="tag"></span><button class="x" id="padClear" aria-label="Clear this letter" title="Clear this letter"><i data-ic="trash" data-s="14"></i></button></div>
         <button class="ib wnav" id="wNext" aria-label="Next letter"><i data-ic="arrow" data-s="17"></i></button></div>
       <div class="cells" id="cells"></div>
     </section>
@@ -524,10 +525,10 @@ html[data-theme=dark] .szp{background:#141311}
 .cell .tag{position:absolute;left:7px;top:5px;font-size:10px;font-weight:600;color:var(--muted);pointer-events:none}
 .cell .x{position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;border:0;background:var(--card);color:var(--muted);display:grid;place-items:center;opacity:0;transition:opacity .15s;box-shadow:0 0 0 1px rgba(20,20,20,.1);padding:0}
 .cell .x{visibility:hidden;transition:opacity .15s,visibility 0s}
-.cell.has:hover .x{visibility:visible;opacity:1;transition-delay:.9s}
+.cell.has:hover .x{visibility:visible;opacity:1;transition-delay:.12s}
 .cell.has:focus-within .x,.cell .x:focus-visible{visibility:visible;opacity:1}
 .tray.drawing .cell .x{visibility:hidden!important;opacity:0!important}
-@media(hover:none){.cell.has .x{opacity:1}}
+@media(hover:none){.cell.has .x{visibility:visible;opacity:1}}
 .cell:not(.has) .x{display:none}
 .add{flex:none;width:30px;border-radius:12px;border:1.5px dashed var(--line2);background:transparent;color:var(--muted);display:grid;place-items:center;transition:all .2s}
 .add:hover{border-color:var(--green);color:var(--green);background:var(--lime-soft)}
@@ -569,8 +570,8 @@ html[data-theme=dark] .szp{background:#141311}
   <div class="tray" id="tray" aria-label="Writing tray">
     <span class="nextp" id="nextp" hidden></span>
     <div class="tbar">
-      <button class="pill writeb" id="writeBtn" aria-pressed="false"><i data-ic="pen" data-s="14"></i><span>Write your font</span></button>
-      <button class="photob" id="photoBtn" title="Make the font from a photo of letters on paper"><span class="ci"><i data-ic="camera" data-s="14"></i></span><span class="tx">Use a photo</span></button>
+      <button class="pill writeb" id="writeBtn" aria-label="Write your font" aria-pressed="false"><i data-ic="pen" data-s="14"></i><span>Write your font</span></button>
+      <button class="photob" id="photoBtn" aria-label="Import letters from a photo" title="Make the font from a photo of letters on paper"><span class="ci"><i data-ic="camera" data-s="14"></i></span><span class="tx">Use a photo</span></button>
       <button class="ib" id="plusBtn" aria-label="More options" aria-haspopup="menu" title="More"><i data-ic="plus"></i></button>
       <button class="ib pen" id="penBtn" aria-haspopup="dialog" aria-expanded="false" title="Pen"><i class="dot" id="penTip"></i></button>
       <span class="prog" id="prog" aria-hidden="true"></span>
@@ -751,7 +752,7 @@ html[data-theme=dark] .szp{background:#141311}
   <label class="f" for="phSeq">Type the letters in the photo, line by line, left to right. Use _ to skip a box.
     <input type="text" id="phSeq" autocomplete="off" placeholder="e.g. HOAnoa"></label>
   <button class="lnk" id="phSheet" type="button" style="justify-self:start">I used the FFFonts letter sheet</button>
-  <div class="row"><label for="phSens">Ink sensitivity</label><input type="range" id="phSens" min="4" max="40" value="14"><span class="muted" id="phCount"></span></div>
+  <div class="row"><label for="phSens">Ink sensitivity</label><input type="range" id="phSens" min="4" max="40" value="14"><span class="muted" id="phCount" role="status"></span></div>
   <div class="acts"><button class="pill" id="phCancel">Cancel</button><button class="pill acc" id="phUse" disabled>Use these letters</button></div>
 </div></div>
 
@@ -767,7 +768,7 @@ html[data-theme=dark] .szp{background:#141311}
   <label class="f" for="svName">Font name<input type="text" id="svName" maxlength="40" placeholder="e.g. Nara Hand"></label>
   <label class="f" for="svBy">Designer<input type="text" id="svBy" maxlength="40" placeholder="e.g. Nara"></label>
   <label class="f" for="svDesc">A short story (shown on the detail page and PDF)<textarea id="svDesc" rows="3" maxlength="300" placeholder="e.g. Written by Nara at age 5, at the kitchen table."></textarea></label>
-  <p class="muted">The full font is built with every character. It usually takes 1 to 3 seconds.</p>
+  <p class="muted">Saved in this browser. Download the .otf to use your font on other devices.</p>
   <div class="acts"><button class="pill" id="svCancel">Cancel</button><button class="pill acc" id="svGo">Save</button></div>
 </div></div>
 
@@ -859,12 +860,30 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
 .codebox button{position:absolute;right:8px;top:8px}
 </style>
 <div class="dscrim" id="dScrim" hidden></div>
-<div class="detail" id="detail" hidden></div>
+<div class="detail" id="detail" role="dialog" aria-modal="true" aria-label="Font details" tabindex="-1" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="opentype.min.js"></script>
 <script src="hershey.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<style>
+.dsec .scroll{overflow-x:auto;overscroll-behavior-inline:contain}
+.dscroll{overscroll-behavior:contain}
+@media(max-width:860px){.dsec{scroll-margin-top:64px}}
+@media(max-width:360px){#fan .fcard{width:36vw}}
+@media(max-height:560px){.stage .writer{--padh:220px;overflow:auto;justify-content:safe center}.writer .wmain,.writer .cells{flex-shrink:0}}
+/* Keep controls reachable when the editor runs out of vertical space. */
+.writer .cells{max-height:24dvh;overflow-y:auto;overscroll-behavior:contain}
+.writer .cell canvas{touch-action:pan-y}
+@media(max-width:1000px){
+  .mobar{pointer-events:none}
+  .mobar button{pointer-events:auto}
+  .stage[data-mode=preview] .toolbar{margin-top:54px}
+  .stage[data-mode=write] .writer{padding-top:48px;overflow:auto;justify-content:safe center}
+  .writer .pad{max-width:calc(100vw - 48px);height:auto;max-height:var(--padh);width:calc(var(--padh) * 300 / 380)}
+}
+@media(max-width:360px){.tray .tbar{gap:2px}.tray .gen{padding-inline:8px}.tray .ib{width:28px}}
+</style>
 </body>
 </html>

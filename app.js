@@ -67,7 +67,7 @@ const PALETTE = ['#ffd9c4', '#f3e6cf', '#e8dcc6', '#ffc8a8', '#efe2cb', '#f6d6bf
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', MOON = '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
 function paintThemeBtn() { const b = $('#thmBtn'); if (!b) return; const d = isDark(); b.innerHTML = `<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${icStroke(14)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d ? SUN : MOON}</svg>`; b.setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to dark mode'); b.title = d ? 'Light mode' : 'Dark mode'; }
-function setTheme(t) { if (t === 'dark') document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;  paintThemeBtn(); $$('.cell').forEach(c => redrawCell(c.dataset.ch)); renderPens(); }
+function setTheme(t) { if (t === 'dark') document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme; lsSet('fffonts.theme', t); paintThemeBtn(); $$('.cell').forEach(c => redrawCell(c.dataset.ch)); renderPens(); }
 
 /* ================= font registry ================= */
 const FONTS = new Map();
@@ -81,15 +81,17 @@ async function setFace(e, otf) {
 }
 const famCSS = e => e && e.family ? `'${e.family}', var(--ui)` : 'var(--ui)';
 function presetStyle(p) { return { ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
-async function compileEntry(e, full) {
-  if (full && e.kind === 'preset' && window.Worker && window.OffscreenCanvas && location.protocol !== 'file:') {
+async function compileEntry(e, full, weightOnly = false) {
+  if (window.Worker && window.createImageBitmap && window.OffscreenCanvas && location.protocol !== 'file:') {
     let worker;
     try {
+      const samples = await Promise.all((e.samples || []).map(async sample =>
+        ({ ...sample, img: await createImageBitmap(sample.img) })));
       worker = new Worker('preset-worker.js');
       return await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = worker.onmessageerror = reject;
-        worker.postMessage(e.st);
+        worker.postMessage({ style: e.st, samples, full, weightOnly }, samples.map(s => s.img));
       });
     } catch (error) {
       console.warn('Using local font builder', error);
@@ -101,16 +103,20 @@ async function compileEntry(e, full) {
   return { res, otf: TK.toOTF(res, e.st) };
 }
 async function buildEntry(e, full) {
+  if (!full && e.kind === 'mine' && (e.full || e._fullP)) return ensureFull(e);
   await sleep(0);
   const t0 = performance.now();
   const { res, otf } = await compileEntry(e, full);
+  if (!full && e.kind === 'mine' && (e.full || e._fullP)) return ensureFull(e);
   await setFace(e, otf);
   if (e.wts) for (const w of Object.values(e.wts)) if (w.face) document.fonts.delete(w.face);
-  e.wts = full ? { Regular: { otf, family: e.family } } : {};
-  e.res = res; e.otf = otf; e.full = full; if (e.family !== e._shown) { e._shown = e.family; setTimeout(() => { try { renderPreview(); renderList(); renderFan(); const rt = $('#rTile'); if (rt && curEntry() === e) rt.style.fontFamily = famCSS(e); } catch { } }); } e.ms = performance.now() - t0;
+  e.pendingWeights = null; e.wts = full ? { Regular: { otf, family: e.family } } : {};
+  e.res = res; e.otf = otf; e.full = full; if (e !== draft && e.family !== e._shown) { e._shown = e.family; setTimeout(() => { try { if (curEntry() === e) renderPreview(); renderList(); if (e.kind === 'preset') renderFan(); if (curEntry() === e && e.kind === 'mine') renderRight(); const rt = $('#rTile'); if (rt && curEntry() === e) rt.style.fontFamily = famCSS(e); } catch { } }); } e.ms = performance.now() - t0;
   return e;
 }
-async function ensureFull(e) { if (!e.full) { if (!e._fullP) e._fullP = buildEntry(e, true).finally(() => e._fullP = null); await e._fullP; } return e; }
+async function ensureFull(e) {
+  if (e === draft && !await flushDraft()) throw new Error('Draft not ready');
+  if (!e.full) { if (!e._fullP) e._fullP = buildEntry(e, true).finally(() => e._fullP = null); await e._fullP; } return e; }
 
 /* ================= samples ================= */
 const S = { samples: {}, rows: { up: ['H', 'O', 'A'], low: ['n', 'o', 'a'], dig: [] }, pen: 'pulpen', nib: 'round', ink: 'smooth', base: 'print', over: {}, alts: true, editingId: null, ver: 0 };
@@ -167,16 +173,25 @@ function engineSamples(samples = S.samples) {
 const counts = () => ({ up: S.rows.up.filter(hasInk).length, low: S.rows.low.filter(hasInk).length, dig: S.rows.dig.filter(hasInk).length });
 const isReady = () => { const c = counts(); return c.up >= 3 && c.low >= 3; };
 let draftT;
-function saveDraftSoon() { clearTimeout(draftT); draftT = setTimeout(() => lsSet('tulisku.draft.v1', { samples: serSamples(S.samples), rows: S.rows, pen: S.pen, nib: S.nib, ink: S.ink, base: S.base, over: S.over, alts: S.alts, editingId: S.editingId, dname: S.dname }), 500); }
+function saveDraftSoon() { clearTimeout(draftT); draftT = setTimeout(flushStorage, 500); }
+function flushStorage() {
+  if (!draftT) return;
+  clearTimeout(draftT); draftT = 0;
+  if (!lsSet('tulisku.draft.v1', { samples: serSamples(S.samples), rows: S.rows, pen: S.pen, nib: S.nib, ink: S.ink, base: S.base, over: S.over, alts: S.alts, editingId: S.editingId, dname: S.dname })) toast('Unable to save this draft in your browser. Download your font before leaving.');
+}
+addEventListener('pagehide', flushStorage);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushStorage(); });
 
 /* ================= maker ================= */
 const undo = [];
 function pushUndo(ch) { const s = S.samples[ch]; undo.push({ ch, before: s ? JSON.stringify(serSamples({ [ch]: s })[ch] || null) : 'null', img: s && s.kind === 'p' ? s.img : null }); if (undo.length > 80) undo.shift(); $('#undoBtn').disabled = false; }
 async function doUndo() {
+  if ($('.pad.drawing')) return;
   const u = undo.pop(); if (!u) return; $('#undoBtn').disabled = !undo.length;
+  if (u.all) { S.samples = u.all; renderRows(); changed(); return; }
   const b = JSON.parse(u.before);
   if (!b) delete S.samples[u.ch]; else if (b.kind === 'p') S.samples[u.ch] = { kind: 'p', png: b.png, src: b.src, img: u.img }; else S.samples[u.ch] = (await deserSamples({ [u.ch]: b }))[u.ch];
-  redrawCell(u.ch); changed();
+  redrawCell(u.ch); if (allLetters().includes(u.ch)) setActive(u.ch); changed();
 }
 const penOf = () => PENS.find(p => p.id === S.pen) || PENS[1];
 const PEN_DESC = { fine: 'Hairline', pensil: 'Light', pulpen: 'Everyday', spidol: 'Bold', krayon: 'Chunky' };
@@ -218,14 +233,14 @@ function openFly(kind, keep) {
 }
 function closeFly() { const f = $('#penFly'); if (f) f.hidden = true; $$('#edPen [data-pick]').forEach(b => b.setAttribute('aria-expanded', 'false')); }
 document.addEventListener('click', e => { if (!e.target.closest('#penFly') && !e.target.closest('#edPen [data-pick]')) closeFly(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFly(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#penFly:not([hidden])')) { e.stopImmediatePropagation(); closeFly(); } });
 function penSwatchWide(o, wv) { const c = document.createElement('canvas'), dpr = 2; c.width = 252 * dpr; c.height = 40 * dpr; const x = c.getContext('2d'); x.fillStyle = x.strokeStyle = '#141414'; x.lineCap = x.lineJoin = 'round'; const pts = []; for (let t = 0; t <= 1.0001; t += .01) pts.push([16 + t * 220, 20 + Math.sin(t * Math.PI * 4) * 9]); strokePath(x, { w: wv, n: o.n, r: o.r, pts: pts.map(p => [p[0] / .62, p[1] / .62]) }, dpr * .62); return c.toDataURL(); }
 function penSwatch(o, wv) { const c = document.createElement('canvas'), dpr = 2; c.width = 140 * dpr; c.height = 34 * dpr; const x = c.getContext('2d'); x.fillStyle = x.strokeStyle = '#141414'; x.lineCap = x.lineJoin = 'round'; const pts = []; for (let t = 0; t <= 1.0001; t += .02) pts.push([18 + t * 104, 17 + Math.sin(t * Math.PI * 2.2) * 8]); strokePath(x, { w: wv, n: o.n, r: o.r, pts }, dpr * .62); return c.toDataURL(); }
 function renderPens() {
   const p = penOf(), pv = { n: S.nib, r: S.ink === 'smooth' ? '' : S.ink };
   const opt = (attr, val, on, img, lab) => `<button class="opt" ${attr}="${val}" aria-pressed="${on}"><span class="sw" style="-webkit-mask-image:url(${img});mask-image:url(${img})"></span>${lab}</button>`;
   renderEdPen(p, pv, opt);
-  $('#penPop').innerHTML = `<div class="lab">Size<span>${PEN_DESC[p.id]}</span></div><div class="opts o5">${PENS.map(q => opt('data-pen', q.id, S.pen === q.id, penSwatch(pv, q.w), q.label)).join('')}</div>
+  if (!$('#penPop').hidden) $('#penPop').innerHTML = `<div class="lab">Size<span>${PEN_DESC[p.id]}</span></div><div class="opts o5">${PENS.map(q => opt('data-pen', q.id, S.pen === q.id, penSwatch(pv, q.w), q.label)).join('')}</div>
   <div class="lab">Nib<span>${NIBS.find(n => n[0] === S.nib)[2]}</span></div><div class="opts o5">${NIBS.map(n => opt('data-nib', n[0], S.nib === n[0], penSwatch({ n: n[0], r: pv.r }, Math.max(14, p.w)), n[1])).join('')}</div>
   <div class="lab">Texture<span>${(INKS.find(n => n[0] === S.ink) || INKS[0])[2]}</span></div><div class="opts o5">${INKS.map(n => opt('data-ink', n[0], S.ink === n[0], penSwatch({ n: S.nib, r: n[0] === 'smooth' ? '' : n[0] }, Math.max(14, p.w)), n[1])).join('')}</div>`;
   const d = Math.max(4, p.w * .6), t = $('#penTip'); t.style.width = (S.nib === 'broad' ? d * 1.5 : S.nib === 'rev' ? d * .5 : d) + 'px'; t.style.height = (S.nib === 'broad' ? d * .5 : S.nib === 'rev' ? d * 1.5 : d) + 'px'; t.style.borderRadius = S.nib === 'round' ? '50%' : '2px'; t.style.transform = S.nib === 'obl' ? 'rotate(-35deg)' : S.nib === 'obr' ? 'rotate(35deg)' : ''; if (S.nib === 'obl' || S.nib === 'obr') { t.style.width = d * 1.5 + 'px'; t.style.height = d * .5 + 'px'; } t.style.opacity = S.ink === 'smooth' ? 1 : .7;
@@ -240,8 +255,8 @@ $('#penPop').addEventListener('click', onPenOpt);
 $('#edPen').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { e.stopPropagation(); openFly(b.dataset.pick); } });
 $('#edPen').addEventListener('input', e => { if (e.target.id !== 'edSize') return; const q = PENS[+e.target.value]; if (!q) return; S.pen = q.id; saveDraftSoon(); paintSize(); });
 $('#edPen').addEventListener('change', e => { if (e.target.id === 'edSize') renderPens(); });
-$('#penBtn').addEventListener('click', e => { e.stopPropagation(); toggleMenu($('#penPop'), $('#penBtn')); });
-function cellHTML(ch) { return `<div class="cell" data-ch="${esc(ch)}"><canvas aria-label="Writing box for ${esc(ch)}. Draw it with a mouse, pen or finger."></canvas><span class="tag"></span><span class="hand">${icon('pen', 15)}</span><button class="x" aria-label="Clear ${esc(ch)}">${icon('x', 12)}</button></div>`; }
+$('#penBtn').addEventListener('click', e => { e.stopPropagation(); toggleMenu($('#penPop'), $('#penBtn')); if (!$('#penPop').hidden) renderPens(); });
+function cellHTML(ch) { return `<div class="cell" data-ch="${esc(ch)}"><canvas role="button" tabindex="0" aria-label="Select ${esc(ch)} to write"></canvas><span class="tag"></span><span class="hand">${icon('pen', 15)}</span><button class="x" aria-label="Clear ${esc(ch)}">${icon('x', 12)}</button></div>`; }
 function renderRows() {
   const parts = [S.rows.up, S.rows.low, S.rows.dig].filter(a => a.length).map(a => a.map(cellHTML).join(''));
   $('#cells').innerHTML = parts.join('<span class="gap"></span>') + `<button class="add" data-add="1" aria-label="Add more letters to write" title="Add letters">${icon('plus', 14)}</button>`;
@@ -255,6 +270,7 @@ function redrawCell(ch) {
   const p = $('#pad'); if (p && p.dataset.ch === ch && p.offsetWidth) drawCellInto(p, ch);
 }
 function drawCellInto(el, ch) {
+  if (!el.offsetWidth) return;
   const cv = el.querySelector('canvas'), dpr = Math.min(2.5, window.devicePixelRatio || 1);
   const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -279,7 +295,10 @@ function drawCellInto(el, ch) {
 }
 function bindCell(el) {
   const ch = el.dataset.ch;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('.x')) return; setActive(ch); });
+  el.addEventListener('click', e => { if (!e.target.closest('.x')) setActive(ch); });
+  el.querySelector('canvas').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActive(ch); }
+  });
   el.querySelector('.x').addEventListener('click', e => { e.stopPropagation(); pushUndo(ch); delete S.samples[ch]; redrawCell(ch); changed(); });
 }
 /* the big writing pad in the middle */
@@ -288,36 +307,42 @@ const allLetters = () => [...S.rows.up, ...S.rows.low, ...S.rows.dig];
 function activeLetter() { const all = allLetters(); if (!ACTIVE || !all.includes(ACTIVE)) ACTIVE = all.find(c => !hasInk(c)) || all[0]; return ACTIVE; }
 const KIND = ch => /[A-Z]/.test(ch) ? 'capital' : /[a-z]/.test(ch) ? 'lowercase' : /[0-9]/.test(ch) ? 'number' : 'character';
 function setActive(ch) {
+  if ($('.pad.drawing')) return;
   ACTIVE = ch; const p = $('#pad'); if (!p) return; p.dataset.ch = ch;
   const all = allLetters(), i = all.indexOf(ch), c = counts();
   $('#wTitle').textContent = `Write the ${KIND(ch)} ${ch}`;
-  $('#wSub').textContent = `${i + 1} of ${all.length} · ${c.up >= 3 && c.low >= 3 ? 'enough to generate, more makes it closer' : 'sit it on the line, use the same pen'}`;
+  $('#wSub').textContent = `${i + 1} of ${all.length} · ${c.up >= 3 && c.low >= 3 ? 'Ready to generate' : 'Write on the baseline'}`;
   $$('#cells .cell').forEach(x => x.classList.toggle('act', x.dataset.ch === ch));
+  const active = cellEl(ch);
+  if (active && $('#stage').dataset.mode === 'write') active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('#pad canvas').setAttribute('aria-label', 'Writing pad for ' + ch);
   $('#wPrev').disabled = i <= 0; $('#wNext').disabled = i >= all.length - 1;
   drawCellInto(p, ch);
 }
 function stepLetter(d) { const all = allLetters(), i = all.indexOf(activeLetter()); const n = all[i + d]; if (n) setActive(n); }
 (function bindPad() {
   const el = $('#pad'), cv = el.querySelector('canvas'); let cur = null, raf = 0;
-  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * CW, (e.clientY - r.top) / r.height * CH]; };
+  let rect, pointer;
+  const pt = e => { const r = rect; return [(e.clientX - r.left) / r.width * CW, (e.clientY - r.top) / r.height * CH]; };
   cv.addEventListener('pointerdown', e => {
-    if (e.button > 0) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); const ch = el.dataset.ch;
+    if (cur || e.button > 0) return; rect = cv.getBoundingClientRect(); pointer = e.pointerId; e.preventDefault(); cv.setPointerCapture(e.pointerId); const ch = el.dataset.ch;
     pushUndo(ch);
     let s = S.samples[ch]; if (!s || s.kind !== 'd') s = S.samples[ch] = { kind: 'd', strokes: [] };
     s._img = null; cur = { w: penOf().w, n: S.nib, r: S.ink === 'smooth' ? '' : S.ink, pts: [pt(e)] }; s.strokes.push(cur); redrawCell(ch); el.classList.add('drawing');
   });
   cv.addEventListener('pointermove', e => {
-    if (!cur) return; const ch = el.dataset.ch, evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    if (!cur || pointer !== e.pointerId) return; const ch = el.dataset.ch, evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ev of evs.length ? evs : [e]) { const p = pt(ev), l = cur.pts[cur.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 1.2) cur.pts.push(p); }
-    if (!raf) raf = requestAnimationFrame(() => { raf = 0; redrawCell(ch); });
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawCellInto(el, ch); });
   });
-  const end = () => { if (!cur) return; cur = null; const ch = el.dataset.ch; el.classList.remove('drawing'); const s = S.samples[ch]; if (s) s._img = null; const c = cellEl(ch); if (c && s && s.strokes.length === 1) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } redrawCell(ch); changed(); };
-  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  const end = event => { if (!cur || pointer !== event.pointerId) return; cancelAnimationFrame(raf); raf = 0; cur = null; const ch = el.dataset.ch; el.classList.remove('drawing'); const s = S.samples[ch]; if (s) s._img = null; const c = cellEl(ch); if (c && s && s.strokes.length === 1) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } redrawCell(ch); changed(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('lostpointercapture', end);
   $('#padClear').addEventListener('click', () => { const ch = el.dataset.ch; if (!S.samples[ch]) return; pushUndo(ch); delete S.samples[ch]; redrawCell(ch); changed(); });
   $('#wPrev').addEventListener('click', () => stepLetter(-1)); $('#wNext').addEventListener('click', () => stepLetter(1));
   $('#wClose').addEventListener('click', () => { setMode('home'); });
   new ResizeObserver(() => drawCellInto(el, el.dataset.ch)).observe(el);
-  document.addEventListener('keydown', e => { if ($('#stage').dataset.mode !== 'write' || e.target.closest('input,textarea,[contenteditable=true]') || !$('#detail').hidden) return; if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); stepLetter(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); stepLetter(-1); } });
+  document.addEventListener('keydown', e => { if (e.defaultPrevented || $('.qg, .ovl:not([hidden]), .menu:not([hidden]), .pad.drawing') || $('#stage').dataset.mode !== 'write' || e.target.closest('input,textarea,[contenteditable=true]') || !$('#detail').hidden) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); return; }
+    if (e.key === 'ArrowRight' || (e.key === 'Enter' && !e.target.closest('button,[role=button]'))) { e.preventDefault(); stepLetter(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); stepLetter(-1); } });
 })();
 /* ================= editor (right panel while writing) + quick guide ================= */
 new MutationObserver(() => { $('#edUndo').disabled = $('#undoBtn').disabled; }).observe($('#undoBtn'), { attributes: true, attributeFilter: ['disabled'] });
@@ -340,7 +365,7 @@ function quickGuide(force) {
   const ov = document.createElement('div'); ov.className = 'qg'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Quick guide');
   ov.innerHTML = `<div class="hole"></div><div class="tip"><span class="st"></span><h4></h4><p></p><div class="nav"><span class="dots">${steps.map(() => '<i></i>').join('')}</span><button class="skip">Skip</button><button class="back">Back</button><button class="go">Next</button></div></div>`;
   document.body.append(ov); let k = 0;
-  const close = () => { ov.remove(); removeEventListener('resize', place); removeEventListener('keydown', key); };
+  const close = () => { ov.remove(); $('#pad canvas').focus({ preventScroll: true }); removeEventListener('resize', place); removeEventListener('keydown', key); };
   const place = () => { const s = steps[k], r = s.el.getBoundingClientRect(), pad = 8, hole = ov.querySelector('.hole'), tip = ov.querySelector('.tip');
     Object.assign(hole.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
     const tw = 280, th = tip.offsetHeight || 170; let x, y;
@@ -357,7 +382,7 @@ function quickGuide(force) {
   ov.addEventListener('click', e => { if (e.target.closest('.go')) next(); else if (e.target.closest('.back')) { k--; show(); } else if (e.target.closest('.skip') || !e.target.closest('.tip')) close(); });
   addEventListener('resize', place); addEventListener('keydown', key); show();
 }
-function enterWrite(ch) { paintBase(); paintEditor(); setTimeout(() => quickGuide(false), 650); closePanels(); setMode('write'); renderRows(); setActive(ch && allLetters().includes(ch) ? ch : activeLetter()); }
+function enterWrite(ch) { paintBase(); paintEditor(); if (!Object.keys(S.samples).length) requestAnimationFrame(() => { if ($('#stage').dataset.mode === 'write' && !$('.ovl:not([hidden])') && !$('#pad').classList.contains('drawing')) quickGuide(false); }); closePanels(); setMode('write'); renderRows(); setActive(ch && allLetters().includes(ch) ? ch : activeLetter()); }
 $('#writeBtn').addEventListener('click', () => { if ($('#stage').dataset.mode === 'write') setMode('home'); else enterWrite(); });
 $('#cells').addEventListener('click', e => { if (e.target.closest('[data-add]')) openPicker(); if (e.target.closest('[data-photo]')) $('#photoIn').click(); });
 new ResizeObserver(() => $$('.cell').forEach(c => redrawCell(c.dataset.ch))).observe($('#cells'));
@@ -371,9 +396,13 @@ function updateCounts() {
   const got = Math.min(3, c.up) + Math.min(3, c.low);
   $('#prog').innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${(i < 3 ? i < Math.min(3, c.up) : i - 3 < Math.min(3, c.low)) ? 'on' : ''}"></i>`).join('');
   $('#needMsg').innerHTML = need.length ? `${next ? `Next: <b>${esc(next)}</b> · ` : ''}${6 - got} to go` : S.editingId ? `Editing <b>${esc(editingName())}</b> · ${total} letters` : next ? `<span class="ok">Ready.</span> Try <b>${esc(next)}</b> for a closer match` : `<span class="ok">Ready.</span> ${total} letters in`;
-  $('#goBtn').disabled = !isReady(); $('#tray').classList.toggle('ready', isReady() && !SEEN_SAFE());
+  $('#goBtn').disabled = generating || !isReady(); $('#tray').classList.toggle('ready', isReady() && !SEEN_SAFE());
   $('#nextp').className = 'nextp' + (need.length ? '' : ' ok');
   $('#nextp').innerHTML = need.length && next ? `Next <kbd>${esc(next)}</kbd>` : need.length ? `${6 - got} to go` : `${icon('check', 14)} Ready`;
+  if ($('#pad').dataset.ch) {
+    const all = allLetters();
+    $('#wSub').textContent = `${all.indexOf(activeLetter()) + 1} of ${all.length} · ${need.length ? need.join(' + ') + ' left' : 'Ready to generate'}`;
+  }
   $('#goLbl').textContent = SEEN_SAFE() ? 'Open preview' : 'Generate font';
   if (typeof renderSteps === 'function' && $('#stepsCard')) renderSteps();
   if ($('#rightP') && $('#rightP').classList.contains('rguide')) { renderGuide(); renderRail(); }
@@ -381,9 +410,17 @@ function updateCounts() {
 function SEEN_SAFE() { try { return SEEN; } catch { return false; } }
 function editingName() { const r = MINE.find(f => f.id === S.editingId); return r ? r.name : 'font'; }
 function changed() { S.ver++; updateCounts(); saveDraftSoon(); scheduleRebuild(); }
-function newFont() { S.dname = ''; S.samples = {}; S.rows = { up: ['H', 'O', 'A'], low: ['n', 'o', 'a'], dig: [] }; S.over = {}; S.editingId = null; undo.length = 0; $('#undoBtn').disabled = true; renderRows(); changed(); toast('Fresh sheet, ready to write.'); }
+function newFont() {
+  if (Object.keys(S.samples).length && !confirm('Start a new font and discard the current draft? Saved fonts will stay in My fonts.')) return false;
+  SEEN = false; ACTIVE = null; S.dname = ''; S.samples = {}; S.rows = { up: ['H', 'O', 'A'], low: ['n', 'o', 'a'], dig: [] }; S.over = {}; S.editingId = null; undo.length = 0; $('#undoBtn').disabled = true; renderRows(); changed(); toast('Fresh sheet, ready to write.'); }
 $('#undoBtn').addEventListener('click', doUndo);
-$('#resetBtn').addEventListener('click', () => { if (!Object.keys(S.samples).length) return; for (const ch of Object.keys(S.samples)) pushUndo(ch); S.samples = {}; renderRows(); changed(); toast('All letters cleared. Undo brings them back.'); });
+$('#resetBtn').addEventListener('click', () => {
+  if (!Object.keys(S.samples).length) return;
+  undo.push({ all: S.samples });
+  if (undo.length > 80) undo.shift();
+  $('#undoBtn').disabled = false;
+  S.samples = {}; SEEN = false; renderRows(); changed(); toast('Letters cleared. Undo restores them all.');
+});
 function sizeBig() {
   const T = $('#tray'), st = $('#stage'); if (!T.classList.contains('big')) { T.style.removeProperty('--cw'); return; }
   const groups = [S.rows.up, S.rows.low, S.rows.dig].filter(r => r.length), most = Math.max(...groups.map(r => r.length)) + 1;
@@ -391,11 +428,18 @@ function sizeBig() {
   T.style.setProperty('--cw', Math.max(60, Math.min(190, w, h / 1.267)) + 'px');
 }
 addEventListener('resize', sizeBig);
-$('#clearBtn').addEventListener('click', () => { for (const ch of Object.keys(S.samples)) pushUndo(ch); S.samples = {}; renderRows(); changed(); });
+$('#clearBtn').addEventListener('click', () => { $('#plusMenu').hidden = true; $('#resetBtn').click(); });
+let generating = false;
 $('#goBtn').addEventListener('click', async () => {
-  if (!draft.family || !isReady()) return;
-  if (!SEEN) { try { await generateWith(draft, () => buildEntry(draft, false)); } catch (err) { console.error(err); } }
-  select('draft'); updateCounts();
+  if (generating || !isReady()) return;
+  generating = true; $('#goBtn').disabled = true; closePanels();
+  try {
+    const prepare = async () => { if (!draft.family && !draftJob) dirty = true; if (!await flushDraft()) throw new Error('Incomplete preview'); };
+    if (!SEEN) await generateWith(draft, prepare);
+    else await prepare();
+    select('draft');
+  } catch { toast('Could not build the preview. Check your letters and try again.'); }
+  finally { generating = false; updateCounts(); }
 });
 /* generating sequence */
 const GSTEPS = ['Reading your strokes', 'Measuring weight, slant and width', 'Drawing the letters you skipped', 'Spacing and kerning every pair', 'Adding contextual alternates', 'Packing the OpenType tables'];
@@ -439,20 +483,20 @@ async function generateWith(e, fn, title) {
   $('#gGlyphs').innerHTML = [...'ABCDEFGHIJKLMNabcdefghijklmn'].map((c, k) => `<i style="--k:${k}"><s>#</s><b>${c}</b></i>`).join('');
   $('#gTitle').textContent = title || 'Turning your handwriting into a font'; $('#gBadge').textContent = 'Generating';
   g.classList.remove('done'); g.classList.add('on'); g.setAttribute('aria-hidden', 'false');
-  let p = 0; const setP = v => { p = v; $('#gBar').style.width = v + '%'; $('#gPct').textContent = Math.round(v) + '%'; $('#gCount').textContent = Math.round(v / 100 * 355) + ' glyphs'; };
+  let p = 0; const setP = v => { p = v; $('#gBar').style.width = v + '%'; $('#gPct').textContent = Math.round(v) + '%'; $('#gCount').textContent = e === draft ? 'Preview' : 'Full font'; };
   setP(3); $('#gStep').textContent = GSTEPS[0]; requestAnimationFrame(() => genFX.start(() => p));
   const timer = setInterval(() => { if (p < 90) setP(p + (90 - p) * .1 + .8); const si = Math.min(GSTEPS.length - 1, Math.floor(p / 15)); if ($('#gStep').textContent !== GSTEPS[si]) $('#gStep').textContent = GSTEPS[si]; }, 200);
-  const t0 = performance.now(); await sleep(calm ? 60 : 650);
+  const t0 = performance.now(); await new Promise(requestAnimationFrame);
   let err; try { await fn(); } catch (x) { err = x; }
-  const min = calm ? 300 : 2400, el = performance.now() - t0; if (el < min) await sleep(min - el);
+  const min = calm ? 0 : 320, el = performance.now() - t0; if (el < min) await sleep(min - el);
   clearInterval(timer);
   if (err) { genFX.stop(); g.classList.remove('on'); g.setAttribute('aria-hidden', 'true'); throw err; }
   $$('#gGlyphs b').forEach(b => b.style.fontFamily = famCSS(e));
   const n = e.res ? e.res.info.glyphCount : 0;
   setP(100); $('#gCount').textContent = num(n) + ' glyphs'; $('#gStep').textContent = `Done. ${num(n)} glyphs, ${num(e.res ? e.res.info.kernPairs : 0)} kerning pairs`; $('#gBadge').textContent = 'Ready';
   g.classList.add('done'); genFX.finish();
-  await sleep(calm ? 250 : 1700);
-  g.classList.remove('on'); g.setAttribute('aria-hidden', 'true'); setTimeout(() => genFX.stop(), 500);
+  await sleep(calm ? 0 : 280);
+  g.classList.remove('on'); g.setAttribute('aria-hidden', 'true'); genFX.stop();
 }
 /* menus */
 function toggleMenu(m, btn) { const open = m.hidden; $$('.menu').forEach(x => x.hidden = true); m.hidden = !open; btn.setAttribute('aria-expanded', open); }
@@ -462,20 +506,29 @@ $('#mAdd').addEventListener('click', () => { $('#plusMenu').hidden = true; openP
 $('#mPhoto').addEventListener('click', () => { $('#plusMenu').hidden = true; $('#photoIn').click(); });
 $('#mNew').addEventListener('click', () => { $('#plusMenu').hidden = true; newFont(); });
 /* letter picker */
-function openPicker() { $('#picker').innerHTML = [...UP, ...LOW, ...DIG].map(c => `<button data-c="${c}" aria-pressed="${S.rows[rowOf(c)].includes(c)}">${c}</button>`).join(''); $('#pkOvl').hidden = false; }
-function togglePick(c, on) { const r = S.rows[rowOf(c)], i = r.indexOf(c); if (on && i < 0) r.push(c); else if (!on && i >= 0) r.splice(i, 1); }
-$('#picker').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const on = b.getAttribute('aria-pressed') !== 'true'; togglePick(b.dataset.c, on); b.setAttribute('aria-pressed', on); });
+let selectedRows;
+function openPicker() {
+  if ($('#pkOvl').hidden) selectedRows = JSON.parse(JSON.stringify(S.rows));
+ $('#picker').innerHTML = [...UP, ...LOW, ...DIG].map(c => `<button data-c="${c}" aria-pressed="${selectedRows[rowOf(c)].includes(c)}">${c}</button>`).join(''); $('#pkOvl').hidden = false; }
+function togglePick(c, on) { const r = selectedRows[rowOf(c)], i = r.indexOf(c); if (on && i < 0) r.push(c);
+  else if (!on && i >= 0) {
+    if (hasInk(c)) { toast('Clear this sample before removing its box.'); return; }
+    r.splice(i, 1);
+  } }
+$('#picker').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const on = b.getAttribute('aria-pressed') !== 'true'; togglePick(b.dataset.c, on); b.setAttribute('aria-pressed', selectedRows[rowOf(b.dataset.c)].includes(b.dataset.c)); });
 $('#pkAllUp').addEventListener('click', () => { UP.forEach(c => togglePick(c, true)); openPicker(); });
 $('#pkAllLow').addEventListener('click', () => { LOW.forEach(c => togglePick(c, true)); openPicker(); });
-$('#pkDone').addEventListener('click', () => { $('#pkOvl').hidden = true; const o = [...UP, ...LOW, ...DIG]; for (const r of Object.values(S.rows)) r.sort((p, q) => o.indexOf(p) - o.indexOf(q)); renderRows(); changed(); });
+$('#pkDone').addEventListener('click', () => { if (selectedRows.up.length < 3 || selectedRows.low.length < 3) { toast('Select at least 3 capitals and 3 lowercase letters.'); return; }
+  S.rows = selectedRows;
+  $('#pkOvl').hidden = true; const o = [...UP, ...LOW, ...DIG]; for (const r of Object.values(S.rows)) r.sort((p, q) => o.indexOf(p) - o.indexOf(q)); changed(); enterWrite(); });
 
 /* ================= photo ================= */
 let PH = null;
 $('#photoIn').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadPhoto(f); e.target.value = ''; });
 function loadPhoto(file) {
   const url = URL.createObjectURL(file), im = new Image();
-  im.onload = () => { URL.revokeObjectURL(url); PH = { img: im, id: 'ph' + Date.now().toString(36) }; procPhoto(); $('#phSeq').value = ''; $('#phOvl').hidden = false; $('#phSeq').focus(); };
-  im.onerror = () => toast('That photo could not be read. Try a JPG or PNG.');
+  im.onload = () => { URL.revokeObjectURL(url); PH = { img: im, id: 'ph' + Date.now().toString(36) }; $('#phSeq').value = ''; procPhoto(); $('#phOvl').hidden = false; };
+  im.onerror = () => { URL.revokeObjectURL(url); toast('That photo could not be read. Try a JPG or PNG.'); };
   im.src = url;
 }
 function procPhoto() {
@@ -534,14 +587,22 @@ function drawPhoto() {
     x.fillRect(b.x0 - 4, b.y0 - 6 - fs * 1.2, tw, fs * 1.2); x.fillStyle = '#fff'; x.fillText(t, b.x0 + 1, b.y0 - 10);
   });
   const n = labs.filter(Boolean).length;
-  $('#phCount').textContent = `${PH.boxes.length} boxes found, ${n} labelled`;
-  $('#phUse').disabled = !n; $('#phUse').textContent = n ? `Use ${n} letter${n > 1 ? 's' : ''}` : 'Use these letters';
+  const duplicate = new Set(labs.filter(Boolean)).size !== n;
+  const seq = $('#phSeq').value.replace(/\s+/g, '');
+  const issue = !PH.boxes.length ? 'No letters found. Adjust sensitivity.' :
+    /[^A-Za-z0-9_]/.test(seq) ? 'Use A–Z, a–z, 0–9 or _ to skip.' :
+    duplicate ? 'Repeated letter. Use _ to skip a duplicate.' :
+    seq.length > PH.boxes.length ? 'More labels than boxes. Check the photo.' : '';
+  $('#phCount').textContent = issue || `${PH.boxes.length} boxes found, ${n} labelled`;
+  $('#phUse').disabled = !n || !!issue; $('#phUse').textContent = n ? `Use ${n} letter${n > 1 ? 's' : ''}` : 'Use these letters';
 }
 $('#phSeq').addEventListener('input', drawPhoto);
 $('#phSens').addEventListener('change', procPhoto);
 $('#phCancel').addEventListener('click', () => { $('#phOvl').hidden = true; PH = null; });
 $('#phUse').addEventListener('click', () => {
   const labs = phLabels(), use = PH.boxes.map((b, i) => [b, labs[i]]).filter(p => p[1]);
+  const existing = use.filter(([, ch]) => hasInk(ch)).map(([, ch]) => ch);
+  if (existing.length && !confirm('Replace the current samples for ' + existing.join(', ') + '?')) return;
   const maxH = Math.max(...use.map(([b]) => b.y1 - b.y0 + 1)), f = Math.min(1, 190 / maxH);
   for (const [b, ch] of use) {
     const w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1, set = new Set(b.ids);
@@ -553,7 +614,7 @@ $('#phUse').addEventListener('click', () => {
     S.samples[ch] = { kind: 'p', png: o.toDataURL('image/png'), src: PH.id, img: o };
     const r = S.rows[rowOf(ch)]; if (!r.includes(ch)) r.push(ch);
   }
-  $('#phOvl').hidden = true; PH = null; renderRows(); changed(); toast(`${use.length} letter${use.length > 1 ? 's' : ''} added from your photo.`);
+  $('#phOvl').hidden = true; PH = null; changed(); enterWrite(allLetters().find(c => !hasInk(c))); toast(`${use.length} letter${use.length > 1 ? 's' : ''} added from your photo.`);
 });
 
 /* ================= preview & panels ================= */
@@ -561,13 +622,13 @@ let CUR = PRESETS[0].id;
 const draft = { id: 'draft', kind: 'draft', name: 'Your font', color: '#e7f7d2', st: null, samples: [] };
 const curEntry = () => CUR === 'draft' ? draft : FONTS.get(CUR) || draft;
 const entryName = e => e.id === 'draft' ? (S.editingId ? editingName() : S.dname || 'Your font') : e.name;
-function setMode(m) { $('#stage').dataset.mode = m; $('#rEdit').hidden = m !== 'write'; $('#tray').classList.toggle('w', m === 'write'); const w = $('#writeBtn'); if (w) w.setAttribute('aria-pressed', m === 'write'); setTimeout(() => { renderRight(); renderList(); if (m === 'write') requestAnimationFrame(() => { $$('.cell').forEach(c => redrawCell(c.dataset.ch)); drawCellInto($('#pad'), activeLetter()); }); }); }
+function setMode(m) { $('#stage').dataset.mode = m; $('#rEdit').hidden = m !== 'write'; $('#tray').classList.toggle('w', m === 'write'); const w = $('#writeBtn'); if (w) w.setAttribute('aria-pressed', m === 'write'); setTimeout(() => { if ($('#stage').dataset.mode !== m) return; renderRight(); renderList(); if (m === 'home') fitCovers(); }); }
 function select(id) { if (id === 'draft' && !draft.family) return; if (id === 'draft') SEEN = true; CUR = id; setMode('preview'); closePanels(); renderAll(); }
 function renderAll() { renderList(); renderFan(); renderPreview(); renderRight(); renderSteps(); }
 let SEEN = false;
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M5 12l4 4 10-10"/></svg>';
 function renderSteps() {
-  const c = counts(), dl = !!lsGet('fffonts.dl');
+  const c = counts(), dl = S.editingId && lsGet('fffonts.dl.' + S.editingId);
   const st = [
     ['up', 'pen', 'Write 3 capitals', `${Math.min(3, c.up)} of 3 written`, c.up >= 3], ['low', 'type', 'Write 3 lowercase', `${Math.min(3, c.low)} of 3 written`, c.low >= 3],
     ['see', 'sparkle', 'Generate your font', 'Build and preview it', (SEEN || !!S.editingId) && isReady()], ['save', 'save', 'Save it', 'Name it, keep it', !!S.editingId], ['dl', 'download', 'Download .otf', 'Install anywhere', dl && !!S.editingId],
@@ -595,7 +656,7 @@ $('#qaSheet').addEventListener('click', async () => {
   } catch (x) { console.error(x); toast('The sheet could not be made. Try again.'); }
   finally { b.disabled = false; }
 });
-$('#phSheet').addEventListener('click', () => { $('#phSeq').value = SHEET.join(''); $('#phSeq').dispatchEvent(new Event('input')); });
+$('#phSheet').addEventListener('click', () => { $('#phSeq').value = SHEET.slice(0, PH.boxes.length).join(''); $('#phSeq').dispatchEvent(new Event('input')); });
 $('#photoBtn').addEventListener('click', () => $('#photoIn').click());
 const svgPat = (w, h, body) => `url(data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
 const DOTS = (c, s = 12, r = 1.3) => svgPat(s, s, `<circle cx='${s / 2}' cy='${s / 2}' r='${r}' fill='${c}'/>`);
@@ -614,11 +675,20 @@ function renderList() {
   const W = $('#stage') && $('#stage').dataset.mode === 'write';
   h += `<div class="lh">Ready-made <span>${PRESETS.length}</span></div>` + (W ? `<div class="lcovs">${PRESETS.map(p => { const C = COVER[p.id], e = FONTS.get(p.id) || p; return `<button class="lcov" data-cov="${p.id}" aria-label="Open ${esc(p.name)}"><div class="cov${C.ed ? ' ed' : ''}" style="background:${C.bg};color:${C.ink}">${C.html(famCSS(e))}</div></button>`; }).join('')}</div>` : '') + (W ? '' : PRESETS.map(p => it(p.id, FONTS.get(p.id) || p, p.color, p.id === 'rogue-loop' ? 'Raw · swash brush' : p.st.base === 'script' ? 'Latin · thin pen' : p.st.pen > 95 ? 'Print · fat marker' : 'Print · crayon', true)).join(''));
   if (MINE.length) h += `<div class="lh">Saved <span>${MINE.length}</span></div>` + MINE.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map(r => it(r.id, { ...r, ...(FONTS.get(r.id) || {}) }, r.color, `by ${r.designer || '-'} · ${fdate(r.updated || r.created || Date.now())}`, true)).join('');
-  $('#fontList').innerHTML = h;
+  const list = $('#fontList');
+  if (list._markup === h) return;
+  list._markup = h;
+  const focused = list.contains(document.activeElement) ? document.activeElement : null;
+  list.innerHTML = h;
+  if (focused) {
+    for (const key of ['data-f', 'data-det', 'data-more', 'data-cov']) {
+      if (focused.hasAttribute(key)) list.querySelector('[' + key + '="' + CSS.escape(focused.getAttribute(key)) + '"]')?.focus({ preventScroll: true });
+    }
+  }
   if (h.includes('lcov')) fitCovers();
 }
 $('#fontList').addEventListener('click', e => { const lc = e.target.closest('[data-cov]'); if (lc) { MORPH = { el: lc.querySelector('.cov'), id: lc.dataset.cov }; openDetail(lc.dataset.cov); return; } const dd = e.target.closest('[data-det]'); if (dd) { e.stopPropagation(); openDetail(dd.dataset.det); return; } const d = e.target.closest('[data-more]'); if (d) { e.stopPropagation(); openCtx(d.dataset.more, d); return; } const b = e.target.closest('[data-f]'); if (b) select(b.dataset.f); });
-async function warmMine() { for (const r of MINE) { const e = await openMine(r.id); if (!e.family) { try { await buildEntry(e, false); } catch { continue; } } renderList(); await sleep(20); } }
+async function warmMine() { for (const r of MINE) { const e = await openMine(r.id); if (!e) continue; if (!e.family && !e._fullP) { try { await buildEntry(e, false); } catch { continue; } } renderList(); await sleep(20); } }
 const SWATCH = { 'morning-crayon': ['#b4e86f', '#1d3b12', '#141414', '#ffffff'], 'rogue-loop': ['#121110', '#ff3fa4', '#efe9dc', '#ffffff'], 'market-marker': ['#141414', '#8b8b8b', '#dcdcdc', '#b4e86f'] };
 const CHIPS = { draft: ['Yours', 'Live preview'], 'morning-crayon': ['Print', 'Crayon'], 'rogue-loop': ['Raw', 'Swash'], 'market-marker': ['Print', 'Bold marker'] };
 let fanFirst = true;
@@ -637,17 +707,31 @@ const COVER = {
     <span class="c bl">355 glyphs · 6 weights</span><span class="c br sm" style="font-family:${f};color:#ff3fa4">Aa</span>` },
   draft: { bg: `${GRAIN(true, .14)} 0 0/180px 180px,#141414`, ink: '#b4e86f', html: (f) => `<span class="c tl">Your font</span><span class="c tr live"><i></i>Live preview</span><span class="c bl">Written by you</span><span class="c br">${draft.res ? draft.res.info.fromSamples + ' letters' : ''}</span><div class="mid"><b class="nm" style="font-family:${f};font-size:20cqw">Your hand</b><i class="sub" style="font-family:${f};font-size:6cqw">hello, this is me</i></div>` },
 };
+let fitFrame;
 function fitCovers() {
-  const run = () => $$('#fan .cov .nm, #fan .cov .sub, .lcov .cov .nm, .lcov .cov .sub').forEach(el => { el.style.transform = ''; const box = el.closest('.fcard, .lcov').clientWidth * (el.classList.contains('nm') ? .86 : .8), w = el.scrollWidth; if (w > box) el.style.transform = `scale(${(box / w).toFixed(3)})`; });
-  requestAnimationFrame(run); document.fonts.ready.then(() => requestAnimationFrame(run));
+  if (fitFrame) return;
+  fitFrame = requestAnimationFrame(() => {
+    fitFrame = 0;
+    const sizes = $$('#fan .cov .nm, #fan .cov .sub, .lcov .cov .nm, .lcov .cov .sub').map(el => {
+      const box = el.closest('.fcard, .lcov').clientWidth * (el.classList.contains('nm') ? .86 : .8);
+      const width = el.scrollWidth;
+      return [el, width > box ? 'scale(' + (box / width).toFixed(3) + ')' : ''];
+    });
+    for (const [el, transform] of sizes) el.style.transform = transform;
+  });
 }
 addEventListener('resize', () => fitCovers());
 const BLURB = { draft: 'Built live from the letters you wrote. Keep writing to refine it.', 'morning-crayon': 'Wobbly print with a waxy edge. Kids’ tees, posters, invites.', 'rogue-loop': 'Raw back-leaning brush with oversized tails. Posters, zines, sleeves.', 'market-marker': 'Fat felt-tip capitals. Headlines, signs and price tags.' };
 function renderFan() {
   const cards = [];
   for (const p of PRESETS) cards.push({ id: p.id, e: FONTS.get(p.id) || p, nm: p.name });
-  const fan = $('#fan'); fan.classList.toggle('anim', fanFirst);
+  const fan = $('#fan'), key = cards.map(c => c.e.family || '').join('|');
+  if (fan._key === key) return;
+  fan._key = key;
+  const focused = document.activeElement.closest('#fan [data-f]')?.dataset.f;
+  fan.classList.toggle('anim', fanFirst);
   fan.innerHTML = cards.slice(0, 4).map((c, n) => { const C = COVER[c.id]; return `<button class="fcard" style="--i:${n}" data-f="${c.id}" aria-label="Preview ${esc(c.nm)}, ${CHIPS[c.id].join(', ')}"><div class="cov${C.ed ? ' ed' : ''}" style="background:${C.bg};color:${C.ink}">${C.html(famCSS(c.e))}</div><div class="inf"><div><div class="in"><b>${esc(c.id === 'draft' ? entryName(draft) : c.nm)}${icon('upright', 12)}</b><span>${CHIPS[c.id].join(' · ')}${c.e.res ? ' · ' + num(c.e.res.info.glyphCount) + ' glyphs' : ''}</span><p>${BLURB[c.id]}</p></div></div></div></button>`; }).join('');
+  if (focused) fan.querySelector('[data-f="' + focused + '"]')?.focus({ preventScroll: true });
   fitCovers();
   if (fanFirst && cards.some(c => c.e.family)) { fanFirst = false; setTimeout(() => fan.classList.remove('anim'), 1600); }
 }
@@ -662,9 +746,9 @@ function renderPreview() {
   $('#tbName').textContent = entryName(e);
   const t = $('#tbTile'); t.style.background = patOf(e.id, e.color); t.style.color = INK[e.id] || 'var(--ink)'; t.style.fontFamily = famCSS(e);
   livePreview();
-  $('#pvNote').textContent = isD ? 'This is your font, live. Keep writing in the tray and it updates.' : 'Click the text to edit it.';
+  $('#pvNote').textContent = isD ? 'Edit this text to test your font. Choose Write to refine your letters.' : 'Click the text to edit it.';
 }
-function setSize(v) { SIZE = Math.max(20, Math.min(160, v)); $('#pvText').style.setProperty('--pvs', SIZE + 'px'); $('#szVal').textContent = SIZE + ' px'; }
+function setSize(v) { SIZE = Math.max(20, Math.min(160, v)); $('#pvText').style.setProperty('--pvs', SIZE + 'px'); $('#szVal').textContent = SIZE + ' px'; $('#szDown').disabled = SIZE === 20; $('#szUp').disabled = SIZE === 160; }
 $('#szDown').addEventListener('click', () => setSize(SIZE - 8)); $('#szUp').addEventListener('click', () => setSize(SIZE + 8));
 $('#tbCalt').addEventListener('click', e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); $('#pvText').style.fontFeatureSettings = on ? '"calt" 1' : '"calt" 0'; });
 $('#tbKern').addEventListener('click', e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); $('#pvText').style.fontKerning = on ? 'normal' : 'none'; });
@@ -698,12 +782,14 @@ document.addEventListener('click', e => { const r = e.target.closest && e.target
 const tuneDef = (e, k) => { const d = e.st && e.st.detected; return d && d[k] != null ? d[k] : k === 'width' || k === 'spacing' ? 1 : k === 'texture' ? (e.st.texture && !S.over.texture ? e.st.texture : 0) : (e.st[k] ?? 0); };
 let RTAB = 'style';
 function renderGuide() {
-  const c = counts(), ready = isReady(), lets = [...S.rows.up.slice(0, 3), ...S.rows.low.slice(0, 3)];
+  const c = counts(), ready = isReady();
+  const firstThree = row => [...row.filter(hasInk), ...row.filter(ch => !hasInk(ch))].slice(0, 3);
+  const lets = [...firstThree(S.rows.up), ...firstThree(S.rows.low)];
   const next = lets.find(ch => !hasInk(ch));
   const g = (ic, t, s) => `<div><i>${icon(ic, 14)}</i><span>${t}<small>${s}</small></span></div>`;
   $('#rGuide').innerHTML = `<div class="gd">
     <div><h3>${ready ? (SEEN_SAFE() ? 'Your font is ready' : 'Ready to generate') : c.up + c.low ? 'Nice, keep going' : 'Start with six letters'}</h3>
-    <p class="pdesc">${ready ? 'Your letters are in. Generate to see every character in your hand.' : 'Press Write your font and draw 3 capitals and 3 lowercase letters, one at a time. FFFonts builds the rest from your strokes.'}</p></div>
+    <p class="pdesc">${ready ? 'Preview your handwriting. Download the full character set as an .otf file.' : 'Press Write your font and draw 3 capitals and 3 lowercase letters, one at a time. FFFonts builds the rest from your strokes.'}</p></div>
     <div class="lets" aria-label="Letters written">${lets.map(ch => `<span class="${hasInk(ch) ? 'on' : ch === next ? 'nx' : ''}">${hasInk(ch) ? icon('check', 14) : esc(ch)}</span>`).join('')}</div>
     ${ready ? `<button class="pill acc" id="gdGo">${icon('sparkle', 14)}${SEEN_SAFE() ? 'Open your font' : 'Generate font'}</button>` : ''}
     <div><div class="sh" style="margin-bottom:10px">What you get</div><div class="gl">
@@ -746,7 +832,7 @@ $('#rInfo').addEventListener('click', e => { const b = e.target.closest('[data-a
 function setRTab(t) { RTAB = t; $('#rtStyle').setAttribute('aria-selected', t === 'style'); $('#rtW').setAttribute('aria-selected', t === 'w'); $('#rtInfo').setAttribute('aria-selected', t === 'info'); $('#rStyle').hidden = t !== 'style'; $('#rW').hidden = t !== 'w'; $('#rInfo').hidden = t !== 'info'; if (t === 'w') renderWeights(); }
 $('#rtStyle').addEventListener('click', () => setRTab('style')); $('#rtW').addEventListener('click', () => setRTab('w')); $('#rtInfo').addEventListener('click', () => setRTab('info'));
 $('#saveBtn').addEventListener('click', openSave);
-$('#exportBtn').addEventListener('click', () => downloadOTF(CUR, null));
+$('#exportBtn').addEventListener('click', e => downloadOTF(CUR, e.currentTarget));
 let SLIDING = false;
 function livePreview() {
   const pv = $('#pvText'); if (!pv) return;
@@ -758,16 +844,28 @@ function livePreview() {
   pv.style.webkitTextStroke = Math.abs(dp) > .5 ? `${(Math.abs(dp) / 1000).toFixed(3)}em ${dp > 0 ? 'currentColor' : 'var(--frame)'}` : '';
 }
 $('#tgrid').addEventListener('pointerdown', e => { if (e.target.matches('input[type=range]')) SLIDING = true; });
-addEventListener('pointerup', () => { if (SLIDING) { SLIDING = false; setTimeout(() => { if (!building) renderAll(); }, 0); } });
-$('#tgrid').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; S.over[k] = +e.target.value; $('#tv-' + k).textContent = TUNE.find(x => x.k === k).f(+e.target.value); livePreview(); saveDraftSoon(); scheduleRebuild(SLIDING ? 40 : 120); });
+function endSlide() { if (SLIDING) { SLIDING = false; scheduleRebuild(60); } }
+addEventListener('pointerup', endSlide);
+addEventListener('pointercancel', endSlide);
+addEventListener('blur', endSlide);
+$('#tgrid').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; S.over[k] = +e.target.value; $('#tv-' + k).textContent = TUNE.find(x => x.k === k).f(+e.target.value); livePreview(); saveDraftSoon(); scheduleRebuild(SLIDING ? 450 : 180); });
 function paintBase() { $$('.bsel [data-base]').forEach(b => b.setAttribute('aria-selected', b.dataset.base === S.base)); }
 $$('.bsel').forEach(g => g.addEventListener('click', ev => { const b = ev.target.closest('[data-base]'); if (!b || b.disabled || S.base === b.dataset.base) return; S.base = b.dataset.base; paintBase(); changed(); renderRight(); }));
 $('#altsBtn').addEventListener('click', () => { S.alts = !S.alts; changed(); renderRight(); });
 $('#resetTune').addEventListener('click', () => { S.over = {}; changed(); });
 /* mobile panels */
 const isNarrow = () => matchMedia('(max-width:1000px)').matches;
-function openPanel(side) { $('#frame').dataset.open = side; $('#closeL').hidden = $('#closeR').hidden = !isNarrow(); }
+function openPanel(side) {
+  if (side === 'right' && isNarrow()) {
+    const guide = $('#rightP').classList.contains('rguide');
+    $(guide ? '#rightP .rbar' : '#rightP .rhead').append($('#closeR'));
+  }
+ $('#frame').dataset.open = side; $('#closeL').hidden = $('#closeR').hidden = !isNarrow(); }
 function closePanels() { delete $('#frame').dataset.open; }
+document.addEventListener('pointerdown', event => {
+  if (isNarrow() && $('#frame').dataset.open && !event.target.closest('.panel, .ovl, .menu, .qg, #penFly')) closePanels();
+}, true);
+addEventListener('resize', () => { if (!isNarrow()) { closePanels(); $('#closeL').hidden = $('#closeR').hidden = true; } });
 $('#openL').addEventListener('click', () => openPanel('left')); $('#openR').addEventListener('click', () => openPanel('right'));
 $('#closeL').addEventListener('click', closePanels); $('#closeR').addEventListener('click', closePanels);
 
@@ -783,22 +881,35 @@ function styleFor(smp, base, over, alts, meta) {
   st.family = meta.name || 'My Font'; st.designer = meta.designer || 'FFFonts'; st.description = meta.desc || '';
   return st;
 }
-let rbT, building = false, again = false;
-function scheduleRebuild(d = 380) { clearTimeout(rbT); rbT = setTimeout(rebuildDraft, d); }
+let rbT, draftJob, dirty = false;
+function scheduleRebuild(d = 380) {
+  dirty = true; clearTimeout(rbT);
+  rbT = setTimeout(flushDraft, d);
+}
+async function flushDraft() {
+  clearTimeout(rbT);
+  while (dirty || draftJob) {
+    if (!draftJob) {
+      dirty = false;
+      draftJob = rebuildDraft().finally(() => { draftJob = null; });
+    }
+    await draftJob;
+  }
+  return isReady() && !!draft.family && !!draft.st;
+}
 async function rebuildDraft() {
-  if (building) { again = true; return; }
-  if (!isReady()) { draft.family = null; draft.st = null; draft.res = null; if (CUR === 'draft') { CUR = PRESETS[0].id; setMode('home'); } renderAll(); return; }
-  building = true; const wasReady = !!draft.family;
+  if (!isReady()) { draft.family = null; draft.st = null; draft.res = null; if (CUR === 'draft') { CUR = PRESETS[0].id; if ($('#stage').dataset.mode === 'preview') setMode('home'); } renderList(); return; }
+  const wasReady = !!draft.family;
   try {
     const smp = engineSamples(), rec = MINE.find(f => f.id === S.editingId) || {};
-    draft.samples = smp; draft.st = styleFor(smp, S.base, S.over, S.alts, { name: rec.name || S.dname || 'My Font', designer: rec.designer, desc: rec.desc, nib: S.nib, ink: S.ink });
+    draft.samples = smp; draft.st = styleFor(smp, S.base, S.over, S.alts, { name: S.dname || rec.name || 'My Font', designer: rec.designer, desc: rec.desc, nib: S.nib, ink: S.ink });
     draft.full = false;
     await buildEntry(draft, false); draft.bst = { ...draft.st };
-    if (!wasReady) toast('All six letters in. Press Generate font.');
-  } catch (err) { console.error(err); toast('One of the letters could not be read. Try rewriting the last one.'); }
-  finally { building = false; }
-  if (SLIDING) { renderPreview(); livePreview(); } else renderAll();
-  if (again) { again = false; scheduleRebuild(30); }
+    if (!wasReady && !generating && !dirty && !SEEN && $('#stage').dataset.mode === 'write') toast('Your preview is ready. Select Generate font.');
+  } catch (err) { draft.family = null; draft.st = null; console.error(err); toast('One of the letters could not be read. Try rewriting the last one.'); }
+  if (dirty) return;
+  if (SLIDING || document.activeElement?.matches('#tgrid input')) renderPreview();
+  else { renderPreview(); renderList(); renderRight(); renderSteps(); }
 }
 
 /* ================= downloads ================= */
@@ -806,14 +917,20 @@ let DLP = null; const dlCap = () => DLP || (DLP = capUse('downloads'));
 async function saveFile(name, data, ext) {
   const dl = await dlCap();
   if (dl) { try { await dl.save({ filename: name, data }); toast('Saved: ' + name); return true; } catch (e) { if (e && e.code === 'declined') return false; if (e && e.code === 'rate_limited') { toast('One moment, the previous download is still waiting for confirmation.'); return false; } toast('Downloads are not available in this view. Open the page in a desktop browser.'); } return false; }
-  const url = URL.createObjectURL(new Blob([data], { type: ext === 'pdf' ? 'application/pdf' : 'font/otf' }));
+  const url = URL.createObjectURL(new Blob([data], { type: ext === 'pdf' ? 'application/pdf' : ext === 'zip' ? 'application/zip' : 'font/otf' }));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 const fileBase = n => (String(n || 'MyFont').normalize('NFD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-') || 'MyFont');
+function markDownloaded(e) {
+  const id = e === draft ? S.editingId : e.id;
+  if (id) lsSet('fffonts.dl.' + id, true);
+  renderSteps();
+}
 async function downloadOTF(id, btn) {
   const e = id === 'draft' ? draft : (FONTS.get(id) || await openMine(id));
   if (!e) return; const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.textContent = 'Building…'; }
-  try { await ensureFull(e); const ok = await saveFile(fileBase(e.st.family) + '-Regular.otf', e.otf.slice(0), 'otf'); if (ok !== false && (id === 'draft' || e.kind === 'mine')) { lsSet('fffonts.dl', true); renderSteps(); } }
+  try { await ensureFull(e); const ok = await saveFile(fileBase(e.st.family) + '-Regular.otf', e.otf.slice(0), 'otf'); if (ok !== false && (id === 'draft' || e.kind === 'mine')) { markDownloaded(e); } }
+  catch { toast('Font export failed. Check your letters and try again.'); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
 }
 
@@ -836,18 +953,22 @@ const store = {
 async function openMine(id) {
   if (FONTS.has(id)) return FONTS.get(id);
   const rec = MINE.find(r => r.id === id); if (!rec) return null;
-  const samples = await deserSamples(rec.samples), smp = engineSamples(samples);
+  const samples = await deserSamples(rec.samples);
+  if (FONTS.has(id)) return FONTS.get(id);
+  const smp = engineSamples(samples);
   const e = { id, kind: 'mine', name: rec.name, designer: rec.designer, desc: rec.desc, created: rec.created, color: rec.color || PALETTE[[...id].reduce((s, c) => s + c.charCodeAt(0), 0) % PALETTE.length], rec, samples: smp, st: styleFor(smp, rec.base || 'print', rec.over, rec.alts, rec) };
   FONTS.set(id, e); return e;
 }
 async function editFont(id) {
   const rec = MINE.find(r => r.id === id); if (!rec) return;
+  if (S.editingId !== id && Object.keys(S.samples).length && !confirm('Load ' + rec.name + ' and replace the current draft?')) return false;
+  ACTIVE = null; S.dname = rec.name; SEEN = true;
   S.samples = await deserSamples(rec.samples); S.rows = { up: [], low: [], dig: [] };
   for (const ch of [...UP, ...LOW, ...DIG]) if (S.samples[ch]) S.rows[rowOf(ch)].push(ch);
   for (const c of ['H', 'O', 'A']) if (S.rows.up.length < 3 && !S.rows.up.includes(c)) S.rows.up.push(c);
   for (const c of ['n', 'o', 'a']) if (S.rows.low.length < 3 && !S.rows.low.includes(c)) S.rows.low.push(c);
   S.base = rec.base || 'print'; S.over = { ...(rec.over || {}) }; S.alts = rec.alts !== false; S.nib = rec.nib || 'round'; S.ink = rec.ink || 'smooth'; renderPens(); S.editingId = id; undo.length = 0; $('#undoBtn').disabled = true;
-  draft.family = null; closeAll(); renderRows(); changed();
+  draft.family = null; closeAll(); enterWrite(); changed(); return true;
 }
 
 
@@ -856,7 +977,7 @@ function openCtx(id, anchor) {
   const m = $('#ctx'), isD = id === 'draft', rec = MINE.find(r => r.id === id), mi = (act, ic, l, cls = '') => `<button role="menuitem" data-a="${act}" class="${cls}">${icon(ic, 17)}<span>${l}</span></button>`;
   m.innerHTML = mi('preview', 'eye', 'Preview') + mi('details', 'upright', 'Open details page') + mi('otf', 'download', 'Download .otf') + mi('weights', 'weight', 'Weights & zip') +
     (isD ? '<hr>' + mi('rename', 'edit', 'Rename') + mi('save', 'save', S.editingId ? 'Update saved font' : 'Save font') + mi('restart', 'trash', 'Start over', 'danger') :
-      mi('share', 'link', 'Copy link') + (rec ? '<hr>' + mi('rename', 'edit', 'Rename') + mi('edit', 'pen', 'Edit letters') + mi('delete', 'trash', 'Delete', 'danger') : ''));
+      mi('share', 'link', rec ? 'Copy link for this browser' : 'Copy link') + (rec ? '<hr>' + mi('rename', 'edit', 'Rename') + mi('edit', 'pen', 'Edit letters') + mi('delete', 'trash', 'Delete', 'danger') : ''));
   m.dataset.id = id; $$('.menu').forEach(x => x.hidden = true); m.hidden = false;
   const r = anchor.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth;
   m.style.left = Math.min(innerWidth - w - 8, r.right - 8) + 'px'; m.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top - 6)) + 'px';
@@ -869,10 +990,10 @@ $('#ctx').addEventListener('click', async e => {
   if (a === 'otf') downloadOTF(id, null);
   if (a === 'weights') { select(id); setRTab('w'); setTimeout(openRightPanel); }
   if (a === 'save') openSave();
-  if (a === 'restart') { newFont(); if (CUR === 'draft') { CUR = PRESETS[0].id; setMode('home'); } renderAll(); }
+  if (a === 'restart') { if (newFont() === false) return; if (CUR === 'draft') { CUR = PRESETS[0].id; setMode('home'); } renderAll(); }
   if (a === 'share') { const url = location.href.split('#')[0] + '#font-' + id; try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch { toast(url); } }
   if (a === 'rename') { const rec = id === 'draft' ? { name: entryName(draft) } : MINE.find(r => r.id === id); $('#rnName').value = rec.name; $('#rnOvl').hidden = false; $('#rnOvl').dataset.id = id; $('#rnName').select(); }
-  if (a === 'edit') { await editFont(id); toast('Letters loaded. Edit, then press Update.'); }
+  if (a === 'edit') { if (await editFont(id)) toast('Edit your letters, then open the preview and choose Update.'); }
   if (a === 'delete') askDelete(id);
 });
 $('#ctx').addEventListener('keydown', e => { const items = $$('#ctx [data-a]'), i = items.indexOf(document.activeElement); if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); } if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); } });
@@ -881,7 +1002,7 @@ function openRightPanel() { if (isNarrow()) openPanel('right'); }
 function askDelete(id) {
   const rec = MINE.find(r => r.id === id); if (!rec) return;
   $('#cfText').textContent = `${rec.name} will be removed from My fonts. Any .otf you already downloaded stays on your device.`; $('#cfOvl').hidden = false;
-  $('#cfYes').onclick = async () => { $('#cfOvl').hidden = true; await store.del(id); MINE = MINE.filter(x => x.id !== id); const e = FONTS.get(id); if (e && e.face) document.fonts.delete(e.face); FONTS.delete(id); if (S.editingId === id) S.editingId = null; if (CUR === id) { CUR = PRESETS[0].id; setMode('home'); } renderAll(); updateCounts(); toast('Font deleted.'); if (!$('#detail').hidden) closeDetail(); };
+  $('#cfYes').onclick = async () => { $('#cfOvl').hidden = true; await store.del(id); MINE = MINE.filter(x => x.id !== id); const e = FONTS.get(id); if (e && e.face) document.fonts.delete(e.face); FONTS.delete(id); if (S.editingId === id) { S.editingId = null; saveDraftSoon(); } if (CUR === id) { CUR = PRESETS[0].id; setMode('home'); } renderAll(); updateCounts(); toast('Font deleted.'); if (!$('#detail').hidden) closeDetail(); };
 }
 $('#rnOvl').addEventListener('click', e => { if (e.target.id === 'rnOvl' || e.target.closest('[data-close]')) $('#rnOvl').hidden = true; });
 $('#rnName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#rnGo').click(); });
@@ -890,6 +1011,7 @@ $('#rnGo').addEventListener('click', async () => {
   const id = $('#rnOvl').dataset.id, rec = MINE.find(r => r.id === id), name = $('#rnName').value.trim(); if (!rec || !name) return;
   const nr = { ...rec, name, updated: Date.now() }; if (!await store.save(nr)) { toast('Could not rename. Try again.'); return; }
   MINE = MINE.map(r => r.id === id ? nr : r);
+  if (S.editingId === id) { S.dname = name; saveDraftSoon(); scheduleRebuild(); }
   const e = FONTS.get(id); if (e) { if (e.face) document.fonts.delete(e.face); FONTS.delete(id); }
   const ne = await openMine(id); await buildEntry(ne, false);
   $('#rnOvl').hidden = true; renderAll(); toast('Renamed.');
@@ -899,12 +1021,20 @@ $('#rnGo').addEventListener('click', async () => {
 const WEIGHTS = [{ name: 'Thin', cls: 100, f: .4 }, { name: 'Regular', cls: 400, f: 1 }, { name: 'Medium', cls: 500, f: 1.35 }, { name: 'SemiBold', cls: 600, f: 1.65 }, { name: 'Bold', cls: 700, f: 2 }, { name: 'Black', cls: 900, f: 2.6 }];
 const WSEL = new Set(WEIGHTS.map(w => w.name));
 async function buildWeight(e, W) {
+  await ensureFull(e);
+  const pending = e.pendingWeights ||= new Map();
+  if (!pending.has(W.name)) pending.set(W.name, compileWeight(e, W).finally(() => pending.delete(W.name)));
+  return pending.get(W.name);
+}
+async function compileWeight(e, W) {
   if (!e.full) { await ensureFull(e); if (curEntry() === e) { renderPreview(); renderList(); renderFan(); } }
   e.wts = e.wts || {}; if (e.wts[W.name]) return e.wts[W.name];
   if (W.name === 'Regular') { await ensureFull(e); return (e.wts.Regular = { otf: e.otf, family: e.family }); }
   await sleep(10);
   const st = { ...e.st, pen: weightPen(e.st.pen || 40, W), weight: { name: W.name, cls: W.cls } };
-  const res = TK.build(e.samples || [], st, { preview: false }), otf = TK.toOTF(res, st);
+  const weights = e.wts;
+  const { otf } = await compileEntry({ samples: e.samples, st }, true, true);
+  if (weights !== e.wts) throw new Error('Font changed during build');
   const fam = 'fffw' + (++faceSeq); const ff = new FontFace(fam, otf.slice(0)); await ff.load(); document.fonts.add(ff);
   return (e.wts[W.name] = { otf, family: fam, face: ff });
 }
@@ -920,28 +1050,30 @@ function renderWeights() {
   box.innerHTML = `<div class="sec"><p class="pdesc">Six weights from the same hand. Each one is a full .otf with its own name, so apps group them as one family.</p></div>
   <div class="sec"><div class="wtools"><span>${WSEL.size} of 6 selected</span><button id="wAll">${WSEL.size === 6 ? 'Select none' : 'Select all'}</button></div>
   <div class="wlist">${WEIGHTS.map(W => `<div class="wrow"><input type="checkbox" data-w="${W.name}" ${WSEL.has(W.name) ? 'checked' : ''} aria-label="Include ${W.name}"><span class="wn"><b>${W.name}</b><small>${W.cls}</small></span><span class="ws ${w[W.name] ? '' : 'wait'}" style="${w[W.name] ? `font-family:'${w[W.name].family}'` : ''}">${w[W.name] ? 'Handgloves' : 'Not built yet'}</span><button class="ib sm" data-wdl="${W.name}" aria-label="Download ${W.name}" title="Download ${W.name}">${icon('download', 14)}</button></div>`).join('')}</div></div>
-  <div class="sec"><div class="stack"><button class="pill" id="wGen" ${WBUSY ? 'disabled' : ''}>${icon('sparkle', 14)}${done === 6 ? 'All weights built' : WBUSY ? 'Building…' : 'Build all weights'}</button><button class="pill acc" id="wZip" ${!WSEL.size || WBUSY ? 'disabled' : ''}>${icon('zip', 14)}Download ${WSEL.size === 1 ? [...WSEL][0] : WSEL.size + ' weights'} ${WSEL.size === 1 ? '.otf' : '(.zip)'}</button></div><p class="pdesc" style="margin-top:8px">Each weight takes a few seconds to build.</p></div>`;
+  <div class="sec"><div class="stack"><button class="pill" id="wGen" ${WBUSY || done === 6 ? 'disabled' : ''}>${icon('sparkle', 14)}${done === 6 ? 'All weights built' : WBUSY ? 'Building…' : 'Build all weights'}</button><button class="pill acc" id="wZip" ${!WSEL.size || WBUSY ? 'disabled' : ''}>${icon('zip', 14)}Download ${WSEL.size === 1 ? [...WSEL][0] : WSEL.size + ' weights'} ${WSEL.size === 1 ? '.otf' : '(.zip)'}</button></div><p class="pdesc" style="margin-top:8px">Each weight takes a few seconds to build.</p></div>`;
 }
 async function buildSome(e, list) {
   WBUSY = true; renderWeights();
-  try { for (const W of list) { if (!(e.wts && e.wts[W.name])) { await buildWeight(e, W); if (curEntry() === e && RTAB === 'w') renderWeights(); } } }
+  try { await ensureFull(e); for (const W of list) { if (!(e.wts && e.wts[W.name])) { await buildWeight(e, W); if (curEntry() === e && RTAB === 'w') renderWeights(); } } }
   finally { WBUSY = false; if (curEntry() === e && RTAB === 'w') renderWeights(); }
 }
 $('#rW').addEventListener('change', e => { const c = e.target.closest('[data-w]'); if (!c) return; c.checked ? WSEL.add(c.dataset.w) : WSEL.delete(c.dataset.w); renderWeights(); });
 $('#rW').addEventListener('click', async ev => {
-  const e = curEntry(); if (!e || !e.family) return;
-  if (ev.target.closest('#wAll')) { if (WSEL.size === 6) WSEL.clear(); else WEIGHTS.forEach(W => WSEL.add(W.name)); renderWeights(); return; }
-  if (ev.target.closest('#wGen')) { await buildSome(e, WEIGHTS); return; }
-  const d = ev.target.closest('[data-wdl]');
-  if (d) { const W = WEIGHTS.find(x => x.name === d.dataset.wdl); await buildSome(e, [W]); await saveFile(fileBase(e.st.family) + '-' + W.name + '.otf', e.wts[W.name].otf.slice(0), 'otf'); return; }
-  if (ev.target.closest('#wZip')) {
-    const list = WEIGHTS.filter(W => WSEL.has(W.name)); if (!list.length) return;
-    await buildSome(e, list);
-    if (list.length === 1) { await saveFile(fileBase(e.st.family) + '-' + list[0].name + '.otf', e.wts[list[0].name].otf.slice(0), 'otf'); return; }
-    const zip = makeZip(list.map(W => ({ name: fileBase(e.st.family) + '/' + fileBase(e.st.family) + '-' + W.name + '.otf', data: new Uint8Array(e.wts[W.name].otf) })));
-    const ok = await saveFile(fileBase(e.st.family) + '-' + (list.length === 6 ? 'Family' : list.length + 'Weights') + '.zip', zip.buffer, 'zip');
-    if (ok !== false && (e.id === 'draft' || e.kind === 'mine')) { lsSet('fffonts.dl', true); renderSteps(); }
-  }
+  const e = curEntry(); if (!e || !e.family || WBUSY) return;
+  try {
+    if (ev.target.closest('#wAll')) { if (WSEL.size === 6) WSEL.clear(); else WEIGHTS.forEach(W => WSEL.add(W.name)); renderWeights(); return; }
+    if (ev.target.closest('#wGen')) { await buildSome(e, WEIGHTS); return; }
+    const d = ev.target.closest('[data-wdl]');
+    if (d) { const W = WEIGHTS.find(x => x.name === d.dataset.wdl); await buildSome(e, [W]); await saveFile(fileBase(e.st.family) + '-' + W.name + '.otf', e.wts[W.name].otf.slice(0), 'otf'); return; }
+    if (ev.target.closest('#wZip')) {
+      const list = WEIGHTS.filter(W => WSEL.has(W.name)); if (!list.length) return;
+      await buildSome(e, list);
+      if (list.length === 1) { await saveFile(fileBase(e.st.family) + '-' + list[0].name + '.otf', e.wts[list[0].name].otf.slice(0), 'otf'); return; }
+      const zip = makeZip(list.map(W => ({ name: fileBase(e.st.family) + '/' + fileBase(e.st.family) + '-' + W.name + '.otf', data: new Uint8Array(e.wts[W.name].otf) })));
+      const ok = await saveFile(fileBase(e.st.family) + '-' + (list.length === 6 ? 'Family' : list.length + 'Weights') + '.zip', zip.buffer, 'zip');
+      if (ok !== false && (e.id === 'draft' || e.kind === 'mine')) { markDownloaded(e); }
+    }
+  } catch { toast('Could not build these weights. Try again.'); }
 });
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = d => { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
@@ -962,13 +1094,52 @@ function makeZip(files) {
 }
 
 /* ================= dialogs ================= */
-$('#openHow').addEventListener('click', () => { $('#howOvl').hidden = false; $('#howClose').focus(); });
+$('#openHow').addEventListener('click', () => { $('#howOvl').hidden = false; });
 $('#howClose').addEventListener('click', () => $('#howOvl').hidden = true);
 for (const id of ['howOvl', 'pkOvl', 'svOvl', 'cfOvl']) $('#' + id).addEventListener('click', e => { if (e.target.id === id) $('#' + id).hidden = true; });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; $$('.menu').forEach(x => x.hidden = true); for (const id of ['#cfOvl', '#svOvl', '#pkOvl', '#phOvl', '#howOvl']) if (!$(id).hidden) { $(id).hidden = true; return; } if (!$('#detail').hidden) closeDetail(); else closePanels(); });
+$('#cfNo').addEventListener('click', () => $('#cfOvl').hidden = true);
+$('#svOvl').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing && e.target.matches('input')) $('#svGo').click();
+});
+for (const [button, menu] of [['#plusBtn', '#plusMenu'], ['#penBtn', '#penPop']]) {
+  new MutationObserver(() => $(button).setAttribute('aria-expanded', !$(menu).hidden))
+    .observe($(menu), { attributes: true, attributeFilter: ['hidden'] });
+}
+const focusable = 'button:enabled, input:enabled, textarea:enabled, [tabindex="0"], [contenteditable=true]';
+for (const layer of $$('.ovl, #detail')) {
+  let previous;
+  new MutationObserver(() => {
+    if (layer.hidden) {
+      if (layer.id === 'phOvl') PH = null;
+      if (!$('.ovl:not([hidden])')) previous?.focus({ preventScroll: true });
+      return;
+    }
+    if (!layer.contains(document.activeElement)) previous = document.activeElement;
+    if (!layer.contains(document.activeElement)) (layer.querySelector(focusable) || layer).focus({ preventScroll: true });
+  }).observe(layer, { attributes: true, attributeFilter: ['hidden'] });
+}
+document.addEventListener('keydown', e => {
+  const modal = $('.qg, .ovl:not([hidden])') || $('#detail:not([hidden])');
+  if (e.key === 'Tab' && modal) {
+    const items = $$(focusable, modal).filter(el => el.getClientRects().length);
+    const first = items[0], last = items.at(-1);
+    if (!modal.contains(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
+      e.preventDefault(); (e.shiftKey ? last : first)?.focus();
+    }
+  }
+  if (e.key !== 'Escape' || $('.qg') || $('#genx').classList.contains('on')) return;
+  if (modal?.classList.contains('ovl')) { modal.hidden = true; return; }
+  const menu = $('.menu:not([hidden])');
+  if (menu) { menu.hidden = true; if (menu.id === 'plusMenu') $('#plusBtn').focus(); if (menu.id === 'penPop') $('#penBtn').focus(); return; }
+  if (!$('#detail').hidden) closeDetail();
+  else if ($('#frame').dataset.open) closePanels();
+  else if ($('#stage').dataset.mode !== 'home') setMode('home');
+});
 function closeAll() { $('#howOvl').hidden = true; closePanels(); closeDetail(); }
 /* save */
-function openSave() { const rec = MINE.find(r => r.id === S.editingId); $('#svName').value = rec ? rec.name : S.dname || ''; $('#svBy').value = rec ? rec.designer || '' : ''; $('#svDesc').value = rec ? rec.desc || '' : ''; $('#svOvl').hidden = false; $('#svName').focus(); }
+function openSave() { const rec = MINE.find(r => r.id === S.editingId); $('#svTitle').textContent = rec ? 'Update your font' : 'Save your font';
+  $('#svGo').textContent = rec ? 'Update' : 'Save';
+  $('#svName').value = S.dname || rec?.name || ''; $('#svBy').value = rec ? rec.designer || '' : ''; $('#svDesc').value = rec ? rec.desc || '' : ''; $('#svOvl').hidden = false; }
 $('#svCancel').addEventListener('click', () => $('#svOvl').hidden = true);
 $('#svGo').addEventListener('click', async () => {
   const name = $('#svName').value.trim() || 'My Font', designer = $('#svBy').value.trim() || 'Anonymous', desc = $('#svDesc').value.trim();
@@ -981,8 +1152,9 @@ $('#svGo').addEventListener('click', async () => {
     const where = await store.save(rec); if (!where) { toast('Could not save. Try again.'); return; }
     MINE = MINE.filter(r => r.id !== id).concat([rec]);
     if (FONTS.has(id)) { const e = FONTS.get(id); if (e.face) document.fonts.delete(e.face); FONTS.delete(id); }
-    const e = await openMine(id); $('#svOvl').hidden = true; await generateWith(e, () => ensureFull(e), 'Building the full font, accents and all');
-    S.editingId = id; saveDraftSoon(); updateCounts(); renderAll();
+    const e = await openMine(id); $('#svOvl').hidden = true; closePanels(); await generateWith(e, () => ensureFull(e), 'Building the full font, accents and all');
+    S.editingId = id; S.dname = name; lsSet('fffonts.dl.' + id, false);
+    saveDraftSoon(); scheduleRebuild(0); updateCounts(); renderAll();
     $('#svOvl').hidden = true; toast(where === 'db' ? 'Font saved.' : 'Font saved in this browser.');
     openDetail(id);
   } catch (err) { console.error(err); toast('The font could not be built. Try rewriting a few letters.'); }
@@ -1401,13 +1573,13 @@ function editorialSet(e) {
 }
 
 async function loadContrast(e) {
-  const box = $('#dpanel'); if (!box) return; const fam = famCSS(e);
+  const box = $('#dpanel'); if (!box || DET !== e) return; const fam = famCSS(e);
   ['--fT', '--fR', '--fB'].forEach(k => box.style.setProperty(k, fam));
   const note = $('#mkNote');
   try {
     const base = e.st.pen || 40, heavy = ['Black', 'Bold', 'SemiBold', 'Medium'].map(n => WEIGHTS.find(w => w.name === n)).find(w => base * w.f <= 150) || WEIGHTS.find(w => w.name === 'Medium');
     for (const W of [WEIGHTS.find(w => w.name === 'Thin'), heavy]) {
-      const r = await buildWeight(e, W); if (!$('#dpanel') || DET !== e) return;
+      const r = await buildWeight(e, W); if (!box.isConnected || DET !== e || $('#detail')._closing) return;
       $('#dpanel').style.setProperty(W.name === 'Thin' ? '--fT' : '--fB', `'${r.family}', var(--ui)`); if (W.name !== 'Thin') $$('#dpanel .wbl').forEach(x => x.textContent = W.name + ' — ' + W.cls);
       if (typeof fitPosters === 'function') fitPosters();
     }
@@ -1450,62 +1622,71 @@ function mockupSet(e) {
 /* ================= detail (full-screen view) ================= */
 const LANGS = ['Indonesian', 'Malay', 'Javanese and Sundanese (Latin)', 'English', 'Dutch', 'German', 'French', 'Spanish', 'Portuguese', 'Italian', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Polish', 'Czech', 'Slovak', 'Hungarian', 'Romanian', 'Turkish', 'Croatian', 'Slovenian', 'Latvian', 'Lithuanian', 'Esperanto'];
 const TABS = [['test', 'Test'], ['weights', 'Weights'], ['mockups', 'Mockups'], ['custom', 'Customize'], ['glyphs', 'Glyphs'], ['metrics', 'Metrics'], ['features', 'Features'], ['languages', 'Languages'], ['specs', 'Specs'], ['use', 'How to use'], ['license', 'License']];
-let DET = null;
+let DET = null, disposeCustom;
+const detailObservers = [];
+function releaseDetail() {
+  for (const observer of detailObservers.splice(0)) observer.disconnect();
+  window.fitPosters = null; disposeCustom?.(); disposeCustom = null;
+}
 let MORPH = null;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function coverRect(id) { const c = $(`#fan .fcard[data-f="${id}"] .cov`); if (!c || $('#stage').dataset.mode !== 'home') return null; const r = c.getBoundingClientRect(); return r.width ? r : null; }
 function morphOpen(D, from) {
   $('#dScrim').hidden = false;
-  if (calm() || !from) { $('#dScrim').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return; }
+  if (calm()) return;
+  if (!from || !from.el.isConnected || !from.el.offsetWidth) { $('#dScrim').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return; }
   const r = from.el.getBoundingClientRect(), d = D.getBoundingClientRect(), C = COVER[from.id];
   const ghost = document.createElement('div'); ghost.className = 'dghostw';
   ghost.style.cssText = `left:${d.left}px;top:${d.top}px;width:${d.width}px;height:${d.height}px`;
   const gi = document.createElement('div'); gi.className = 'cov dghost'; gi.style.cssText = `background:${C.bg};color:${C.ink};position:absolute;left:0;top:0;width:${r.width}px;height:${r.height}px;transform-origin:0 0;transform:scale(${d.width / r.width},${d.height / r.height})`; gi.innerHTML = C.html(famCSS(from.id === 'draft' ? draft : FONTS.get(from.id)));
   ghost.append(gi); document.body.append(ghost);
   const T = `translate(${r.left - d.left}px,${r.top - d.top}px) scale(${r.width / d.width},${r.height / d.height})`;
-  const ease = 'cubic-bezier(.22,.9,.24,1)', opt = { duration: 620, easing: ease };
+  const ease = 'cubic-bezier(.22,.9,.24,1)', opt = { duration: 360, easing: ease };
   D.animate([{ transform: T, borderRadius: '60px' }, { transform: 'none', borderRadius: '28px' }], opt);
   ghost.animate([{ transform: T, borderRadius: '60px' }, { transform: 'none', borderRadius: '28px' }], opt);
-  ghost.animate([{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 620, easing: 'ease-out', fill: 'forwards' }).onfinish = () => ghost.remove();
+  ghost.animate([{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 360, easing: 'ease-out', fill: 'forwards' }).onfinish = () => ghost.remove();
   $('#dScrim').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
 }
 function morphClose(D, id, done) {
   const r = id && coverRect(id), C = COVER[id];
-  const sc = $('#dScrim').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' });
+  if (calm()) { done(); return; }
+  const sc = $('#dScrim').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
   if (calm() || !r || !C) { const a = D.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }], { duration: calm() ? 1 : 220, fill: 'forwards' }); a.onfinish = () => { a.cancel(); sc.cancel(); done(); }; return; }
   const d = D.getBoundingClientRect();
   const ghost = document.createElement('div'); ghost.className = 'cov dghost'; ghost.style.cssText = `background:${C.bg};color:${C.ink}`; ghost.innerHTML = C.html(famCSS(id === 'draft' ? draft : FONTS.get(id))); D.append(ghost);
   ghost.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards', easing: 'ease-in' });
-  const a = D.animate([{ transform: 'none', borderRadius: '28px' }, { transform: `translate(${r.left - d.left}px,${r.top - d.top}px) scale(${r.width / d.width},${r.height / d.height})`, borderRadius: '60px' }], { duration: 520, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
+  const a = D.animate([{ transform: 'none', borderRadius: '28px' }, { transform: `translate(${r.left - d.left}px,${r.top - d.top}px) scale(${r.width / d.width},${r.height / d.height})`, borderRadius: '60px' }], { duration: 260, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
   a.onfinish = () => { a.cancel(); sc.cancel(); ghost.remove(); done(); };
 }
 function openDetail(id) { closePanels(); if (location.hash !== '#font-' + id) location.hash = 'font-' + id; else route(); }
 function closeDetail() {
-  const D = $('#detail'); if (D.hidden || D._closing) return; D._closing = true; const id = DET ? DET.id : null;
+  const D = $('#detail'); if (D.hidden || D._closing) return; D._closing = true; releaseDetail(); const id = DET ? DET.id : null;
   if (location.hash.startsWith('#font-')) history.replaceState(null, '', location.pathname + location.search);
-  morphClose(D, id, () => { D.hidden = true; D._closing = false; $('#dScrim').hidden = true; DET = null; });
+  morphClose(D, id, () => { D.hidden = true; D._closing = false; $('#dScrim').hidden = true; DET = null; D.replaceChildren(); if (location.hash.startsWith('#font-')) route(); });
 }
-function route() { const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('font-')) showDetail(h.slice(5)); else if (!$('#detail').hidden) closeDetail(); }
+function route() { const h = location.hash.slice(1); if (h.startsWith('font-')) showDetail(h.slice(5)); else if (!$('#detail').hidden) closeDetail(); }
 window.addEventListener('hashchange', route);
 $('#dScrim').addEventListener('click', closeDetail);
 $('#logo').addEventListener('click', () => { closeAll(); setMode('home'); renderList(); });
 async function showDetail(id) {
-  const D = $('#detail'); const wasHidden = D.hidden; D.hidden = false; if (wasHidden) { const hb = headBg({ id, color: (PRESETS.find(p => p.id === id) || MINE.find(r => r.id === id) || {}).color }); D.innerHTML = `<div class="dhead" style="background:${hb.bg};color:${hb.ink};min-height:150px"></div>`; morphOpen(D, MORPH && MORPH.id === id ? MORPH : null); } MORPH = null;
+  const D = $('#detail'); if (D._closing) return; releaseDetail(); const wasHidden = D.hidden; D.hidden = false; if (wasHidden) { const hb = headBg({ id, color: (PRESETS.find(p => p.id === id) || MINE.find(r => r.id === id) || {}).color }); D.innerHTML = `<div class="dhead" style="background:${hb.bg};color:${hb.ink};min-height:150px"></div>`; morphOpen(D, MORPH && MORPH.id === id ? MORPH : null); } MORPH = null;
   if (id !== 'draft' && !FONTS.get(id) && !storeReady) { D.innerHTML = `<div class="dpanel"><p>Loading font…</p></div>`; await storeP; }
+  if (id === 'draft' && isReady()) await flushDraft();
   const e = id === 'draft' ? (draft.family ? draft : null) : FONTS.get(id) || await openMine(id);
+  if (location.hash !== '#font-' + id) return;
   if (!e) { D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>Font not found</h2><p class="muted">It may have been deleted, or saved in another browser.</p></div>`; $('#dBack').addEventListener('click', closeDetail); return; }
   if (!e.full) { const hb = headBg(e); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:${hb.bg};color:${hb.ink}"><p style="font-size:22px">Preparing ${esc(e.name)}…</p></div>`; $('#dBack').addEventListener('click', closeDetail); }
-  try { await ensureFull(e); } catch (err) { console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>This font could not be built</h2></div>`; $('#dBack').addEventListener('click', closeDetail); return; }
+  try { await ensureFull(e); } catch (err) { if (location.hash !== '#font-' + id) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>This font could not be built</h2></div>`; $('#dBack').addEventListener('click', closeDetail); return; }
   if (location.hash.slice(1) !== 'font-' + id) return;
-  DET = e; renderDetail(e);
+  DET = e; renderDetail(e); $('#dBack').focus({ preventScroll: true });
 }
 function headBg(e) { const C = COVER[e.id]; return C ? { bg: C.bg, ink: C.ink } : { bg: e.color || '#e7f7d2', ink: '#141414' }; }
 function makeMyVersion(e) {
   closeDetail(); setMode('home'); closePanels();
   S.base = e.st.base || 'print'; S.over = { wobble: e.st.wobble, texture: e.st.texture, width: e.st.width }; S.editingId = null;
   if (e.st.pen > 95) S.pen = 'spidol'; else if (e.st.pen < 45) S.pen = 'pensil'; else S.pen = 'pulpen';
-  renderPens(); saveDraftSoon(); renderAll(); updateCounts();
-  setTimeout(() => enterWrite(), 450);
+  renderPens(); changed(); renderAll();
+  enterWrite();
   toast(`Write your own letters. Gaps get filled in ${e.name}'s style.`);
 }
 const minPt = pen => Math.ceil(0.8 / (pen / 1000 * 0.3528));
@@ -1526,20 +1707,20 @@ function renderDetail(e) {
   <div class="dpanel" id="dpanel"></div></div></div>`;
   $('#dBack').addEventListener('click', closeDetail);
   const goTab = t => { const s = $('#ds-' + t); if (s) s.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); };
-  $('#dTryIt').addEventListener('click', () => { goTab('test'); const ta = $('#tArea'); if (ta) { ta.focus(); ta.select(); } });
+  $('#dTryIt').addEventListener('click', () => { goTab('test'); const ta = $('#tArea'); if (ta) { ta.focus({ preventScroll: true }); ta.select(); } });
   $('#dCust').addEventListener('click', () => goTab('custom'));
   if ($('#dMine')) $('#dMine').addEventListener('click', () => makeMyVersion(e));
   $('#dDl').addEventListener('click', () => downloadOTF(e.id, $('#dDl')));
   $('#dPdf').addEventListener('click', () => makePDF(e, $('#dPdf')));
   if (isMine) {
     $('#dEdit').addEventListener('click', () => { closeDetail(); editFont(e.id); });
-    $('#dDel').addEventListener('click', () => { $('#cfText').textContent = `${e.name} will be removed from My fonts. Any .otf you already downloaded stays on your device.`; $('#cfOvl').hidden = false; $('#cfYes').onclick = async () => { $('#cfOvl').hidden = true; await store.del(e.id); MINE = MINE.filter(x => x.id !== e.id); if (e.face) document.fonts.delete(e.face); FONTS.delete(e.id); if (S.editingId === e.id) S.editingId = null; if (CUR === e.id) { CUR = PRESETS[0].id; setMode('home'); } renderAll(); updateCounts(); toast('Font deleted.'); closeDetail(); }; });
+    $('#dDel').addEventListener('click', () => { $('#cfText').textContent = `${e.name} will be removed from My fonts. Any .otf you already downloaded stays on your device.`; $('#cfOvl').hidden = false; $('#cfYes').onclick = async () => { $('#cfOvl').hidden = true; await store.del(e.id); MINE = MINE.filter(x => x.id !== e.id); if (e.face) document.fonts.delete(e.face); FONTS.delete(e.id); if (S.editingId === e.id) { S.editingId = null; saveDraftSoon(); } if (CUR === e.id) { CUR = PRESETS[0].id; setMode('home'); } renderAll(); updateCounts(); toast('Font deleted.'); closeDetail(); }; });
   } else if ($('#dTry')) $('#dTry').addEventListener('click', () => { closeDetail(); openSave(); });
   $$('.dnav [data-tab]').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
   showAll(e);
   const io = new IntersectionObserver(ents => { for (const en of ents) if (en.isIntersecting) { const k = en.target.dataset.sec; $$('.dnav [data-tab]').forEach(x => x.setAttribute('aria-current', x.dataset.tab === k)); } }, { root: $('#dscroll'), rootMargin: '-30% 0px -60% 0px' });
   $$('.dsec').forEach(s => io.observe(s));
-  const mo = new IntersectionObserver(ents => { if (ents.some(x => x.isIntersecting)) { mo.disconnect(); loadContrast(e); } }, { root: $('#dscroll'), rootMargin: '400px 0px' }); mo.observe($('#ds-mockups'));
+  const mo = new IntersectionObserver(ents => { if (ents.some(x => x.isIntersecting)) { mo.disconnect(); loadContrast(e); } }, { root: $('#dscroll'), rootMargin: '400px 0px' }); mo.observe($('#ds-mockups')); detailObservers.push(io, mo);
 }
 function showAll(e) {
   const r = e.res, i = r.info, st = e.st, fam = famCSS(e), isMine = e.kind === 'mine', P = $('#dpanel');
@@ -1586,20 +1767,105 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
   };
   P.innerHTML = TABS.map(([k, l]) => `<section class="dsec" id="ds-${k}" data-sec="${k}"><h2 class="dsh">${l}</h2><div>${H[k]()}</div></section>`).join('');
   for (const tab of TABS.map(t => t[0])) {
-  if (tab === 'mockups') { const fit = window.fitPosters = () => { $$('#dpanel .mk .vfit').forEach(el => { if (el.dataset.fs == null) el.dataset.fs = el.style.fontSize; el.style.fontSize = el.dataset.fs; const box = el.closest('.mkc').clientHeight * .82, w = el.scrollWidth; if (w > box) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * box / w).toFixed(1) + 'px'; }); $$('#dpanel .mk [data-max]').forEach(el => { if (el.dataset.fs == null) el.dataset.fs = el.style.fontSize; el.style.fontSize = el.dataset.fs; const box = el.closest('.mkc').clientWidth * +el.dataset.max, w = el.scrollWidth; if (w > box) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * box / w).toFixed(1) + 'px'; }); $$('#dpanel .mk .ff:not(.nofit)').forEach(el => { if (el.dataset.fs == null) el.dataset.fs = el.style.fontSize; el.style.fontSize = el.dataset.fs; const box = el.closest('.mkc').clientWidth * .88, w = el.scrollWidth; if (w > box) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * box / w).toFixed(1) + 'px'; }); }; requestAnimationFrame(fit); document.fonts.ready.then(() => requestAnimationFrame(fit)); }
+  if (tab === 'mockups') {
+    let raf;
+    const fit = window.fitPosters = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (!P.isConnected) return;
+        const items = $$('.mk .vfit, .mk [data-max], .mk .ff:not(.nofit)', P);
+        for (const el of items) { el.dataset.fs ??= el.style.fontSize; el.style.fontSize = el.dataset.fs; }
+        const sizes = items.map(el => {
+          const card = el.closest('.mkc'), width = el.scrollWidth;
+          const limit = el.matches('.vfit') ? card.clientHeight * .82 : card.clientWidth * +(el.dataset.max || .88);
+          return width > limit ? (parseFloat(getComputedStyle(el).fontSize) * limit / width).toFixed(1) + 'px' : null;
+        });
+        items.forEach((el, i) => { if (sizes[i]) el.style.fontSize = sizes[i]; });
+      });
+    };
+    const resize = new ResizeObserver(fit);
+    const visible = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      visible.disconnect(); resize.observe($('#dscroll')); fit();
+    }, { root: $('#dscroll'), rootMargin: '400px' });
+    visible.observe($('#ds-mockups')); detailObservers.push(resize, visible);
+  }
   if (tab === 'custom') {
     paintTune($('.cctl'));
     const base = { ...st }, V = { id: e.id + '-custom', kind: 'remix', name: e.name + ' Custom', samples: e.samples, st: { ...st, family: e.name + ' Custom' } };
-    let tm = 0, busy = false, again = false;
-    const rebuild = async () => { if (busy) { again = true; return; } busy = true; $('#cuNote').textContent = 'Updating preview…'; try { await buildEntry(V, false); if ($('#cuArea')) $('#cuArea').style.fontFamily = famCSS(V); $('#cuNote').textContent = 'Preview updated. Download builds the full font with accents.'; } catch (x) { console.error(x); } busy = false; if (again) { again = false; rebuild(); } };
-    $$('.cctl input[type=range]').forEach(inp => inp.addEventListener('input', () => { const t = TUNE.find(x => x.k === inp.dataset.k); V.st[t.k] = +inp.value; $('#cv-' + t.k).textContent = t.f(+inp.value); clearTimeout(tm); tm = setTimeout(rebuild, 180); }));
-    $('#cuReset').addEventListener('click', () => { V.st = { ...base, family: e.name + ' Custom' }; $$('.cctl input[type=range]').forEach(inp => { const t = TUNE.find(x => x.k === inp.dataset.k); const v = base[t.k] ?? (t.k === 'width' || t.k === 'spacing' ? 1 : 0); inp.value = v; $('#cv-' + t.k).textContent = t.f(v);  paintTune($('.cctl'));}); $('#cuArea').style.fontFamily = fam; });
-    $('#cuDl').addEventListener('click', async () => { const b = $('#cuDl'), old = b.innerHTML; b.disabled = true; b.textContent = 'Building…'; try { await ensureFull(V); await saveFile(fileBase(V.st.family) + '-Regular.otf', V.otf.slice(0), 'otf'); } finally { b.disabled = false; b.innerHTML = old; } });
+    const controls = $$('.cctl input[type=range]'), area = $('#cuArea'), note = $('#cuNote');
+    const initialNote = note.textContent;
+    let timer, version = 0, busy = false, disposed = false;
+    disposeCustom = () => {
+      disposed = true; clearTimeout(timer);
+      if (V.face) document.fonts.delete(V.face);
+    };
+    const rebuild = async () => {
+      if (busy || disposed || !version) return;
+      const current = version;
+      busy = true;
+      try {
+        const { otf } = await compileEntry({ ...V, st: { ...V.st } }, false);
+        if (disposed || current !== version) return;
+        await setFace(V, otf);
+        if (disposed) { document.fonts.delete(V.face); return; }
+        if (current !== version) return;
+        area.style.fontFamily = famCSS(V);
+        note.textContent = 'Preview updated. Download includes accents.';
+      } catch {
+        if (current === version) note.textContent = 'Preview unavailable. Adjust a slider or reset to try again.';
+      } finally {
+        busy = false;
+        if (current !== version && version && !disposed) { clearTimeout(timer); timer = setTimeout(rebuild, 120); }
+      }
+    };
+    let sequence = 0;
+    for (const inp of controls) inp.addEventListener('input', () => {
+      const t = TUNE.find(x => x.k === inp.dataset.k);
+      V.st[t.k] = +inp.value;
+      $('#cv-' + t.k).textContent = t.f(+inp.value);
+      version = ++sequence; note.textContent = 'Updating preview…';
+      clearTimeout(timer); timer = setTimeout(rebuild, 180);
+    });
+    $('#cuReset').addEventListener('click', () => {
+      clearTimeout(timer); version = 0;
+      V.st = { ...base, family: e.name + ' Custom' };
+      for (const inp of controls) {
+        const t = TUNE.find(x => x.k === inp.dataset.k);
+        inp.value = inp.defaultValue; $('#cv-' + t.k).textContent = t.f(+inp.value);
+      }
+      paintTune($('.cctl')); area.style.fontFamily = fam; note.textContent = initialNote;
+    });
+    $('#cuDl').addEventListener('click', async event => {
+      const b = event.currentTarget, old = b.innerHTML, st = { ...V.st };
+      b.disabled = true; b.textContent = 'Building…';
+      try {
+        const { otf } = await compileEntry({ ...V, st }, true, true);
+        await saveFile(fileBase(st.family) + '-Regular.otf', otf, 'otf');
+      } catch { toast('Could not export this version. Try again.'); }
+      finally { b.disabled = false; b.innerHTML = old; }
+    });
   }
   if (tab === 'weights') {
     const sample = e.name;
-    (async () => { for (const W of WEIGHTS) { if (!P.isConnected || !$('#ds-weights')) return; try { const w = await buildWeight(e, W), row = $(`#ds-weights [data-dw="${W.name}"]`); if (!row) return; const sp = row.querySelector('.dws'); sp.classList.remove('wait'); sp.style.fontFamily = `'${w.family}'`; sp.textContent = sample; row.querySelector('button').disabled = false; } catch (err) { console.error(err); } }
-      const z = $('#dwZip'); if (z) z.disabled = false; })();
+    const section = $('#ds-weights');
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      (async () => {
+        for (const W of WEIGHTS) {
+          if (!P.isConnected || DET !== e || $('#detail')._closing) return;
+          const row = section.querySelector(`[data-dw="${W.name}"]`), sp = row.querySelector('.dws');
+          try {
+            const w = await buildWeight(e, W);
+            sp.classList.remove('wait'); sp.style.fontFamily = `'${w.family}'`; sp.textContent = sample;
+            row.querySelector('button').disabled = false;
+          } catch { sp.textContent = 'Reopen to retry'; }
+        }
+        section.querySelector('#dwZip').disabled = !WEIGHTS.every(w => e.wts[w.name]);
+      })();
+    }, { root: $('#dscroll'), rootMargin: '120px' });
+    observer.observe(section); detailObservers.push(observer);
     $('#ds-weights').addEventListener('click', async ev => {
       const d = ev.target.closest('[data-dwdl]'); if (d) { const W = WEIGHTS.find(x => x.name === d.dataset.dwdl); await saveFile(fileBase(st.family) + '-' + W.name + '.otf', e.wts[W.name].otf.slice(0), 'otf'); return; }
       if (ev.target.closest('#dwZip')) { const zip = makeZip(WEIGHTS.map(W => ({ name: fileBase(st.family) + '/' + fileBase(st.family) + '-' + W.name + '.otf', data: new Uint8Array(e.wts[W.name].otf) }))); await saveFile(fileBase(st.family) + '-Family.zip', zip.buffer, 'zip'); }
@@ -1610,7 +1876,11 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
     ['tSize', 'tTrack', 'tLead', 'tCalt', 'tKern'].forEach(k => $('#' + k).addEventListener('input', upd)); upd(); paintTune($('.tctl'));
   }
   if (tab === 'glyphs') {
-    $$('.ggrid [data-g]').forEach(b => b.addEventListener('click', () => { $$('.ggrid [aria-pressed=true]').forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); inspect(e, b.dataset.g); }));
+    $('.gwrap').addEventListener('click', event => {
+      const b = event.target.closest('[data-g]'); if (!b) return;
+      $('.ggrid [aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+      b.setAttribute('aria-pressed', 'true'); inspect(e, b.dataset.g);
+    });
     const first = $('.ggrid [data-g="a"]') || $('.ggrid [data-g]'); if (first) { first.setAttribute('aria-pressed', 'true'); inspect(e, first.dataset.g); }
   }
   if (tab === 'metrics') drawMetric(e);
@@ -1635,7 +1905,17 @@ function drawMetric(e) {
 }
 
 /* ================= PDF guide ================= */
-function loadScript(src) { return new Promise((res, rej) => { if ([...document.scripts].some(s => s.src === src)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.append(s); }); }
+const scriptLoads = new Map();
+function loadScript(src) {
+  if (!scriptLoads.has(src)) scriptLoads.set(src, new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = error => { scriptLoads.delete(src); script.remove(); reject(error); };
+    document.head.append(script);
+  }));
+  return scriptLoads.get(src);
+}
 function wrapText(x, text, X, Y, maxW, lh) { const words = String(text).split(/\s+/); let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { x.fillText(line, X, Y); Y += lh; line = w; } else line = t; } if (line) { x.fillText(line, X, Y); Y += lh; } return Y; }
 async function makePDF(e, btn) {
   const old = btn.innerHTML; btn.disabled = true; btn.textContent = 'Making PDF…';
@@ -1793,7 +2073,7 @@ function renderRail() {
     raf = requestAnimationFrame(frameTick);
   }
   frame.addEventListener('pointermove', e => {
-    if (stage.dataset.mode !== 'home' || !detail.hidden) { px = lx = null; return; }
+    if (e.pointerType === 'touch' || stage.dataset.mode !== 'home' || !detail.hidden || frame.dataset.open) { px = lx = null; return; }
     px = e.clientX - left; py = e.clientY - top; kick();
   }, { passive: true });
   frame.addEventListener('pointerleave', () => { px = lx = null; });
@@ -1811,6 +2091,7 @@ async function init() {
   for (const p of PRESETS) FONTS.set(p.id, { id: p.id, kind: 'preset', name: p.name, designer: p.designer, desc: p.desc, color: p.color, st: presetStyle(p) });
   const d = lsGet('tulisku.draft.v1');
   if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = d.base || 'print'; S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); }
+  if (isReady()) dirty = true;
   setSize(64); renderPens(); renderRows(); renderAll(); paintBase();
 
   if (location.hash.startsWith('#font-')) route();
@@ -1819,7 +2100,7 @@ async function init() {
     if (curEntry() === FONTS.get(p.id)) renderRight();
   }
   await storeP;
-  if (isReady()) await rebuildDraft();
+  if (dirty) await flushDraft();
 
 }
 init();
