@@ -1,7 +1,7 @@
 // All the lettering in a plate comes from the active family.
 const Lockup = (() => {
   const prints = [
-    ['Family wordmark and pen style', wordmark],
+    ['Brand lettering study', wordmark],
     ['Uppercase, lowercase, numerals, accents and punctuation', alphabet],
     ['Display lettering', poster],
     ['Stroke weights from Thin to Black', weights]
@@ -41,54 +41,82 @@ const Lockup = (() => {
     return { c, type, rule, e, p };
   }
 
-  // A pair of engraved borders leaves the centre clear for the actual face.
-  function wordmark({ c, type, p }) {
-    const count = p.id === 'mallow' ? 10 : 26;
-    c.save();
-    for (let side = 0; side < 2; side++) {
-      c.save();
-      if (side) { c.translate(960, 1200); c.rotate(Math.PI); }
-      c.translate(480, 0);
-      for (let i = 0; i < count; i++) {
-        const t = i / (count - 1);
-        c.strokeStyle = p.accent;
-        c.lineWidth = 3;
-        c.beginPath();
-        switch (p.id) {
-          case 'mallow':
-            c.lineWidth = 19;
-            c.ellipse(0, -185 + 385*t, 603, 202, 0, 0, 2*Math.PI);
-            break;
-          case 'rivet':
-            c.lineWidth = 6;
-            c.moveTo(-520, 280 - 450*t);
-            c.lineTo(-120, 407 - 450*t);
-            c.lineTo(520, 50 - 450*t);
-            break;
-          case 'sillage':
-            c.moveTo(-510, 60 + 320*t);
-            c.bezierCurveTo(-200, 700 - 850*t, 160, -460 + 1210*t, 510, 180 - 160*t);
-            break;
-          case 'kobar':
-            c.lineWidth = 2 + 12*t;
-            c.moveTo(-510, 20 + 410*t);
-            c.lineTo(510, -600 + 720*t);
-            break;
-          case 'tinta':
-            c.ellipse(0, -60, 479, 173, Math.PI*t, 0, 2*Math.PI);
-            break;
-          default:
-            c.ellipse(-140 + 280*t, -35, 595, 240, -.62 + .97*t, 0, 2*Math.PI);
-        }
-        c.stroke();
-      }
-      c.restore();
+  // Each family doubles as a fictional brand. Lines use optical centres
+  // and maximum ink bounds in the 960 × 1200 print coordinate system.
+  const identities = {
+    lunetta: {
+      paper: '#ffd1c1', ink: '#75172b',
+      lines: [
+        ['Dal 1962',480,108,230,53],
+        ['Caffè',290,357,393,172,-12],
+        ['Lunetta',480,566,870,300,-12],
+        ['Roma',718,766,310,117,-12],
+        ['Via della Luna, 8',480,1080,468,72]
+      ]
+    },
+    mallow: {
+      paper: '#ffe68b', ink: '#183e30',
+      lines: [
+        ['Fresh daily',213,112,296,62], ['7am - 3pm',751,112,289,62],
+        ['Mallow',480,375,829,242],
+        ['bread',480,617,710,213],
+        ['club',480,851,511,197],
+        ['Sourdough & butter',480,1090,540,68]
+      ]
+    },
+    rivet: {
+      paper: '#232220', ink: '#ff773f',
+      lines: [
+        ['RIVET',480,234,841,357],
+        ['AUTO',195,554,264,100], ['SERVICE',195,673,264,100],
+        ['24',641,715,518,496],
+        ['OPEN',192,907,258,102],
+        ['HOURS',645,1075,490,130], ['NYC',190,1075,245,130]
+      ]
+    },
+    sillage: {
+      paper: '#e1defe', ink: '#35218d',
+      lines: [
+        ['Maison',480,172,335,109],
+        ['Sillage',480,485,855,345],
+        ['Eau de Parfum',480,755,541,133],
+        ['Paris',480,864,177,66],
+        ['No. 04',168,1085,202,67], ['50 ml',790,1085,210,67]
+      ]
+    },
+    kobar: {
+      paper: '#fb4c2b', ink: '#241718',
+      lines: [
+        ['MOTOR SPORT',240,112,376,62], ['1986',793,112,194,62],
+        ['Kobar',402,381,713,251,-13],
+        ['Racing',490,603,819,262,-13],
+        ['Team',622,828,563,186,-13],
+        ['Jakarta, Indonesia',480,1095,544,66]
+      ]
+    },
+    tinta: {
+      paper: '#c2d2af', ink: '#153e32',
+      lines: [
+        ['LISBOA',480,112,274,64],
+        ['Casa',353,373,570,243],
+        ['Tinta',482,629,830,237],
+        ['Livraria',647,865,472,132],
+        ['Livros raros e antigos',480,1092,627,65]
+      ]
     }
-    c.restore();
+  };
+
+  function wordmark({ type, p }) {
+    const design = identities[p.id];
+    if (design) {
+      for (const [text,x,y,w,h,angle] of design.lines) type(text,x,y,w,h,design.ink,angle);
+      return;
+    }
     const name = /[a-z0-9]/i.test(p.name) ? p.name : 'Handwriting';
-    const tilt = p.id === 'kobar' ? -9 : p.id === 'sillage' ? -5 : 0;
-    type(name, 480, 567, 836, 245, p.ink, tilt);
-    type(p.tags.join('  /  '), 480, 754, 530, 54, p.ink);
+    type('Studio', 276, 340, 383, 148, p.ink, -8);
+    type(name, 480, 580, 825, 256, p.ink, -8);
+    type('Original', 702, 810, 325, 106, p.ink, -8);
+    type('Letters by hand', 480, 1082, 467, 65, p.ink);
   }
 
   function alphabet({ type, rule }) {
@@ -174,7 +202,10 @@ const Lockup = (() => {
     const p = preset || { name: e.name, tags: ['Handwriting', 'Original'],
       words: ['Written', 'by', 'hand.'], line: 'Every letter leaves a mark.',
       color: '#642334', ink: '#ffedd1', accent: '#de7165' };
-    const papers = [p.color, '#f5f1e7', p.ink, p.color];
+    const identity = identities[p.id];
+    const papers = [identity?.paper || p.color, '#f5f1e7', p.ink, p.color];
+    const title = root.querySelector('#ds-lockup [data-print-index="0"]');
+    if (title && identity) title.alt = identity.lines.map(line => line[0]).join(', ');
     const urls = new Map();
     let closed = false;
     function render(target, study = false) {
