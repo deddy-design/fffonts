@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FFFonts</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 4 4%27%3E%3Cpath fill=%27%23ff5a1f%27 d=%27M1 0h1v1H1zM3 0h1v1H3zM0 1h1v1H0zM2 1h1v1H2zM1 2h1v1H1zM0 3h1v1H0z%27/%3E%3C/svg%3E">
 <meta name="claude:search" content="FFFonts is a one-screen handwriting font maker in a soft studio layout: a font list on the left, a grid canvas with fanned font cards and a live type preview in the middle, a style panel on the right, and a writing tray at the bottom where you draw a few capitals and lowercase letters or upload a photo. Purple accent buttons save and export. It completes every character in the same style and exports an installable OpenType .otf font, with three ready-made handwritten fonts and a detail view per font with type tester, glyph map, metrics, features, install guide and PDF specimen.">
 <style>
 :root{color-scheme:light;--out:#ecebe6;--frame:#f8f7f4;--cell:#f6f5f1;--cell-h:#f0eee9;--cell-has:#fbe6d6;--line2:#dcd8cf;--on-acc:#fff;--g-fg:#fff;--on-lime:#fff;--acc-h:#ee4a10;--sc-bg:#fff1e8;--gridc:rgba(80,50,20,.07);--card:#ffffff;--ink:#1e1a15;--muted:#706557;--line:#ebe8e1;--soft:#f4f2ee;--lime:#ff5a1f;--lime-soft:#ffe3d2;--green:#ff5a1f;--hi:#e2490f;--pos:#e2490f;--neg:#e5484d;--acc:#ff5a1f;--acc-soft:#ffe3d2;--ring:rgba(80,50,20,.1);--hl:rgba(255,255,255,.75);--ui:"Helvetica Neue",Helvetica,Arial,sans-serif;--serif:"Helvetica Neue",Helvetica,Arial,sans-serif;--sh:none}
@@ -158,7 +158,7 @@ html[data-theme=dark] .mk .mkc{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 .panel::before{content:"";position:absolute;inset:7px;pointer-events:none;z-index:2;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Ccircle cx='3' cy='3' r='1.6' fill='%23a89a86' fill-opacity='.35'/%3E%3C/svg%3E") no-repeat 0 0/6px 6px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Ccircle cx='3' cy='3' r='1.6' fill='%23a89a86' fill-opacity='.35'/%3E%3C/svg%3E") no-repeat 100% 0/6px 6px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Ccircle cx='3' cy='3' r='1.6' fill='%23a89a86' fill-opacity='.35'/%3E%3C/svg%3E") no-repeat 0 100%/6px 6px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Ccircle cx='3' cy='3' r='1.6' fill='%23a89a86' fill-opacity='.35'/%3E%3C/svg%3E") no-repeat 100% 100%/6px 6px}
 .panel{position:relative}
 .sc{border-radius:22px;box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px var(--ring)}
-.pill.acc,.gen,.writeb,.mark{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 0 1px rgba(160,50,10,.25)}
+.pill.acc,.gen,.writeb{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 0 1px rgba(160,50,10,.25)}
 .gen:disabled{box-shadow:none}
 .item[aria-current=true]{background:var(--lime-soft)!important}
 .item[aria-current=true] b{color:var(--hi)}
@@ -333,13 +333,18 @@ html[data-theme=dark] .szp{background:#141311}
 @media(max-width:900px){.mkgrid{columns:2}}
 @media(max-width:560px){.mkgrid{columns:1}}
 </style>
+
+<style>
+.frame:has(#stage[data-mode=home]) .panel,.stage[data-mode=home] :is(.mobar,.tray){display:none!important}
+.arriving .hero,.arriving .homeBrand{opacity:0}
+</style>
 <div class="frame" id="frame">
+<script>if (!location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.getElementById("frame").classList.add("arriving");</script>
 <canvas id="trail" aria-hidden="true"></canvas>
 
 <style>
 .brand{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 12px}
 .brand button{display:flex;align-items:center;gap:9px;border:0;background:none;padding:0;font-weight:700;font-size:15px;letter-spacing:-.02em}
-.mark{width:28px;height:28px;border-radius:9px;background:var(--green);color:var(--g-fg);display:grid;place-items:center;font-size:11px;font-weight:800;letter-spacing:-.04em}
 .sc{margin:0 12px;padding:14px;border-radius:20px;background:var(--sc-bg);display:grid;gap:10px}
 .sc .top{display:flex;justify-content:space-between;align-items:center}
 .sc .top b{font-size:13px}.sc .top span{font-size:11px;color:var(--hi);font-weight:700;background:var(--card);border-radius:999px;padding:2px 8px}
@@ -384,7 +389,7 @@ html[data-theme=dark] .szp{background:#141311}
 .howbtn:hover{color:var(--ink);background:var(--soft)}
 </style>
 <aside class="panel left" id="leftP" aria-label="Fonts">
-  <div class="brand"><button id="logo"><span class="mark">FF</span>FFFonts</button><button class="ib" id="closeL" aria-label="Close panel" hidden><i data-ic="x"></i></button></div>
+  <div class="brand"><button id="logo"><span class="brandPixels" aria-hidden="true"><i style="--tile:0"></i><i style="--tile:1"></i><i style="--tile:2"></i><i style="--tile:3"></i><i style="--tile:4"></i><i style="--tile:5"></i></span>FFFonts</button><button class="ib" id="closeL" aria-label="Close panel" hidden><i data-ic="x"></i></button></div>
   <div class="sc" id="stepsCard" aria-label="Getting started"></div>
   <div class="lst" id="fontList"></div>
   <div class="lfoot">
@@ -437,6 +442,7 @@ html[data-theme=dark] .szp{background:#141311}
 @media(max-width:600px){.cov .c,.cov .seal{display:none}.cov .sub,.cov .trk{display:none}}
 </style>
 <section class="stage" id="stage" data-mode="home">
+  <div class="homeBrand"><span class="brandPixels" aria-hidden="true"><i style="--tile:0"></i><i style="--tile:1"></i><i style="--tile:2"></i><i style="--tile:3"></i><i style="--tile:4"></i><i style="--tile:5"></i></span><span class="wordmark">FFFonts</span></div>
   <div class="mobar"><button class="pill" id="openL" aria-controls="leftP" aria-expanded="false"><i data-ic="menu"></i>Fonts</button><button class="pill" id="openR" aria-controls="rightP" aria-expanded="false"><i data-ic="sliders"></i><span>Guide</span></button></div>
   <div class="toolbar" id="toolbar" role="toolbar" aria-label="Preview tools">
     <button class="ib" id="homeBtn" aria-label="Back to start"><i data-ic="left"></i></button>
@@ -449,6 +455,10 @@ html[data-theme=dark] .szp{background:#141311}
     <div class="hero">
       <span class="eyebrow"><span><i data-ic="sparkle" data-s="12"></i></span>Handwriting to OpenType in seconds</span>
       <h1>Write a few letters.<br><span>Get a whole font.</span></h1>
+      <div class="homeActions">
+        <button class="pill acc" id="homeCreate"><i data-ic="pen" data-s="17"></i>Create your font</button>
+        <button class="pill" id="homePhoto"><i data-ic="camera" data-s="17"></i>Use a photo</button>
+      </div>
       <div class="fan" id="fan"></div>
     </div>
     <section class="writer" id="writer" aria-label="Write your letters">
@@ -532,14 +542,14 @@ html[data-theme=dark] .szp{background:#141311}
   <div class="tray" id="tray" aria-label="Writing tray">
     <span class="nextp" id="nextp" hidden></span>
     <div class="tbar">
-      <button class="pill writeb" id="writeBtn" aria-label="Write your font" aria-pressed="false"><i data-ic="pen" data-s="14"></i><span>Write your font</span><span class="shortLabel">Write</span></button>
+      <button class="pill writeb" id="writeBtn" aria-label="Create your font"><i data-ic="pen" data-s="14"></i><span>Create your font</span><span class="shortLabel">Create</span></button>
       <button class="photob" id="photoBtn" aria-label="Import letters from a photo" title="Make the font from a photo of letters on paper"><span class="ci"><i data-ic="camera" data-s="14"></i></span><span class="tx">Use a photo</span><span class="shortLabel">Photo</span></button>
       <button class="ib" id="plusBtn" aria-label="More options" aria-haspopup="menu" title="More"><i data-ic="plus"></i></button>
       <button class="ib pen" id="penBtn" aria-haspopup="dialog" aria-expanded="false" title="Pen"><i class="dot" id="penTip"></i></button>
       <span class="prog" id="prog" aria-hidden="true"></span>
       <span class="msg" id="needMsg" role="status" aria-live="polite"></span>
       <button class="ib" id="undoBtn" aria-label="Undo" title="Undo" disabled><i data-ic="undo"></i></button><button class="ib" id="resetBtn" aria-label="Clear all letters" title="Clear all letters"><i data-ic="reset"></i></button>
-      <button class="pill gen" id="goBtn" disabled><i data-ic="sparkle" data-s="15"></i><span id="goLbl">Generate font</span></button>
+      <button class="pill gen" id="goBtn" hidden disabled><i data-ic="sparkle" data-s="15"></i><span id="goLbl">Generate font</span></button>
     </div>
     <div class="menu" id="plusMenu" role="menu" hidden style="left:10px">
       <button role="menuitem" id="mAdd"><i data-ic="type"></i><span>Add more letters<small>Write the whole alphabet</small></span></button>
@@ -828,12 +838,6 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
 <div class="detail" id="detail" role="dialog" aria-modal="true" aria-label="Font details" tabindex="-1" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="opentype.min.js"></script>
-<script src="hershey.js"></script>
-<script src="engine.js"></script>
-<script src="lockup.js"></script>
-<script src="mockups.js?v=coffee-3"></script>
-<script src="app.js"></script>
 <style>
 .toast{pointer-events:none;overflow-wrap:anywhere;border-radius:16px;width:max-content;max-width:min(480px,calc(100% - 32px))}
 .menu.ctx{max-height:calc(100dvh - 16px);overflow-y:auto}
@@ -921,6 +925,78 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
   .writer .pad{max-width:calc(100vw - 48px);height:auto;max-height:var(--padh);width:calc(var(--padh) * 300 / 380)}
 }
 @media(max-width:360px){.tray .tbar{gap:2px}.tray .gen{padding-inline:8px}.tray .ib{width:28px}}
+/* The home view shares its background and cards with the editor. */
+.frame:has(#stage[data-mode=home]){grid-template-columns:minmax(0,1fr)}
+.arriving .hero,.arriving .homeBrand{opacity:1}
+
+.stage:not([data-mode=home]) .homeBrand,
+.stage:not([data-mode=write]) #goBtn,
+.stage[data-mode=write] #writeBtn,
+.racts:has(#exportBtn[hidden]){display:none!important}
+body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
+@media(max-width:1000px){body:has(#stage[data-mode=write]) #toast{top:auto;bottom:80px}}
+.homeBrand,#logo{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.045em;line-height:1}
+.homeBrand{position:absolute;top:var(--inset);left:var(--inset);--inset:clamp(8px,1.2vw,18px);font-size:20px;z-index:2;pointer-events:none}
+.brandPixels{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:28px;height:28px;flex:none}
+.brandPixels i{background:var(--green)}
+.brandPixels i:nth-child(1){grid-area:4/1}
+.brandPixels i:nth-child(2){grid-area:3/2}
+.brandPixels i:nth-child(3){grid-area:2/1}
+.brandPixels i:nth-child(4){grid-area:1/2}
+.brandPixels i:nth-child(5){grid-area:2/3}
+.brandPixels i:nth-child(6){grid-area:1/4}
+.homeActions{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:clamp(6px,1.5dvh,16px)}
+.homeActions .pill{min-height:46px;padding:0 22px;gap:9px;font-size:14px;white-space:nowrap}
+#homePhoto{color:var(--ink);border-color:var(--line)}
+#homePhoto:hover{background:var(--soft)}
+.stage[data-mode=home] .hero h1{font-size:clamp(36px,min(5.3vw,8dvh),76px);line-height:1.01;letter-spacing:-.058em}
+.stage[data-mode=home] .center{overflow:auto;justify-content:safe center;padding:60px 0 8px}
+#fan{margin-top:clamp(10px,3dvh,40px)}
+@media(prefers-reduced-motion:no-preference){
+  #fan{width:min(100%,108dvh,1170px);mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent)}
+  .stage[data-mode=home] .hero h1,.stage[data-mode=home] .eyebrow{animation:none}
+  .arriving .homeBrand{animation:dockBrand 1.32s cubic-bezier(.72,0,.16,1) both}
+  .arriving .homeBrand i{animation:tileIn .38s cubic-bezier(.2,.8,.25,1) both;animation-delay:calc(var(--tile) * 46ms)}
+  .arriving .wordmark{animation:wordIn .48s .24s cubic-bezier(.15,.82,.2,1) both}
+  .arriving .hero>*{animation:enterHome .56s .92s cubic-bezier(.18,.8,.2,1) both!important}
+  .arriving .hero h1{animation-delay:.98s!important}
+  .arriving .hero .homeActions{animation-delay:1.04s!important}
+  .arriving .hero #fan{animation-delay:1.1s!important}
+  .frame:not(:has(#stage[data-mode=home])) .panel{animation:panelIn .38s cubic-bezier(.2,.8,.2,1) backwards}
+  .panel.left{--from:-24px}.panel.right{--from:24px}
+  #goBtn:not([hidden]){animation:enterHome .3s ease-out both}
+}
+@keyframes dockBrand{
+  0%,53%{transform:translate(calc(50vw - 50% - var(--inset) - var(--gutter)),calc(50dvh - 50% - var(--inset) - var(--gutter))) scale(var(--zoom))}
+  100%{transform:none}
+}
+@keyframes tileIn{from{opacity:0;transform:translateY(120%) scale(.3)}to{opacity:1;transform:none}}
+@keyframes wordIn{from{clip-path:inset(0 100% 0 0);transform:translateX(-9px)}to{clip-path:inset(0);transform:none}}
+@keyframes enterHome{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes panelIn{from{opacity:0;transform:translateX(var(--from))}to{opacity:1;transform:none}}
+.homeBrand{--zoom:3.1;--gutter:14px}
+@media(max-width:1000px){.homeBrand{--gutter:10px;--zoom:2.4}}
+@media(max-width:600px){
+  .homeBrand{--zoom:2;font-size:18px}
+  .homeActions .pill{font-size:13px;min-height:44px;padding:0 clamp(10px,3.5vw,19px);gap:6px}
+  .homeActions{gap:8px}
+  .stage[data-mode=home] .hero h1{font-size:clamp(30px,8.9vw,46px)}
+  .stage[data-mode=home] .hero{gap:14px}
+  #fan{margin-top:24px}
+}
+@media(max-height:560px){
+  .stage[data-mode=home] .hero h1{font-size:clamp(22px,6.5dvh,34px)}
+  .stage[data-mode=home] .hero{gap:5px}
+  .stage[data-mode=home] .center{padding-top:44px}
+  .homeActions .pill{min-height:36px}
+  #fan{margin-top:6px;width:min(94%,91dvh)}
+}
 </style>
+<script src="opentype.min.js"></script>
+<script src="hershey.js"></script>
+<script src="engine.js"></script>
+<script src="lockup.js"></script>
+<script src="mockups.js?v=coffee-3"></script>
+<script src="app.js"></script>
 </body>
 </html>
