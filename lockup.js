@@ -1,7 +1,7 @@
 // All the lettering in a plate comes from the active family.
 const Lockup = (() => {
   const prints = [
-    ['Signature initials and family name', signature],
+    ['Family wordmark and pen style', wordmark],
     ['Uppercase, lowercase, numerals, accents and punctuation', alphabet],
     ['Display lettering', poster],
     ['Stroke weights from Thin to Black', weights]
@@ -41,14 +41,54 @@ const Lockup = (() => {
     return { c, type, rule, e, p };
   }
 
-  function signature({ type, rule, p }) {
-    type(p.tags[0], 194, 90, 260, 52, p.ink);
-    type(p.tags[1], 728, 90, 332, 52, p.ink);
-    rule(157, p.ink);
-    type(p.pair[1], 615, 590, 535, 490, p.accent);
-    type(p.pair[0], 372, 487, 602, 552, p.ink);
-    rule(895, p.ink);
-    type(p.name, 480, 1040, 816, 200, p.ink);
+  // A pair of engraved borders leaves the centre clear for the actual face.
+  function wordmark({ c, type, p }) {
+    const count = p.id === 'mallow' ? 10 : 26;
+    c.save();
+    for (let side = 0; side < 2; side++) {
+      c.save();
+      if (side) { c.translate(960, 1200); c.rotate(Math.PI); }
+      c.translate(480, 0);
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+        c.strokeStyle = p.accent;
+        c.lineWidth = 3;
+        c.beginPath();
+        switch (p.id) {
+          case 'mallow':
+            c.lineWidth = 19;
+            c.ellipse(0, -185 + 385*t, 603, 202, 0, 0, 2*Math.PI);
+            break;
+          case 'rivet':
+            c.lineWidth = 6;
+            c.moveTo(-520, 280 - 450*t);
+            c.lineTo(-120, 407 - 450*t);
+            c.lineTo(520, 50 - 450*t);
+            break;
+          case 'sillage':
+            c.moveTo(-510, 60 + 320*t);
+            c.bezierCurveTo(-200, 700 - 850*t, 160, -460 + 1210*t, 510, 180 - 160*t);
+            break;
+          case 'kobar':
+            c.lineWidth = 2 + 12*t;
+            c.moveTo(-510, 20 + 410*t);
+            c.lineTo(510, -600 + 720*t);
+            break;
+          case 'tinta':
+            c.ellipse(0, -60, 479, 173, Math.PI*t, 0, 2*Math.PI);
+            break;
+          default:
+            c.ellipse(-140 + 280*t, -35, 595, 240, -.62 + .97*t, 0, 2*Math.PI);
+        }
+        c.stroke();
+      }
+      c.restore();
+    }
+    c.restore();
+    const name = /[a-z0-9]/i.test(p.name) ? p.name : 'Handwriting';
+    const tilt = p.id === 'kobar' ? -9 : p.id === 'sillage' ? -5 : 0;
+    type(name, 480, 567, 836, 245, p.ink, tilt);
+    type(p.tags.join('  /  '), 480, 754, 530, 54, p.ink);
   }
 
   function alphabet({ type, rule }) {
@@ -131,7 +171,7 @@ const Lockup = (() => {
   }
 
   function mount(root, e, preset, cuts, buildWeight) {
-    const p = preset || { name: e.name, tags: ['Handwriting', 'Original'], pair: 'Aa',
+    const p = preset || { name: e.name, tags: ['Handwriting', 'Original'],
       words: ['Written', 'by', 'hand.'], line: 'Every letter leaves a mark.',
       color: '#642334', ink: '#ffedd1', accent: '#de7165' };
     const papers = [p.color, '#f5f1e7', p.ink, p.color];
