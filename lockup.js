@@ -165,6 +165,11 @@ const Lockup = (() => {
 
   function weights({ type, rule, p, e }, cuts) {
     if (e.external) {
+      if (Object.keys(e.styles).length===1) {
+        ['Mallow', 'Aa  Bb  Cc', 'Moonlit', '0123456789', 'Letters & flourishes'].forEach((line,i)=>
+          type(line,480,150+i*225,820,192,p.ink));
+        return;
+      }
       Object.entries(e.styles).forEach(([style, face], i) => {
         type(style, 480, 123 + 580*i, 360, 88, p.ink, 0, face.family);
         type('On paper', 480, 352 + 580*i, 835, 248, p.ink, 0, face.family);
@@ -234,7 +239,7 @@ const Lockup = (() => {
         if (!isIntersecting) continue;
         observer.unobserve(target);
         if (e.external && target.dataset.printIndex === '3') {
-          target.alt = 'Ballpointe in Cursive and Print';
+          target.alt = e.name + ' in ' + Object.keys(e.styles).join(' and ');
           render(target);
         } else if (target.dataset.printIndex !== '3') render(target);
         else (async () => {
