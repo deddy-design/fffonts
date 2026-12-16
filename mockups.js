@@ -205,6 +205,40 @@ const Mockups = (() => {
     canvas.dataset.family = family;
   }
 
+  // Keep the photo order intact. A typographic print completes an odd row
+  // without downloading another asset or duplicating a photograph.
+  function balanceGallery(grid, family) {
+    const count = grid.querySelectorAll('[data-mockup]').length;
+    const needed = count === 0 ? 2 : count % 2;
+    const prints = grid.querySelectorAll('[data-print]');
+    for (let i = needed; i < prints.length; i++) prints[i].remove();
+    const editions = [
+      ['After hours', 'Music poster', '#242ed6', '#fff4d9', 'LATE NIGHT JAZZ', 'After', 'hours', 'FRIDAY     /     22:00'],
+      ['Slow mornings', 'Coffee label', '#f8e8be', '#6d2217', 'HOUSE BLEND', 'Slow', 'mornings', 'WHOLE BEAN     /     250 G']
+    ];
+    for (let i = prints.length; i < needed; i++) {
+      const [title, caption, bg, fg, top, first, second, bottom] = editions[i];
+      const card = document.createElement('figure');
+      card.className = 'mk s2';
+      card.dataset.print = title;
+      card.innerHTML = `<div class="mkc" style="aspect-ratio:4/5">
+        <svg viewBox="0 0 720 900" role="img" aria-label="${title}" fill="${fg}" font-family="Helvetica,Arial,sans-serif">
+          <rect width="720" height="900" fill="${bg}"/>
+          <path d="M42 105H678M42 795H678" stroke="${fg}" stroke-width="2"/>
+          <g font-size="24" font-weight="600" letter-spacing="1">
+            <text x="44" y="76">${top}</text><text x="676" y="76" text-anchor="end">Nº 0${i+1}</text>
+            <text x="44" y="853">${bottom}</text><text x="676" y="853" text-anchor="end">FFF</text>
+          </g>
+          <g class="handwriting" transform="rotate(-9 360 450)" font-size="194">
+            <text x="66" y="414" textLength="540" lengthAdjust="spacingAndGlyphs">${first}</text>
+            <text x="66" y="625" textLength="600" lengthAdjust="spacingAndGlyphs">${second}</text>
+          </g>
+        </svg></div><figcaption><b>${title}</b><span>${caption}</span></figcaption>`;
+      card.querySelector('.handwriting').style.fontFamily = family;
+      grid.append(card);
+    }
+  }
+
   function mount(root, family) {
     const observer = new IntersectionObserver(entries => {
       for (const {target, isIntersecting} of entries) {
@@ -215,7 +249,10 @@ const Mockups = (() => {
         image.decode().then(() => {
           if (target.isConnected) draw(target, image, family);
         }).catch(() => {
-          if (target.isConnected) target.parentElement.textContent = 'Preview unavailable. Reopen this font to retry.';
+          if (!target.isConnected) return;
+          const grid = target.closest('.mkgrid2');
+          target.closest('figure').remove();
+          balanceGallery(grid, family);
         });
       }
     }, { root, rootMargin: '500px 0px' });
