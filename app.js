@@ -59,11 +59,11 @@ const PRESETS = [
     line: 'Slow mornings, warm bread.', words: ['A little', 'more', 'butter.'],
     desc: 'A generous round marker with a soft M, open e and a single-storey a. The letters sit a little unevenly, like a note on a kitchen counter.',
     st: { base: 'print', pen: 116, xH: 502, asc: 720, desc: -238, slant: -.055, width: 1.08, wobble: .57, texture: .16, spacing: .94, nib: 'round' } },
-  { name: 'Rivet', tags: ['Condensed', 'Square tip'], color: '#ff6336', ink: '#251a16', accent: '#ffb06e',
+  { name: 'Rivet', tags: ['Condensed', 'Square tip'], color: '#ff6336', ink: '#ffffff', accent: '#ffb06e',
     line: 'Platform 07, North Station.', words: ['NORTH', 'BOUND', '07:45'],
     desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
     st: { base: 'print', pen: 54, xH: 536, asc: 748, desc: -208, slant: .025, width: .64, wobble: .31, texture: .12, spacing: .84, nib: 'square' } },
-  { id: 'belmonte', name: 'Belmonte Ballpoint', designer: 'Typeheist', external: true,
+  { id: 'ballpointe', name: 'Ballpointe', designer: 'Typeheist', external: true,
     tags: ['Ballpoint', 'Cursive + Print'], color: '#e2ff00', ink: '#121212', accent: '#e2ff00',
     line: 'A handwritten note, tucked between the pages.', words: ['Notes', 'from the', 'road.'],
     desc: 'Textured ballpoint lettering by Typeheist. Try the connected Cursive hand or the more separated Print style.' },
@@ -266,15 +266,15 @@ function renderEdPen(p, pv, opt) {
   const idx = PENS.findIndex(q => q.id === S.pen), nib = NIBS.find(n => n[0] === S.nib) || NIBS[0], ink = INKS.find(n => n[0] === S.ink) || INKS[0];
   const pick = (kind, item, img) => `<button type="button" class="pick" data-pick="${kind}" aria-haspopup="dialog" aria-expanded="false"><span class="psw"><span class="sw" style="-webkit-mask-image:url(${img});mask-image:url(${img})"></span></span><span class="pr"><span class="pt"><b>${item[1]}</b><small>${item[2]}</small></span>${icon('chevR', 14)}</span></button>`;
   box.innerHTML = `<div class="szc"><div class="szp" aria-hidden="true"><canvas id="szPrev" width="504" height="112"></canvas></div><div class="szr"><div class="szh"><span>Size</span><b id="edSizeV">${PENS[idx].label}</b></div>
-      <div class="szt" style="--p:${idx / (PENS.length - 1)}"><i class="ln"></i><i class="fl"></i>${PENS.map((q, i) => `<i class="st${i <= idx ? ' on' : ''}" style="left:${i / (PENS.length - 1) * 100}%"></i>`).join('')}<i class="kn"></i><input type="range" id="edSize" min="0" max="${PENS.length - 1}" step="1" value="${idx}" aria-label="Pen size" aria-valuetext="${PENS[idx].label}"></div></div></div>`
+      <div class="szt"><input type="range" class="slider" id="edSize" min="0" max="${PENS.length - 1}" step="1" value="${idx}" aria-label="Pen size" aria-valuetext="${PENS[idx].label}"></div></div></div>`
     + `<div class="lab">Nib</div>${pick('nib', nib, penSwatchWide({ n: S.nib, r: pv.r }, Math.max(14, p.w)))}`
     + `<div class="lab">Texture</div>${pick('ink', ink, penSwatchWide({ n: S.nib, r: pv.r }, Math.max(14, p.w)))}`;
   paintSize();
   const fly = $('#penFly'); if (fly && !fly.hidden) openFly(fly.dataset.kind, true);
 }
 function paintSize() {
-  const inp = $('#edSize'); if (!inp) return; const i = +inp.value, q = PENS[i], t = inp.closest('.szt');
-  t.style.setProperty('--p', i / (PENS.length - 1)); t.querySelectorAll('.st').forEach((s, k) => s.classList.toggle('on', k <= i));
+  const inp = $('#edSize'); if (!inp) return; const i = +inp.value, q = PENS[i];
+  paintSlider(inp);
   $('#edSizeV').textContent = q.label; inp.setAttribute('aria-valuetext', q.label);
   const c = $('#szPrev'), x = c.getContext('2d'); x.clearRect(0, 0, 504, 112); x.fillStyle = x.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#141414'; x.lineCap = x.lineJoin = 'round';
   const pts = []; for (let t2 = 0; t2 <= 1.0001; t2 += .01) pts.push([30 + t2 * 330, 45 + Math.sin(t2 * Math.PI * 4) * 16]);
@@ -552,7 +552,7 @@ const genFX = (() => {
     ctx.clearRect(0, 0, W, H);
     const keep = []; ctx.fillStyle = '#ff5a1f';
     for (const k of act) { if (exp[k] <= now) { on[k] = 0; continue; } keep.push(k); ctx.fillRect(ox + (k % cols) * S, oy + (k / cols | 0) * S, S, S); }
-    act = keep; ctx.fillStyle = 'rgba(255,241,232,.92)'; ctx.font = '600 12px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    act = keep; ctx.fillStyle = '#fff'; ctx.font = '600 12px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const k of act) { if (now >= nxt[k]) { gl[k] = Math.random() * POOL.length | 0; nxt[k] = now + 60 + Math.random() * 60; } ctx.fillText(POOL[gl[k]], ox + (k % cols) * S + S / 2, oy + (k / cols | 0) * S + S / 2 + 1); }
     $$('#gGlyphs i').forEach(t => { if (Math.random() < (done ? 0 : .18)) { t.classList.toggle('lit', Math.random() < .45); t.firstChild.textContent = POOL[Math.random() * POOL.length | 0]; } });
     if (done && !act.length && tick > 26) stop();
@@ -685,6 +685,8 @@ function drawPhoto() {
   $('#phUse').disabled = !n || !!issue; $('#phUse').textContent = n ? `Use ${n} letter${n > 1 ? 's' : ''}` : 'Use these letters';
 }
 $('#phSeq').addEventListener('input', drawPhoto);
+paintSlider($('#phSens'));
+$('#phSens').addEventListener('input', event => paintSlider(event.target));
 $('#phSens').addEventListener('change', procPhoto);
 $('#phCancel').addEventListener('click', () => { $('#phOvl').hidden = true; PH = null; });
 $('#phUse').addEventListener('click', () => {
@@ -804,7 +806,7 @@ const motifs = {
   lunetta: series(10, i => '<ellipse cx="300" cy="200" rx="340" ry="' + (102+i*9) + '" transform="rotate(' + (-28+i*2) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="2"/>'),
   mallow: series(6, i => '<ellipse cx="300" cy="200" rx="175" ry="380" transform="rotate(' + (i*30) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="45"/>'),
   rivet: series(36, i => '<path d="M' + (20+16*i) + ' 0v' + (i%3 ? 52 : 82) + 'm0 400v-110" stroke="currentColor" stroke-width="6"/>'),
-  belmonte: '',
+  ballpointe: '',
   kobar: series(8, i => '<path d="M' + (i*49+198) + ' -10l-260 420" stroke="currentColor" stroke-width="' + (5+i*4) + '"/>'),
   tinta: series(12, i => '<ellipse cx="300" cy="200" rx="210" ry="90" transform="rotate(' + (i*15) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="3"/>')
 };
@@ -812,7 +814,7 @@ const COVER = Object.fromEntries(PRESETS.map((p,i) => [p.id, {
   bg: p.color, ink: p.ink,
   html: f => '<svg aria-hidden="true" class="motif" viewBox="0 0 600 400" style="color:'+p.accent+'">'+motifs[p.id]+'</svg>' +
     '<span class="c tl">FF / 0'+(i+1)+'</span><span class="c tr">'+p.tags[1]+'</span>' +
-    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [26,24,31,21,25,26][i] +'cqw">'+(p.external?'Belmonte<br>Ballpoint':p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
+    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [26,24,31,21,25,26][i] +'cqw">'+(p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
     '<span class="c bl">'+p.tags[0]+'</span><span class="c br">Aa – 09</span>'
 }]));
 let fitFrame;
@@ -874,20 +876,38 @@ const TUNE = [
   { k: 'texture', ic: 'brush', h: 'Rough, crayon-like edges', label: 'Edge texture', min: 0, max: 1, step: 0.01, f: v => Math.round(v * 100) + '%' },
 ];
 
-/* parameter control: value on the left, a tick ruler with a playhead, reset on the right */
-const NTICK = 31;
+// Preserve native range controls for touch, keyboard and assistive technology.
 function tuneCtl(t, v, id, vid, def, hint) {
-  const ticks = Array.from({ length: NTICK }, (_, i) => `<i class="${i % 5 === 0 ? 'mj' : ''}"></i>`).join('');
-  return `<div class="tune"><label class="tlb" for="${id}">${icon(t.ic, 15)}<span>${t.label}</span>${hint ? `<small>${t.h}</small>` : ''}</label>
-    <div class="tk"><b class="tv" id="${vid}">${t.f(v)}</b><div class="tt"><span class="ticks">${ticks}</span><em class="ph"></em><input type="range" id="${id}" data-k="${t.k}" min="${t.min}" max="${t.max}" step="${t.step}" value="${v}" aria-label="${t.label}"></div><button type="button" class="trs" data-def="${def}" aria-label="Reset ${t.label}" title="Reset">${icon('undo', 15)}</button></div></div>`;
+  return `<div class="tune tk">
+    <label class="tlb" for="${id}"${hint ? ` title="${t.h}"` : ''}>${t.label}</label>
+    <b class="tv" id="${vid}">${t.f(v)}</b>
+    <button type="button" class="trs" data-def="${def}" aria-label="Reset ${t.label}" title="Reset ${t.label}">${icon('undo', 14)}</button>
+    <input type="range" class="slider" id="${id}" data-k="${t.k}" min="${t.min}" max="${t.max}" step="${t.step}" value="${v}">
+  </div>`;
 }
-function paintTune(root) {
-  $$('.tk', root).forEach(tk => { const inp = tk.querySelector('input'), f = (inp.value - inp.min) / (inp.max - inp.min), n = Math.round(f * (NTICK - 1));
-    tk.style.setProperty('--p', f); tk.querySelectorAll('.ticks i').forEach((x, i) => x.classList.toggle('on', i <= n));
-    const r = tk.querySelector('.trs'); r.disabled = Math.abs(+inp.value - +r.dataset.def) < +inp.step / 2; });
+function paintSlider(input) {
+  const fraction = (input.valueAsNumber - Number(input.min)) / (input.max - input.min);
+  input.style.setProperty('--fill', fraction * 100 + '%');
 }
-document.addEventListener('input', e => { const tk = e.target.closest && e.target.closest('.tk'); if (tk) paintTune(tk.parentElement); });
-document.addEventListener('click', e => { const r = e.target.closest && e.target.closest('.tk .trs'); if (!r) return; const inp = r.parentElement.querySelector('input'); inp.value = r.dataset.def; inp.dispatchEvent(new Event('input', { bubbles: true })); });
+function paintControl(tk) {
+  const input = tk.querySelector('input'), reset = tk.querySelector('.trs');
+  paintSlider(input);
+  input.setAttribute('aria-valuetext', tk.querySelector('.tv').textContent);
+  reset.disabled = Math.abs(input.valueAsNumber - reset.dataset.def) < input.step / 2;
+}
+function paintTune(root) { $$('.tk', root).forEach(paintControl); }
+document.addEventListener('input', event => {
+  const tk = event.target.closest('.tk');
+  if (tk) paintControl(tk);
+});
+document.addEventListener('click', event => {
+  const reset = event.target.closest('.tk .trs');
+  if (!reset) return;
+  const input = reset.parentElement.querySelector('input');
+  input.value = reset.dataset.def;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.focus({ preventScroll: true });
+});
 const tuneDef = (e, k) => { const d = e.st && e.st.detected; return d && d[k] != null ? d[k] : k === 'width' || k === 'spacing' ? 1 : k === 'texture' ? (e.st.texture && !S.over.texture ? e.st.texture : 0) : (e.st[k] ?? 0); };
 let RTAB = 'style';
 function renderGuide() {
@@ -1438,7 +1458,12 @@ function closeDetail() {
   if (location.hash.startsWith('#font-')) history.replaceState(null, '', location.pathname + location.search);
   morphClose(D, id, () => { D.hidden = true; D._closing = false; $('#dScrim').hidden = true; DET = null; D.replaceChildren(); if (location.hash.startsWith('#font-')) route(); });
 }
-function route() { const h = location.hash.slice(1); if (h.startsWith('font-')) showDetail(h.slice(5)); else if (!$('#detail').hidden) closeDetail(); }
+function route() {
+  if (location.hash === '#font-belmonte') history.replaceState(history.state, '', '#font-ballpointe');
+  const h = location.hash.slice(1);
+  if (h.startsWith('font-')) showDetail(h.slice(5));
+  else if (!$('#detail').hidden) closeDetail();
+}
 window.addEventListener('hashchange', route);
 $('#dScrim').addEventListener('click', closeDetail);
 $('#logo').addEventListener('click', () => { closeAll(); setMode('home'); renderList(); });
@@ -1450,7 +1475,7 @@ async function showDetail(id) {
   if (location.hash !== '#font-' + id) return;
   if (!e) { D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>Font not found</h2><p class="muted">It may have been deleted, or saved in another browser.</p></div>`; $('#dBack').addEventListener('click', closeDetail); return; }
   if (!e.full) { const hb = headBg(e); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:${hb.bg};color:${hb.ink}"><p style="font-size:22px">Preparing ${esc(e.name)}…</p></div>`; $('#dBack').addEventListener('click', closeDetail); }
-  try { await ensureFull(e); } catch (err) { if (location.hash !== '#font-' + id) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e.external ? 'Belmonte is unavailable on this device' : 'This font could not be built'}</h2>${e.external ? foundryLink : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
+  try { await ensureFull(e); } catch (err) { if (location.hash !== '#font-' + id) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e.external ? 'Ballpointe is unavailable on this device' : 'This font could not be built'}</h2>${e.external ? foundryLink : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
   if (location.hash.slice(1) !== 'font-' + id) return;
   DET = e; renderDetail(e); $('#dBack').focus({ preventScroll: true });
 }
@@ -1474,7 +1499,7 @@ function glyphGroups(res) {
 const gName = (res, ch) => res.names.find(n => res.glyphs[n] && res.glyphs[n].ch === ch && !n.includes('.alt'));
 function styleSamples(e) {
   return Object.entries(e.styles).map(([style, face]) =>
-    `<div class="sec"><b>${style}</b><p style="font-family:${face.family};font-size:clamp(28px,4vw,56px);overflow-wrap:anywhere">Belmonte Ballpoint<br>Letters from home, 0123456789</p></div>`).join('');
+    `<div class="sec"><b>${style}</b><p style="font-family:${face.family};font-size:clamp(28px,4vw,56px);overflow-wrap:anywhere">${esc(e.name)}<br>Letters from home, 0123456789</p></div>`).join('');
 }
 function renderDetail(e) {
   const sectionsList = e.external ? [['test','Test'],['styles','Styles'],['lockup','Lockup'],['mockups','Mockups'],['license','License']] : TABS;
@@ -1512,7 +1537,7 @@ function renderDetail(e) {
     const chooser = document.createElement('div');
     chooser.className = 'segc';
     chooser.setAttribute('role', 'group');
-    chooser.setAttribute('aria-label', 'Belmonte style');
+    chooser.setAttribute('aria-label', 'Ballpointe style');
     chooser.innerHTML = '<button aria-pressed="true">Cursive</button><button aria-pressed="false">Print</button>';
     test.before(chooser);
     chooser.onclick = event => {
@@ -1592,7 +1617,7 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
   };
   if (e.external) {
     H.styles = () => styleSamples(e);
-    H.license = () => '<p>Belmonte Ballpoint is a Typeheist font. For font files and licensing, visit the foundry.</p><br>' + foundryLink;
+    H.license = () => '<p>Ballpointe is the display name for Belmonte Ballpoint by Typeheist. For font files and licensing, visit the foundry.</p><br>' + foundryLink;
   }
   P.innerHTML = sectionsList.map(([k, l]) => `<section class="dsec" id="ds-${k}" data-sec="${k}"><h2 class="dsh">${l}</h2><div>${H[k]()}</div></section>`).join('');
   for (const tab of sectionsList.map(t => t[0])) {
@@ -1834,7 +1859,7 @@ function renderRail() {
 
 /* ================= home hover: a glitchy ASCII trail that lights the background grid ================= */
 (() => {
-  const CONFIG = { cellSize: 24, color: '#ff5a1f', glyphColor: 'rgba(255,241,232,.92)', radius: 1.7, radiusMax: 2.6, minLife: 180, maxLife: 650,
+  const CONFIG = { cellSize: 24, color: '#ff5a1f', glyphColor: '#fff', radius: 1.7, radiusMax: 2.6, minLife: 180, maxLife: 650,
     scrambleMin: 60, scrambleMax: 120, edgeProbability: 0.45, font: '600 12px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace' };
   const POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;.,_-#@[]><\/=+*?!';
   const cv = $('#trail'), frame = $('#frame'); if (!cv || !frame) return;

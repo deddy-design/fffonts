@@ -74,12 +74,12 @@ const Lockup = (() => {
         ['HOURS',645,1075,490,130], ['NYC',190,1075,245,130]
       ]
     },
-    belmonte: {
+    ballpointe: {
       paper: '#e2ff00', ink: '#141414',
       lines: [
         ['Typeheist',480,113,315,78],
-        ['Belmonte',480,435,872,252],
-        ['Ballpoint',480,735,850,282],
+        ['Ballpointe',480,562,869,365,-8],
+        ['Aa  Bb  01',480,835,346,97],
         ['Cursive & Print',480,1090,455,83]
       ]
     },
@@ -158,8 +158,8 @@ const Lockup = (() => {
       type(p.line, 480, 983, 472, 52, p.color);
       return;
     }
-    const angle = { Lunetta: -6, 'Belmonte Ballpoint': -11, Kobar: -12 }[p.name] || 0;
-    const offsets = { Mallow: [-40,45,-28], 'Belmonte Ballpoint': [-18,0,35] }[p.name] || [34,-30,12];
+    const angle = { Lunetta: -6, 'Ballpointe': -11, Kobar: -12 }[p.name] || 0;
+    const offsets = { Mallow: [-40,45,-28], 'Ballpointe': [-18,0,35] }[p.name] || [34,-30,12];
     c.save();
     c.translate(480, 590);
     c.rotate(angle * Math.PI / 180);
@@ -242,7 +242,7 @@ const Lockup = (() => {
         if (!isIntersecting) continue;
         observer.unobserve(target);
         if (e.external && target.dataset.printIndex === '3') {
-          target.alt = 'Belmonte Ballpoint in Cursive and Print';
+          target.alt = 'Ballpointe in Cursive and Print';
           render(target);
         } else if (target.dataset.printIndex !== '3') render(target);
         else (async () => {

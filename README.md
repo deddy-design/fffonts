@@ -14,7 +14,7 @@ Open [FFFonts](http://127.0.0.1:8047/). No build step is required.
 
 The gallery uses small WOFF previews for Lunetta, Mallow, Rivet, Kobar and Tinta. Opening a family builds the full OpenType font on demand. The four Lockup studies use the same fonts as the downloads, including all six weights.
 
-The optional [Belmonte Ballpoint](https://typeheist.co/font/belmonte-ballpoint/) preview uses Typeheist’s Cursive and Print web fonts from `local-fonts/belmonte-cursive.woff2` and `local-fonts/belmonte-print.woff2`. Git and Vercel exclude this directory. The preview links to the foundry for licensing and does not generate downloads or weights.
+The optional Ballpointe preview of [Belmonte Ballpoint](https://typeheist.co/font/belmonte-ballpoint/) uses Typeheist’s Cursive and Print web fonts from `local-fonts/belmonte-cursive.woff2` and `local-fonts/belmonte-print.woff2`. Git and Vercel exclude this directory. The preview links to the foundry for licensing and does not generate downloads or weights.
 
 After changing preset strokes or metrics, regenerate the gallery files in `previews/` with `TK.toWOFF(TK.toOTF(TK.build([], style, { preview: true }), style))` using each preset’s `presetStyle` in a browser.
 
