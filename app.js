@@ -893,6 +893,10 @@ const fanLoop = (() => {
   }
   function draw() {
     const n=cards.length;
+    if (fan._step!==step()) {
+      fan._step=step();
+      fan.style.setProperty('--angle',fan._step+'deg');
+    }
     cards.forEach((card,i)=>{
       const offset=((i+phase)%n+n)%n-n/2;
       // Stack by position, so a card wraps behind its neighbour offscreen.
@@ -983,6 +987,53 @@ const cardNotes = {
   lunetta:'Fine pen script', mallow:'Spiral capitals', rivet:'Bold square tips',
   ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib script'
 };
+// Use the ink bounds of each face, so the baseline and surrounding copy stay fixed.
+const heroWord = (() => {
+  const host=$('#heroLetters'), reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const svgNS='http://www.w3.org/2000/svg';
+  let timer, index=0, words=[];
+  function sync(){
+    clearInterval(timer);
+    if(words.length<2 || reduce.matches || document.hidden || !$('#detail').hidden || $('#stage').dataset.mode!=='home') return;
+    timer=setInterval(()=>{
+      words[index].classList.remove('current');
+      index=(index+1)%words.length;
+      words[index].classList.add('current');
+    },2400);
+  }
+  const observer=new MutationObserver(sync);
+  observer.observe($('#stage'),{attributes:true,attributeFilter:['data-mode']});
+  observer.observe($('#detail'),{attributes:true,attributeFilter:['hidden']});
+  reduce.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
+  return cards=>{
+    if(!cards.every(c=>c.e.family)) return;
+    const svg=document.createElementNS(svgNS,'svg');
+    svg.setAttribute('viewBox','0 0 302 112');
+    svg.setAttribute('aria-hidden','true');
+    host.setAttribute('aria-label','letters');
+    const ctx=document.createElement('canvas').getContext('2d');
+    words=cards.map(({e},i)=>{
+      ctx.font='100px "' + e.family + '"';
+      const m=ctx.measureText('letters');
+      const w=m.actualBoundingBoxRight+m.actualBoundingBoxLeft;
+      const h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+      const k=Math.min(302/w,104/h);
+      const x=(302-w*k)/2+m.actualBoundingBoxLeft*k;
+      const y=(112-h*k)/2+m.actualBoundingBoxAscent*k;
+      const word=document.createElementNS(svgNS,'text');
+      word.setAttribute('font-family',e.family);
+      word.setAttribute('font-size','100');
+      word.setAttribute('transform','translate('+x+' '+y+') scale('+k+')');
+      word.textContent='letters';
+      if(i===index)word.classList.add('current');
+      svg.append(word);
+      return word;
+    });
+    host.replaceChildren(svg);
+    sync();
+  };
+})();
 function renderFan() {
   const cards = PRESETS.map(p => ({ p, e: FONTS.get(p.id) || p }));
   const fan = $('#fan'), key = cards.map(c => c.e.family || '').join('|');
@@ -992,8 +1043,9 @@ function renderFan() {
   fan.classList.toggle('anim', fanFirst);
   fan.innerHTML = cards.map(({ p, e }, n) => {
     const C = COVER[p.id];
-    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'"><div class="cardSheet"><div class="cov" style="background:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div><span class="cardNote"><b>'+p.name+'</b><span>'+cardNotes[p.id]+'</span></span></div></button>';
+    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'"><div class="cardSheet"><div class="cov" style="--paper:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div><span class="cardNote"><b>'+p.name+'</b><span>'+cardNotes[p.id]+'</span>'+icon('arrow',18)+'</span></div></button>';
   }).join('');
+  heroWord(cards);
   fanLoop();
   if (focused) fan.querySelector('[data-f="' + focused + '"]')?.focus({ preventScroll: true });
   fitCovers();
