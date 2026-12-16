@@ -874,7 +874,21 @@ const fanLoop = (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const compact = matchMedia('(max-width: 600px)');
   let cards=[], phase=.5, speed=1, frame=0, last=0, hover, focus, drag, suppress=false;
-  const step = () => compact.matches ? 23 : 16;
+  const step = () => compact.matches ? 23 : 7.85;
+  // Keep the lift small even when the edge of a card is off screen.
+  // A clipped footer gets an inset label anchored to the visible portion.
+  function placeNote(card) {
+    const r=card.getBoundingClientRect();
+    const clipped=!reduce.matches && (r.bottom+25>innerHeight || r.left<0 || r.right>innerWidth);
+    card.classList.toggle('insetNote',clipped);
+    if(!clipped) return;
+    const note=card.querySelector('.cardNote');
+    const angle=new DOMMatrix(card.style.transform);
+    const x=Math.min(innerWidth-note.offsetWidth/2-14,Math.max(note.offsetWidth/2+14,r.left+r.width/2));
+    const y=Math.min(innerHeight-34,r.bottom-48);
+    const dx=x-r.left-r.width/2, dy=y-r.top-r.height/2+16+(parseFloat(getComputedStyle(card).translate.split(' ')[1])||0);
+    note.style.setProperty('--notePosition','translate(-50%,-50%) rotate('+(-Math.atan2(angle.b,angle.a))+'rad) translate('+dx+'px,'+dy+'px)');
+  }
   function draw() {
     const n=cards.length;
     cards.forEach((card,i)=>{
@@ -897,6 +911,7 @@ const fanLoop = (() => {
     if(Math.abs(speed-target)<.008) speed=target;
     phase=(phase+dt*speed/4.8)%cards.length;
     draw();
+    if(!speed && hover) placeNote(hover);
     if(speed || target) frame=requestAnimationFrame(tick);
   }
   function sync() {
@@ -913,12 +928,12 @@ const fanLoop = (() => {
     const i=cards.indexOf(card);
     if(i<0) return;
     const offset=((i+phase)%cards.length+cards.length)%cards.length-cards.length/2;
-    const limit=compact.matches ? .45 : .94;
+    const limit=compact.matches ? .45 : 1.3;
     phase+=Math.max(-limit,Math.min(limit,offset))-offset;
     draw();
   }
   fan.addEventListener('focusin',e=>{
-    if(e.target.matches(':focus-visible')){focus=e.target; speed=0; reveal(focus);sync();}
+    if(e.target.matches(':focus-visible')){focus=e.target; speed=0; reveal(focus);placeNote(focus);sync();}
   });
   fan.addEventListener('focusout',()=>{focus=null;sync();});
   fan.addEventListener('pointerdown',e=>{
@@ -933,7 +948,7 @@ const fanLoop = (() => {
     if(!suppress && Math.abs(dx)<6) return;
     if(!suppress) fan.setPointerCapture(e.pointerId);
     suppress=true;
-    phase=drag.phase+dx/drag.width*180/Math.PI/step();
+    phase=drag.phase+dx/drag.width*180/Math.PI/step()/(compact.matches?1.02:1.64);
     draw();
   });
   for(const event of ['pointerup','pointercancel','lostpointercapture']) fan.addEventListener(event,()=>{drag=null;sync();});
@@ -943,6 +958,10 @@ const fanLoop = (() => {
   document.addEventListener('visibilitychange',sync);
   reduce.addEventListener('change',sync);
   compact.addEventListener('change',sync);
+  window.addEventListener('resize',()=>{
+    if(focus) { reveal(focus);placeNote(focus); }
+    if(hover) placeNote(hover);
+  });
   const observer=new MutationObserver(sync);
   observer.observe(stage,{attributes:true,attributeFilter:['data-mode']});
   observer.observe(detail,{attributes:true,attributeFilter:['hidden']});
@@ -950,7 +969,7 @@ const fanLoop = (() => {
     cards=Array.from(fan.children);
     hover=focus=drag=null;
     for(const card of cards){
-      card.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch'){hover=card;card.classList.add('inspecting');sync();}});
+      card.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch'){hover=card;placeNote(card);card.classList.add('inspecting');sync();}});
       card.addEventListener('pointerleave',()=>{if(hover===card){hover=null;card.classList.remove('inspecting');sync();}});
     }
     if(!reduce.matches) draw();
@@ -971,7 +990,7 @@ function renderFan() {
   fan.classList.toggle('anim', fanFirst);
   fan.innerHTML = cards.map(({ p, e }, n) => {
     const C = COVER[p.id];
-    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'"><div class="cov" style="background:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div><span class="cardNote">'+cardNotes[p.id]+icon('upright',14)+'</span></button>';
+    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'"><div class="cov" style="background:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div><span class="cardNote"><b>'+p.name+'</b><span>'+cardNotes[p.id]+'</span></span></button>';
   }).join('');
   fanLoop();
   if (focused) fan.querySelector('[data-f="' + focused + '"]')?.focus({ preventScroll: true });
