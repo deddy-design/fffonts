@@ -1010,21 +1010,21 @@ const heroWord = (() => {
   return cards=>{
     if(!cards.every(c=>c.e.family)) return;
     const svg=document.createElementNS(svgNS,'svg');
-    svg.setAttribute('viewBox','0 0 302 112');
+    // The SVG bottom edge shares the heading baseline. Keep y=0 for every hand.
+    svg.setAttribute('viewBox','0 -100 302 100');
+    svg.setAttribute('preserveAspectRatio','none');
     svg.setAttribute('aria-hidden','true');
     const ctx=document.createElement('canvas').getContext('2d');
     words=cards.map(({e},i)=>{
       ctx.font='100px "' + e.family + '"';
       const m=ctx.measureText(label);
       const w=m.actualBoundingBoxRight+m.actualBoundingBoxLeft;
-      const h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
-      const k=Math.min(302/w,104/h);
+      const k=Math.min(302/w,82/m.actualBoundingBoxAscent);
       const x=(302-w*k)/2+m.actualBoundingBoxLeft*k;
-      const y=(112-h*k)/2+m.actualBoundingBoxAscent*k;
       const word=document.createElementNS(svgNS,'text');
       word.setAttribute('font-family',e.family);
       word.setAttribute('font-size','100');
-      word.setAttribute('transform','translate('+x+' '+y+') scale('+k+')');
+      word.setAttribute('transform','translate('+x+' 0) scale('+k+')');
       word.textContent=label;
       if(i===index)word.classList.add('current');
       svg.append(word);
