@@ -1,0 +1,227 @@
+// Coordinates are in the original photograph's pixel space. Each canvas keeps
+// the original aspect ratio and receives the FontFace from the open detail.
+const Mockups = (() => {
+  const templates = [
+    ['ambre', 736, 1050, 'Ambre', 'Cocktail card'],
+    ['coffee', 736, 920, 'Coffee thoughts', 'Note'],
+    ['basement', 736, 920, 'Basement Bakery', 'Menu'],
+    ['arcto', 736, 981, 'Arcto', 'Coffee & food'],
+    ['buum', 1080, 1350, 'Buum Films', 'Identity'],
+    ['brera', 735, 920, 'Milano Brera', 'Store opening'],
+    ['mallorca', 736, 920, 'Mallorca', 'Invitation'],
+    ['night', 1200, 1600, 'The place', 'Poster'],
+    ['agency', 1200, 1500, 'Diez Agency', 'Branding'],
+    ['shirt', 736, 981, 'Arcto', 'T-shirt']
+  ];
+
+  function markup() {
+    return templates.map(([id, w, h, title, caption]) =>
+      `<figure class="mk s2"><div class="mkc" style="aspect-ratio:${w}/${h}">
+        <canvas data-mockup="${id}" role="img" aria-label="${title} · ${caption}" style="display:block;width:100%;height:100%"></canvas>
+      </div><figcaption><b>${title}</b><span>${caption}</span></figcaption></figure>`
+    ).join('');
+  }
+
+  // Within the specified print areas only, use the paper on either side
+  // of each ink run as the backing layer for the new lettering.
+  function paper(ctx, x, y, width, height, isInk, axis = 'x') {
+    const pixels = ctx.getImageData(x, y, width, height), data = pixels.data;
+    const horizontal = axis === 'x', length = horizontal ? width : height;
+    const step = horizontal ? 4 : width * 4;
+    for (let line = 0; line < (horizontal ? height : width); line++) {
+      const offset = horizontal ? line * width * 4 : line * 4;
+      const ink = t => {
+        const k = offset + t * step;
+        return isInk(data[k], data[k + 1], data[k + 2]);
+      };
+      for (let i = 0; i < length; i++) {
+        if (!ink(i)) continue;
+        const start = Math.max(0, i - 2);
+        // Merge adjacent strokes before sampling either edge.
+        let last = i;
+        while (i < length && i - last < 8) {
+          if (ink(i)) last = i;
+          i++;
+        }
+        i = last + 1;
+        const end = Math.min(length, i + 2);
+        const left = start ? start - 1 : Math.min(end, length - 1);
+        const right = end < length ? end : left;
+        for (let j = start; j < end; j++) {
+          const f = (j - start + 1) / (end - start + 1);
+          for (let c = 0; c < 3; c++) {
+            const a = offset + c;
+            data[a + j * step] = data[a + left * step] * (1 - f) + data[a + right * step] * f;
+          }
+        }
+        i = end - 1;
+      }
+    }
+    ctx.putImageData(pixels, x, y);
+  }
+
+  function draw(canvas, image, family) {
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0);
+    const dark = (r,g) => g < 214;
+    const rect = (color, x,y,w,h) => { ctx.fillStyle = color; ctx.fillRect(x,y,w,h); };
+    const patch = (x,y,w,h,fromX,fromY) => ctx.drawImage(image,fromX,fromY,w,h,x,y,w,h);
+    function clip(points, paint) {
+      ctx.save(); ctx.beginPath();
+      for (const [x,y] of points) ctx.lineTo(x,y);
+      ctx.closePath(); ctx.clip(); paint(); ctx.restore();
+    }
+
+    // Fit visible ink, not side bearings. Ascenders, swashes and descenders
+    // vary substantially between handwriting samples.
+    function type(text, x, y, width, height, angle, color, outline = false) {
+      ctx.save();
+      ctx.font = '200px "' + family + '"';
+      const m = ctx.measureText(text);
+      const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+      const h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+      if (!w || !h) { ctx.restore(); return; }
+      ctx.translate(x, y); ctx.rotate(angle * Math.PI / 180);
+      ctx.scale(width / w, height / h);
+      const dx = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2;
+      const dy = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      if (outline) {
+        ctx.lineJoin = 'round'; ctx.lineWidth = 12; ctx.strokeStyle = color;
+        ctx.strokeText(text, dx, dy); ctx.fillStyle = '#fff';
+      } else ctx.fillStyle = color;
+      ctx.fillText(text, dx, dy);
+      ctx.restore();
+    }
+    switch (canvas.dataset.mockup) {
+      case 'ambre':
+        paper(ctx, 293, 564, 262, 104, (r,g) => g < 198);
+        rect('#fff', 353, 668, 74, 55);
+        type('before', 420, 635, 216, 100, -5, '#531616');
+        break;
+      case 'coffee':
+        paper(ctx, 172, 316, 393, 257, (r,g) => g < 211);
+        type('Your urgency', 358, 371, 305, 61, -6, '#12236c');
+        type("isn’t always", 365, 433, 270, 57, -6, '#12236c');
+        type('their emergency.', 367, 511, 368, 66, -5, '#12236c');
+        break;
+      case 'basement':
+        patch(112,228,182,67,112,302);
+        patch(134,216,15,4,131,301);
+        for (let y = 608; y < 750; y += 17) patch(387,y,300,17,387,598);
+        type('Bakery', 200, 256, 152, 49, 3, '#090500');
+        type('Menu', 537, 681, 283, 107, 3, '#040404');
+        break;
+      case 'arcto':
+        clip([[355,721],[511,705],[520,696],[622,705],[653,702],[649,808],[354,794]], () => {
+          rect('#fff', 350,690,310,125);
+          type('arcto', 513, 750, 264, 59, -6, '#070707', true);
+        });
+        clip([[78,688],[206,682],[229,695],[265,674],[374,677],[379,776],[85,793]], () => {
+          rect('#fff', 76,656,310,140);
+          type('arcto', 227, 736, 255, 58, -10, '#070707', true);
+        });
+        break;
+      case 'buum':
+        clip([[0,468],[471,463],[425,645],[319,661],[328,702],[0,754]], () => {
+          rect('#ebebdf',0,454,490,320);
+          type('Buum',216,599,537,143,-12,'#000');
+        });
+        clip([[790,937],[1080,1043],[1080,1260],[1032,1263],[934,1167],[930,1163],[718,1058],[687,1039],[801,1021]], () => {
+          rect('#1b1b1b',660,920,425,350);
+          type('Buum', 938, 1072, 318, 75, 28, '#918e85');
+        });
+        clip([[351,778],[643,0],[1080,0],[1080,1043]], () => {
+          clip([[501,386],[727,171],[1080,314],[1080,558],[1005,552],[979,588],[696,481]], () => {
+            rect('#d9c3f1',480,160,610,450);
+            type('Buum', 868, 458, 628, 151, 16, '#05020a');
+          });
+        });
+        break;
+      case 'brera':
+        patch(26,314,687,166,26,688);
+        patch(483,289,103,33,480,517);
+        patch(265,293,22,23,269,523);
+        patch(194,311,20,9,194,527);
+        type('Milano Brera', 369, 383, 645, 132, -5, '#f7ead4');
+        break;
+      case 'mallorca':
+        patch(186,343,198,66,186,225);
+        patch(420,398,260,62,420,238);
+        patch(561,453,41,26,553,334);
+        patch(397,444,32,18,391,273);
+        patch(183,489,157,75,183,631);
+        patch(169,539,42,26,192,631);
+        type('Mallorca',284,378,175,42,3,'#271215');
+        type('Son Mayol',549,431,227,45,-4,'#271215');
+        type('Porsche',259,522,143,47,-5,'#271215');
+        break;
+      case 'night': {
+        // Extend the original dark paper under the type. Preserve the folds.
+        for (let y = 0; y < 1600; y += 132) {
+          for (let x = 0; x < 1200; x += 408) patch(x, y, 408, 132, 30, 8);
+        }
+        const glow = ctx.createRadialGradient(820,670,55,820,670,920);
+        glow.addColorStop(0, 'rgba(185,77,20,.21)');
+        glow.addColorStop(1, 'rgba(21,0,0,.13)');
+        rect(glow,0,0,1200,1600);
+        for (let y = 0; y < 1600; y += 186) patch(592,y,16,186,592,8);
+        for (let x = 0; x < 1200; x += 140) {
+          patch(x,493,140,24,354,493);
+          patch(x,1092,140,22,452,1092);
+        }
+        const mint = '#bcd2c7';
+        type('The place',510,288,1085,306,-11,mint);
+        type('where the',562,599,1110,276,-10,mint);
+        type('night stays',598,996,1270,372,-11,mint);
+        type('with you',677,1342,951,350,-10,mint);
+        ctx.drawImage(image,430,604,340,392,430,604,340,392);
+        break;
+      }
+      case 'agency': {
+        const blue = (r,g,b) => b > r + 28;
+        rect('#eaeaea',0,305,1200,996);
+        patch(450,409,300,42,450,409);
+        patch(263,610,674,376,263,610);
+        paper(ctx,263,610,674,376,blue);
+        rect('#eaeaea',895,901,72,45);
+        const ink = '#3037e7';
+        type('who',217,517,426,207,-21,ink);
+        type('we',918,493,304,175,-17,ink);
+        type('vibe',208,1103,552,243,-15,ink);
+        type('with',928,1070,643,241,-23,ink);
+        break;
+      }
+      case 'shirt':
+        paper(ctx,117,543,205,108,dark);
+        paper(ctx,279,508,152,69,dark);
+        paper(ctx,369,386,168,162,dark);
+        paper(ctx,509,380,130,91,dark);
+        paper(ctx,413,503,125,65,dark);
+        type('arcto',364,509,475,91,-24,'#38383b');
+        break;
+    }
+    canvas.dataset.family = family;
+  }
+
+  function mount(root, family) {
+    const observer = new IntersectionObserver(entries => {
+      for (const {target, isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        observer.unobserve(target);
+        const image = new Image();
+        image.src = 'mockups/' + target.dataset.mockup + '.jpg';
+        image.decode().then(() => {
+          if (target.isConnected) draw(target, image, family);
+        }).catch(() => {
+          if (target.isConnected) target.parentElement.textContent = 'Preview unavailable. Reopen this font to retry.';
+        });
+      }
+    }, { root, rootMargin: '500px 0px' });
+    root.querySelectorAll('[data-mockup]').forEach(canvas => observer.observe(canvas));
+    return observer;
+  }
+
+  return { markup, mount };
+})();
