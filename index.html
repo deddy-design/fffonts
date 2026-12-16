@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FFFonts</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 4 4%27%3E%3Cpath fill=%27%23ff5a1f%27 d=%27M1 0h1v1H1zM3 0h1v1H3zM0 1h1v1H0zM2 1h1v1H2zM1 2h1v1H1zM0 3h1v1H0z%27/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27white%27/%3E%3Cpath transform=%27translate(4 4) scale(6)%27 fill=%27%23ff5a1f%27 d=%27M1 0h1v1H1zM3 0h1v1H3zM0 1h1v1H0zM2 1h1v1H2zM1 2h1v1H1zM0 3h1v1H0z%27/%3E%3C/svg%3E">
 <meta name="claude:search" content="FFFonts is a one-screen handwriting font maker in a soft studio layout: a font list on the left, a grid canvas with fanned font cards and a live type preview in the middle, a style panel on the right, and a writing tray at the bottom where you draw a few capitals and lowercase letters or upload a photo. Purple accent buttons save and export. It completes every character in the same style and exports an installable OpenType .otf font, with three ready-made handwritten fonts and a detail view per font with type tester, glyph map, metrics, features, install guide and PDF specimen.">
 <style>
 :root{color-scheme:light;--out:#ecebe6;--frame:#f8f7f4;--cell:#f6f5f1;--cell-h:#f0eee9;--cell-has:#fbe6d6;--line2:#dcd8cf;--on-acc:#fff;--g-fg:#fff;--on-lime:#fff;--acc-h:#ee4a10;--sc-bg:#fff1e8;--gridc:rgba(80,50,20,.07);--card:#ffffff;--ink:#1e1a15;--muted:#706557;--line:#ebe8e1;--soft:#f4f2ee;--lime:#ff5a1f;--lime-soft:#ffe3d2;--green:#ff5a1f;--hi:#e2490f;--pos:#e2490f;--neg:#e5484d;--acc:#ff5a1f;--acc-soft:#ffe3d2;--ring:rgba(80,50,20,.1);--hl:rgba(255,255,255,.75);--ui:"Helvetica Neue",Helvetica,Arial,sans-serif;--serif:"Helvetica Neue",Helvetica,Arial,sans-serif;--sh:none}
@@ -899,16 +899,21 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
 #fan .cov{transition:transform .38s cubic-bezier(.2,.8,.2,1),border-radius .38s}
 #fan .cardNote{position:absolute;display:flex;align-items:center;justify-content:space-between;left:7%;right:7%;top:100%;height:26px;color:#201e1b;opacity:0;transform:translateY(-9px);font:500 clamp(10px,6.3cqw,13px)/1 var(--ui);white-space:nowrap;transition:opacity .16s,transform .3s;pointer-events:none}
 #fan .cardNote svg{width:1.05em;height:1.05em}
-#fan .fcard:is(:focus-visible,.inspecting){z-index:3}
+#fan .fcard:is(:focus-visible,.inspecting){z-index:8}
 #fan .fcard:is(:focus-visible,.inspecting)::before{bottom:-31px;box-shadow:0 8px 22px #21170824,0 0 0 1px #2117080c}
 #fan .fcard:is(:focus-visible,.inspecting) .cov{transform:translateY(1.5%) scale(.93);border-radius:11px}
 #fan .fcard:is(:focus-visible,.inspecting) .cardNote{opacity:1;transform:none;transition-delay:.06s}
 @media(prefers-reduced-motion:no-preference){
-  #fan{display:block;position:relative;container-type:inline-size;width:min(100%,112dvh);aspect-ratio:2.48;overflow:clip;touch-action:pan-y pinch-zoom}
-  #fan .fcard{position:absolute;top:6%;width:22%;left:39%;transform-origin:50% calc(50% + 102cqw);transition:none;will-change:transform;animation:none}
+  #fan{display:block;position:relative;container-type:inline-size;width:min(100%,112dvh);aspect-ratio:2.04;overflow:clip;touch-action:pan-y pinch-zoom}
+  #fan .fcard{position:absolute;top:6%;width:33%;left:33.5%;z-index:var(--layer);box-shadow:0 8px 20px -6px #29150630,0 2px 5px #29150612!important;transform-origin:50% calc(50% + 102cqw);transition:none;will-change:transform;animation:none}
+  #fan .fcard .mid{transform:translateX(-7cqw) scale(.87)}
+  #fan .fcard :is(.tr,.br){transition:transform .35s}
+  #fan .fcard .tr{transform:translateX(-10cqw)}
+  #fan .fcard .br{transform:translateX(-24cqw)}
+  #fan .fcard:is(:focus-visible,.inspecting) :is(.mid,.tr,.br){transform:none}
   @media(max-width:600px){
-    #fan{aspect-ratio:2.06}
-    #fan .fcard{width:32%;left:34%}
+    #fan{aspect-ratio:1.68}
+    #fan .fcard{width:48%;left:26%}
   }
 }
 
@@ -937,7 +942,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 @media(max-width:1000px){body:has(#stage[data-mode=write]) #toast{top:auto;bottom:80px}}
 .homeBrand,#logo{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.045em;line-height:1}
 .homeBrand{position:absolute;top:var(--inset);left:var(--inset);--inset:clamp(8px,1.2vw,18px);font-size:20px;z-index:2;pointer-events:none}
-.brandPixels{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:28px;height:28px;flex:none}
+.brandPixels{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:32px;height:32px;padding:4px;border-radius:8px;background:#fff;box-shadow:0 1px 3px #301d0912,0 0 0 1px #301d0910;flex:none}
 .brandPixels i{background:var(--green)}
 .brandPixels i:nth-child(1){grid-area:4/1}
 .brandPixels i:nth-child(2){grid-area:3/2}
@@ -953,6 +958,11 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 .stage[data-mode=home] .center{overflow:auto;justify-content:safe center;padding:60px 0 8px}
 #fan{margin-top:clamp(10px,3dvh,40px)}
 @media(prefers-reduced-motion:no-preference){
+  @media(min-width:601px) and (min-height:561px) and (max-height:820px){
+    .stage[data-mode=home] .center{padding-top:clamp(8px,calc(27dvh - 162px),60px)}
+    .stage[data-mode=home] .hero{gap:clamp(4px,calc(5dvh - 25px),10px)}
+    #fan{margin-top:clamp(6px,calc(10dvh - 54px),24px)}
+  }
   #fan{width:min(100%,108dvh,1170px);mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent)}
   .stage[data-mode=home] .hero h1,.stage[data-mode=home] .eyebrow{animation:none}
   .arriving .homeBrand{animation:dockBrand 1.32s cubic-bezier(.72,0,.16,1) both}

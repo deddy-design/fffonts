@@ -874,11 +874,17 @@ const fanLoop = (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const compact = matchMedia('(max-width: 600px)');
   let cards=[], phase=.5, speed=1, frame=0, last=0, hover, focus, drag, suppress=false;
-  const step = () => compact.matches ? 21 : 14;
+  const step = () => compact.matches ? 23 : 16;
   function draw() {
     const n=cards.length;
     cards.forEach((card,i)=>{
       const offset=((i+phase)%n+n)%n-n/2;
+      // Stack by position, so a card wraps behind its neighbour offscreen.
+      const layer=Math.floor(offset+n/2)+1;
+      if(card._layer!==layer){
+        card._layer=layer;
+        card.style.setProperty('--layer',layer);
+      }
       card.style.transform='rotate('+(offset*step()).toFixed(4)+'deg)';
     });
   }
@@ -907,7 +913,7 @@ const fanLoop = (() => {
     const i=cards.indexOf(card);
     if(i<0) return;
     const offset=((i+phase)%cards.length+cards.length)%cards.length-cards.length/2;
-    const limit=compact.matches ? .82 : 1.32;
+    const limit=compact.matches ? .45 : .94;
     phase+=Math.max(-limit,Math.min(limit,offset))-offset;
     draw();
   }
