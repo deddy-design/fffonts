@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <meta name="claude:search" content="FFFonts is a one-screen handwriting font maker in a soft studio layout: a font list on the left, a grid canvas with fanned font cards and a live type preview in the middle, a style panel on the right, and a writing tray at the bottom where you draw a few capitals and lowercase letters or upload a photo. Purple accent buttons save and export. It completes every character in the same style and exports an installable OpenType .otf font, with three ready-made handwritten fonts and a detail view per font with type tester, glyph map, metrics, features, install guide and PDF specimen.">
 <style>
-:root{color-scheme:light;--out:#ecebe6;--frame:#f8f7f4;--cell:#f6f5f1;--cell-h:#f0eee9;--cell-has:#fbe6d6;--line2:#dcd8cf;--on-acc:#ffffff;--g-fg:#ffffff;--on-lime:#ffffff;--acc-h:#ee4a10;--sc-bg:#fff1e8;--gridc:rgba(80,50,20,.07);--card:#ffffff;--ink:#1e1a15;--muted:#8a7f70;--line:#ebe8e1;--soft:#f4f2ee;--lime:#ff5a1f;--lime-soft:#ffe3d2;--green:#ff5a1f;--hi:#e2490f;--pos:#e2490f;--neg:#e5484d;--acc:#ff5a1f;--acc-soft:#ffe3d2;--ring:rgba(80,50,20,.1);--hl:rgba(255,255,255,.75);--ui:"Helvetica Neue",Helvetica,Arial,sans-serif;--serif:"Helvetica Neue",Helvetica,Arial,sans-serif;--sh:none}
+:root{color-scheme:light;--out:#ecebe6;--frame:#f8f7f4;--cell:#f6f5f1;--cell-h:#f0eee9;--cell-has:#fbe6d6;--line2:#dcd8cf;--on-acc:#211910;--g-fg:#211910;--on-lime:#211910;--acc-h:#ee4a10;--sc-bg:#fff1e8;--gridc:rgba(80,50,20,.07);--card:#ffffff;--ink:#1e1a15;--muted:#706557;--line:#ebe8e1;--soft:#f4f2ee;--lime:#ff5a1f;--lime-soft:#ffe3d2;--green:#ff5a1f;--hi:#e2490f;--pos:#e2490f;--neg:#e5484d;--acc:#ff5a1f;--acc-soft:#ffe3d2;--ring:rgba(80,50,20,.1);--hl:rgba(255,255,255,.75);--ui:"Helvetica Neue",Helvetica,Arial,sans-serif;--serif:"Helvetica Neue",Helvetica,Arial,sans-serif;--sh:none}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--frame);color:var(--ink);font:13px/1.45 var(--ui);overflow:hidden;padding:0}
@@ -76,7 +76,7 @@ input[type=range]{accent-color:var(--lime);height:24px;width:100%}
 .lbot{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .thm{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);display:grid;place-items:center;padding:0}
 .thm:hover{color:var(--ink);background:var(--soft)}
-html[data-theme=dark]{color-scheme:dark;--frame:#121110;--card:#1b1a18;--ink:#f2ede5;--muted:#8f877c;--line:#2c2926;--soft:#23211e;--lime:#ff5a1f;--lime-soft:#3a2117;--green:#ff5a1f;--hi:#ff7a45;--on-acc:#ffffff;--g-fg:#ffffff;--on-lime:#ffffff;--acc-h:#ff6d36;--cell:#211f1c;--cell-h:#272421;--cell-has:#2b1d16;--line2:#3a3632;--sc-bg:#241913;--pos:#ff7a45;--ring:rgba(255,255,255,.06);--hl:rgba(255,255,255,.04)}
+html[data-theme=dark]{color-scheme:dark;--frame:#121110;--card:#1b1a18;--ink:#f2ede5;--muted:#aaa195;--line:#2c2926;--soft:#23211e;--lime:#ff5a1f;--lime-soft:#3a2117;--green:#ff5a1f;--hi:#ff7a45;--on-acc:#211910;--g-fg:#211910;--on-lime:#211910;--acc-h:#ff6d36;--cell:#211f1c;--cell-h:#272421;--cell-has:#2b1d16;--line2:#3a3632;--sc-bg:#241913;--pos:#ff7a45;--ring:rgba(255,255,255,.06);--hl:rgba(255,255,255,.04)}
 html[data-theme=dark] .frame::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M0 .5H96M.5 0V96' stroke='rgba(240,240,230,.06)'/%3E%3Cpath d='M0 24.5H96M0 48.5H96M0 72.5H96M24.5 0V96M48.5 0V96M72.5 0V96' stroke='rgba(240,240,230,.03)'/%3E%3C/svg%3E")}
 html[data-theme=dark] .panel,html[data-theme=dark] .fcard,html[data-theme=dark] .tray,html[data-theme=dark] .menu,html[data-theme=dark] .dlg{box-shadow:0 0 0 1px rgba(255,255,255,.07)}
 html[data-theme=dark] .sc .top span{color:var(--hi)}
@@ -85,9 +85,9 @@ html[data-theme=dark] .sc li button:hover:not(:disabled){background:rgba(255,255
 html[data-theme=dark] .penc[aria-pressed=true] small{color:var(--green)}
 html[data-theme=dark] .pill.dark{background:var(--ink);color:#141414}
 html[data-theme=dark] .dhead .pill:not(.acc){background:rgba(255,255,255,.6);color:#141414;border-color:rgba(20,20,20,.3)}
-html[data-theme=dark] .dhead .pill.acc{background:#ff5a1f;border-color:#ff5a1f;color:#fff}
+html[data-theme=dark] .dhead .pill.acc{background:#ff5a1f;border-color:#ff5a1f;color:var(--on-acc)}
 html[data-theme=dark] .gen:disabled{background:#2d2723;border-color:#2d2723;color:#7d7269}
-html[data-theme=dark] .penpop .opt[aria-pressed=true]{color:#fff}
+html[data-theme=dark] .penpop .opt[aria-pressed=true]{color:var(--on-lime)}
 html[data-theme=dark] .mk .mkc{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 .stage[data-big] .hero,.stage[data-big] .canvas,.stage[data-big] .toolbar{display:none!important}
 .stage[data-big] .center{flex:0}
@@ -116,6 +116,7 @@ html[data-theme=dark] .mk .mkc{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 .writer .cell canvas{pointer-events:none}
 .writer .cell.act{box-shadow:inset 0 0 0 2px var(--green);background:var(--card)}
 .writer .cell .hand{display:none!important}
+.writer .cell:has(canvas:focus-visible){outline:2px solid var(--ink);outline-offset:-3px}
 .writer .add{width:var(--cw);aspect-ratio:300/380}
 .tray{grid-template-columns:auto;padding:8px}
 .writeb{background:var(--green);border-color:var(--green);color:var(--on-acc);min-height:36px}
@@ -174,10 +175,10 @@ html[data-theme=dark] .panel::before{opacity:.5}
 .wstyle .segc{margin:0;flex:none}
 .bsel{display:grid!important;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px!important;border-radius:12px!important;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 .bsel button{min-height:30px!important;border-radius:9px!important;padding:0 12px!important;font-size:12.5px!important;font-weight:500!important;color:var(--muted);white-space:nowrap;transition:background .18s,color .18s,box-shadow .18s}
-.bsel button:hover:not([aria-selected=true]):not(:disabled){color:var(--ink)}
-.bsel button[aria-selected=true]{background:var(--card)!important;color:var(--ink)!important;font-weight:600!important;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(20,20,20,.08)!important}
+.bsel button:hover:not([aria-pressed=true]):not(:disabled){color:var(--ink)}
+.bsel button[aria-pressed=true]{background:var(--card)!important;color:var(--ink)!important;font-weight:600!important;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(20,20,20,.08)!important}
 html[data-theme=dark] .bsel{background:#141311;box-shadow:inset 0 0 0 1px var(--line)}
-html[data-theme=dark] .bsel button[aria-selected=true]{background:#2c2925!important;box-shadow:0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.06)!important}
+html[data-theme=dark] .bsel button[aria-pressed=true]{background:#2c2925!important;box-shadow:0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.06)!important}
 #baseSec .bsel button{padding:0 6px!important;font-size:12px!important}
 .tune{display:grid;gap:7px}
 .tlb{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--ink)}
@@ -244,8 +245,8 @@ html[data-theme=dark] .pick{background:#141311}
 .fly .opt.row{display:grid;grid-template-columns:64px 1fr;align-items:center;justify-items:stretch;gap:12px;padding:7px 10px 7px 6px;min-height:0;border-radius:12px;text-align:left;background:transparent;color:var(--ink)}
 .fly .opt.row .sw{height:22px}
 .fly .opt.row:hover{background:var(--soft)}
-.fly .opt.row[aria-pressed=true]{background:var(--lime);color:#fff}
-.fly .opt.row[aria-pressed=true] small{color:rgba(255,255,255,.8)}
+.fly .opt.row[aria-pressed=true]{background:var(--lime);color:var(--on-lime)}
+.fly .opt.row[aria-pressed=true] small{color:var(--on-lime)}
 .edrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .edrow .pill{justify-content:center}
 .edhelp{margin:2px 16px 8px;justify-self:start;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;font:500 12px var(--ui);color:var(--muted);cursor:pointer}
@@ -365,7 +366,7 @@ html[data-theme=dark] .szp{background:#141311}
 .sc li button:disabled{cursor:default}
 .sc .ck{width:24px;height:24px;border-radius:8px;background:rgba(255,255,255,.8);color:var(--muted);display:grid;place-items:center;flex:none;transition:background .3s,color .3s}
 .sc li.done .ck{background:var(--green);color:var(--g-fg)}
-.sc li.done .tx{color:#a8836a}
+.sc li.done .tx{color:var(--muted)}
 .sc li.now button{background:var(--card);font-weight:600;box-shadow:0 0 0 1px rgba(20,20,20,.1)}
 .sc li.now .ck{background:var(--lime);color:var(--on-lime)}
 .sc .tx{display:grid;line-height:1.25}.sc .tx small{font-size:11px;color:var(--muted);font-weight:500}
@@ -451,7 +452,7 @@ html[data-theme=dark] .szp{background:#141311}
 @media(max-width:600px){.cov .c,.cov .seal{display:none}.cov .sub,.cov .trk{display:none}}
 </style>
 <section class="stage" id="stage" data-mode="home">
-  <div class="mobar"><button class="pill" id="openL"><i data-ic="menu"></i>Fonts</button><button class="pill" id="openR"><i data-ic="sliders"></i>Style</button></div>
+  <div class="mobar"><button class="pill" id="openL" aria-controls="leftP" aria-expanded="false"><i data-ic="menu"></i>Fonts</button><button class="pill" id="openR" aria-controls="rightP" aria-expanded="false"><i data-ic="sliders"></i><span>Guide</span></button></div>
   <div class="toolbar" id="toolbar" role="toolbar" aria-label="Preview tools">
     <button class="ib" id="homeBtn" aria-label="Back to start"><i data-ic="left"></i></button>
     <span class="name"><i id="tbTile">Aa</i><span id="tbName">Font</span></span><span class="sep"></span>
@@ -467,13 +468,13 @@ html[data-theme=dark] .szp{background:#141311}
     </div>
     <section class="writer" id="writer" aria-label="Write your letters">
       <div class="wtop"><div><b id="wTitle" aria-live="polite">Write the capital H</b><span id="wSub">1 of 6</span></div><button class="ib" id="wClose" aria-label="Close writing" title="Close"><i data-ic="x" data-s="14"></i></button></div>
-      <div class="wstyle"><span>Font output</span><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-selected="true">Casual</button><button data-base="semi" aria-selected="false">Semi-latin</button><button data-base="script" aria-selected="false">Latin</button></div></div>
+      <div class="wstyle"><span>Font output</span><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-pressed="true">Casual</button><button data-base="semi" aria-pressed="false">Semi-joined</button><button data-base="script" aria-pressed="false">Joined</button></div></div>
       <div class="wmain"><button class="ib wnav" id="wPrev" aria-label="Previous letter"><i data-ic="left" data-s="17"></i></button>
         <div class="pad" id="pad" data-ch="H"><canvas tabindex="0" aria-label="Writing pad. Draw the letter with a mouse, pen or finger."></canvas><span class="tag"></span><button class="x" id="padClear" aria-label="Clear this letter" title="Clear this letter"><i data-ic="trash" data-s="14"></i></button></div>
         <button class="ib wnav" id="wNext" aria-label="Next letter"><i data-ic="arrow" data-s="17"></i></button></div>
       <div class="cells" id="cells"></div>
     </section>
-    <div class="canvas"><div class="pv-text" id="pvText" style="transform-origin:50% 60%" contenteditable="true" spellcheck="false" aria-label="Preview text, editable">Hello! This is my very own handwriting.</div><div class="pv-note" id="pvNote">Click the text to edit it.</div></div>
+    <div class="canvas"><div class="pv-text" id="pvText" role="textbox" aria-multiline="true" style="transform-origin:50% 60%" contenteditable="true" spellcheck="false" aria-label="Preview text, editable">Hello! This is my very own handwriting.</div><div class="pv-note" id="pvNote">Click the text to edit it.</div></div>
   </div>
 
 <style>
@@ -492,7 +493,7 @@ html[data-theme=dark] .szp{background:#141311}
 .cell:hover{background:var(--cell-h)}
 .cell canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .cell.has{background:var(--cell-has)}
-.cell.next{box-shadow:inset 0 0 0 2px var(--lime);background:var(--card)}
+.cell.next:not(.act){box-shadow:inset 0 0 0 1px var(--line2);background:var(--card)}
 .cell.next .hand{position:absolute;right:7px;bottom:8px;color:var(--green);animation:bob 1.6s ease-in-out infinite;pointer-events:none}
 .cell:not(.next) .hand{display:none}
 @keyframes bob{50%{transform:translate(-3px,-5px) rotate(-8deg)}}
@@ -546,8 +547,8 @@ html[data-theme=dark] .szp{background:#141311}
   <div class="tray" id="tray" aria-label="Writing tray">
     <span class="nextp" id="nextp" hidden></span>
     <div class="tbar">
-      <button class="pill writeb" id="writeBtn" aria-label="Write your font" aria-pressed="false"><i data-ic="pen" data-s="14"></i><span>Write your font</span></button>
-      <button class="photob" id="photoBtn" aria-label="Import letters from a photo" title="Make the font from a photo of letters on paper"><span class="ci"><i data-ic="camera" data-s="14"></i></span><span class="tx">Use a photo</span></button>
+      <button class="pill writeb" id="writeBtn" aria-label="Write your font" aria-pressed="false"><i data-ic="pen" data-s="14"></i><span>Write your font</span><span class="shortLabel">Write</span></button>
+      <button class="photob" id="photoBtn" aria-label="Import letters from a photo" title="Make the font from a photo of letters on paper"><span class="ci"><i data-ic="camera" data-s="14"></i></span><span class="tx">Use a photo</span><span class="shortLabel">Photo</span></button>
       <button class="ib" id="plusBtn" aria-label="More options" aria-haspopup="menu" title="More"><i data-ic="plus"></i></button>
       <button class="ib pen" id="penBtn" aria-haspopup="dialog" aria-expanded="false" title="Pen"><i class="dot" id="penTip"></i></button>
       <span class="prog" id="prog" aria-hidden="true"></span>
@@ -592,9 +593,9 @@ html[data-theme=dark] .szp{background:#141311}
       <span class="badge"><i data-ic="sparkle" data-s="12"></i><span id="gBadge">Generating</span></span>
       <h2 id="gTitle">Turning your handwriting into a font</h2>
       <div class="stepl" id="gStep">Reading your strokes</div>
-      <div class="gglyphs" id="gGlyphs"></div>
+      <div class="gglyphs" id="gGlyphs" aria-hidden="true"></div>
       <div class="gbar"><i id="gBar"></i></div>
-      <div class="gmeta"><span id="gCount">0 glyphs</span><span id="gPct">0%</span></div>
+      <div class="gmeta"><span id="gCount">0 glyphs</span></div>
     </div>
   </div>
 </section>
@@ -657,19 +658,19 @@ html[data-theme=dark] .szp{background:#141311}
   <div class="rbar"><b id="rBarT">Getting started</b><button class="rcol" id="rMin" aria-label="Collapse panel" title="Collapse panel"></button></div>
   <nav class="rrail" id="rRail" aria-label="Collapsed panel"></nav>
   <div class="rhead"><span class="ft" id="rTile">Aa</span><span class="nm"><b id="rTitle">Your font</b><span id="rKind">Ready-made</span></span><button class="ib sm" id="rDet" aria-label="Open details page" title="Details page"><i data-ic="upright" data-s="14"></i></button><button class="ib" id="closeR" aria-label="Close panel" hidden><i data-ic="x"></i></button></div>
-  <div class="racts"><button class="pill" id="exportBtn"><i data-ic="download"></i>Export .otf</button><button class="pill acc" id="saveBtn"><i data-ic="save"></i>Save</button></div>
-  <div class="segc" role="tablist"><button role="tab" id="rtStyle" aria-selected="true"><i data-ic="sliders" data-s="14"></i>Style</button><button role="tab" id="rtW" aria-selected="false"><i data-ic="weight" data-s="14"></i>Weights</button><button role="tab" id="rtInfo" aria-selected="false"><i data-ic="info" data-s="14"></i>Info</button></div>
-  <div class="rbody" id="rStyle">
-    <div class="sec" id="baseSec"><div class="sh">Letter style <span>casual, semi-latin or latin</span></div><div class="segc bsel" style="margin:0"><button data-base="print" aria-selected="true">Casual</button><button data-base="semi" aria-selected="false">Semi-latin</button><button data-base="script" aria-selected="false">Latin</button></div></div>
+  <div class="racts"><button class="pill" id="exportBtn"><i data-ic="download"></i>Download .otf</button><button class="pill acc" id="saveBtn"><i data-ic="save"></i>Save</button></div>
+  <div class="segc" role="tablist" aria-label="Font controls"><button role="tab" id="rtStyle" aria-controls="rStyle" aria-selected="true"><i data-ic="sliders" data-s="14"></i>Style</button><button role="tab" id="rtW" aria-controls="rW" aria-selected="false"><i data-ic="weight" data-s="14"></i>Weights</button><button role="tab" id="rtInfo" aria-controls="rInfo" aria-selected="false"><i data-ic="info" data-s="14"></i>Info</button></div>
+  <div class="rbody" id="rStyle" role="tabpanel" aria-labelledby="rtStyle">
+    <div class="sec" id="baseSec"><div class="sh">Letter style <span>how letters connect</span></div><div class="segc bsel" style="margin:0"><button data-base="print" aria-pressed="true">Casual</button><button data-base="semi" aria-pressed="false">Semi-joined</button><button data-base="script" aria-pressed="false">Joined</button></div></div>
     <div class="sec" id="tuneSec"><div class="sh" id="tuneHead">Shape <span id="tuneNote">measured from your letters</span></div><div id="tgrid" style="display:grid;gap:12px"></div>
       <div id="altsWrap"><button class="switch" role="switch" id="altsBtn" aria-checked="true"><span>Vary repeated letters<small>Each lowercase letter gets 3 versions</small></span><s></s></button></div>
       <button class="pill ghost" id="resetTune"><i data-ic="undo"></i>Back to measured values</button></div>
   </div>
-  <div class="rbody" id="rW" hidden></div>
-  <div class="rbody" id="rInfo" hidden></div>
+  <div class="rbody" id="rW" role="tabpanel" aria-labelledby="rtW" hidden></div>
+  <div class="rbody" id="rInfo" role="tabpanel" aria-labelledby="rtInfo" hidden></div>
   <div id="rEdit" hidden>
     <div class="edsec"><label class="sh" for="edName">Font name</label><input id="edName" class="edin" placeholder="My Font" maxlength="40" autocomplete="off" spellcheck="false"></div>
-    <div class="edsec" id="edOut"><div class="sh">Font output <span>how letters connect</span></div><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-selected="true">Casual</button><button data-base="semi" aria-selected="false">Semi-latin</button><button data-base="script" aria-selected="false">Latin</button></div></div>
+    <div class="edsec" id="edOut"><div class="sh">Font output <span>how letters connect</span></div><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-pressed="true">Casual</button><button data-base="semi" aria-pressed="false">Semi-joined</button><button data-base="script" aria-pressed="false">Joined</button></div></div>
     <div class="edsec" id="edPenSec"><div class="sh">Pen <span>size, nib and texture</span></div><div id="edPen" class="penpop inl"></div></div>
     <div class="edsec" id="edActs"><div class="sh">Edit</div><div class="edrow"><button class="pill" id="edUndo" disabled><i data-ic="undo"></i>Undo</button><button class="pill" id="edReset"><i data-ic="reset"></i>Clear all</button></div></div>
     <button class="edhelp" id="edHelp"><i data-ic="info" data-s="14"></i>Show the quick guide</button>
@@ -710,15 +711,18 @@ html[data-theme=dark] .szp{background:#141311}
 </style>
 <div class="ovl" id="howOvl" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="howT">
   <div class="row" style="justify-content:space-between"><h3 id="howT">How it works</h3><button class="pill" id="howClose">Close</button></div>
-  <p class="muted">Every font made here follows the same standards professional type designers use.</p>
+  <p class="muted">Draw three capital letters and three lowercase letters, or import a clear photo of them. Choose Generate font to preview your work.</p>
   <div class="steps">
     <div class="step"><b>Read your hand</b><p>Stroke weight, slant, letter width, lowercase height and ascender length are measured from your samples.</p></div>
-    <div class="step"><b>Complete every character</b><p>Letters you didn't write are built from letter skeletons tuned to those measurements. About 300 characters, accents included.</p></div>
+    <div class="step"><b>Complete every character</b><p>Letters you didn't write are built from letter skeletons tuned to those measurements. The full download includes accented letters.</p></div>
     <div class="step"><b>Space and kern</b><p>Side bearings come from each letter's shape, then pairs like AV, To and Ty are tightened automatically.</p></div>
-    <div class="step"><b>Natural variation</b><p>Each lowercase letter has three versions. The OpenType "calt" feature rotates them, so "aaa" never looks stamped.</p></div>
+    <div class="step"><b>Natural variation</b><p>Turn on Vary repeated letters to rotate between different forms of the same lowercase letter.</p></div>
   </div>
-  <div class="std"><span>1000 units per em</span><span>Matched typo, hhea and win metrics</span><span>Complete naming</span><span>Class-based GPOS kerning</span><span>GSUB contextual alternates</span><span>Basic Latin, Latin-1, Latin Extended-A</span><span>Installable (fsType 0)</span></div>
-  <p class="muted" style="font-size:12px">Letters you write are used as they are. The more you write, the closer the whole font gets to your hand. Synthesized letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards).</p>
+  <div class="steps">
+    <div class="step"><b>Writing shortcuts</b><p>Use the left and right arrow keys to move between letters. Use Ctrl+Z or ⌘Z to undo a stroke. Escape closes the current panel.</p></div>
+    <div class="step"><b>Save and download</b><p>Save keeps an editable copy in this browser. Use Update after editing. Download an .otf to install a font, or choose Weights to get multiple styles in a .zip.</p></div>
+  </div>
+  <p class="muted" style="font-size:12px">Joined styles use reconstructed lowercase letters to connect strokes. Synthesized letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards).</p>
 </div></div>
 
 <div class="ovl" id="phOvl" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="phTitle">
@@ -734,16 +738,16 @@ html[data-theme=dark] .szp{background:#141311}
 
 <div class="ovl" id="pkOvl" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pkTitle">
   <h3 id="pkTitle">Add letters to write</h3>
-  <p class="muted">The more letters you write yourself, the more the font looks like your handwriting.</p>
+  <p class="muted">Select at least three capitals and three lowercase letters. Clear a written letter before removing its box.</p>
   <div class="picker" id="picker"></div>
-  <div class="acts"><button class="pill" id="pkAllUp">All A–Z</button><button class="pill" id="pkAllLow">All a–z</button><button class="pill acc" id="pkDone">Done</button></div>
+  <div class="acts"><button class="pill" id="pkAllUp">All A–Z</button><button class="pill" id="pkAllLow">All a–z</button><button class="pill" id="pkCancel">Cancel</button><button class="pill acc" id="pkDone">Done</button></div>
 </div></div>
 
 <div class="ovl" id="svOvl" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="svTitle">
   <h3 id="svTitle">Save your font</h3>
-  <label class="f" for="svName">Font name<input type="text" id="svName" maxlength="40" placeholder="e.g. Nara Hand"></label>
-  <label class="f" for="svBy">Designer<input type="text" id="svBy" maxlength="40" placeholder="e.g. Nara"></label>
-  <label class="f" for="svDesc">A short story (shown on the detail page and PDF)<textarea id="svDesc" rows="3" maxlength="300" placeholder="e.g. Written by Nara at age 5, at the kitchen table."></textarea></label>
+  <label class="f" for="svName">Font name<input type="text" id="svName" required maxlength="40" placeholder="e.g. Nara Hand"></label>
+  <label class="f" for="svBy">Designer (optional)<input type="text" id="svBy" maxlength="40" placeholder="e.g. Nara"></label>
+  <label class="f" for="svDesc">Story (optional, shown on the detail page and PDF)<textarea id="svDesc" rows="3" maxlength="300" placeholder="e.g. Written by Nara at age 5, at the kitchen table."></textarea></label>
   <p class="muted">Saved in this browser. Download the .otf to use your font on other devices.</p>
   <div class="acts"><button class="pill" id="svCancel">Cancel</button><button class="pill acc" id="svGo">Save</button></div>
 </div></div>
@@ -751,7 +755,7 @@ html[data-theme=dark] .szp{background:#141311}
 <div class="menu ctx" id="ctx" role="menu" hidden style="position:fixed;bottom:auto"></div>
 <div class="ovl" id="rnOvl" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rnT" style="width:min(420px,100%)">
   <h3 id="rnT">Rename font</h3>
-  <label class="f" for="rnName">Font name<input type="text" id="rnName" maxlength="40"></label>
+  <label class="f" for="rnName">Font name<input type="text" id="rnName" required maxlength="40"></label>
   <div class="acts"><button class="pill" data-close>Cancel</button><button class="pill acc" id="rnGo">Rename</button></div>
 </div></div>
 <div class="ovl" id="cfOvl" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
@@ -846,6 +850,48 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
 <script src="mockups.js?v=coffee-1"></script>
 <script src="app.js"></script>
 <style>
+.toast{pointer-events:none;overflow-wrap:anywhere;border-radius:16px;width:max-content;max-width:min(480px,calc(100% - 32px))}
+.menu.ctx{max-height:calc(100dvh - 16px);overflow-y:auto}
+.tarea:focus-visible,.cprev textarea:focus-visible,.tk:has(input:focus-visible){outline:2px solid var(--lime);outline-offset:2px}
+@media(min-width:861px){.dnav{max-height:calc(100dvh - 90px);overflow:auto}}
+@media(prefers-reduced-motion:no-preference){
+  .genx.on:not(.done) .gbar i{animation:building 1.1s ease-in-out infinite alternate}
+  @keyframes building{from{transform:translateX(-20%)}to{transform:translateX(210%)}}
+}
+@media(pointer:coarse){
+  .item .go,.item .more{width:34px;height:34px}
+  .dnav button{min-height:40px}
+}
+.cprev{position:sticky;top:64px;min-width:0}
+#pkOvl .acts{flex-wrap:wrap}
+@media(max-width:760px){
+  .cust{gap:12px;grid-template-columns:minmax(0,1fr)}
+  .cprev{order:-1;z-index:2;background:var(--card);padding:6px 0}
+  .cprev textarea{display:block;min-height:0;height:clamp(80px,19dvh,152px);resize:none;font-size:32px;padding:10px 14px}
+  .cctl :is(input,button){scroll-margin-top:calc(94px + 19dvh)}
+  .wstyle .bsel button{padding:0 6px!important}
+}
+@media(max-height:420px){.cprev{position:static}}
+#glyphDetails,.shortLabel{display:none}
+.ggrid button{scroll-margin-top:40px;scroll-margin-bottom:10px}
+#ds-glyphs .lede{display:block;margin-bottom:14px}
+@media(max-width:820px){
+  .insp{order:-1;z-index:2;top:66px;border-radius:16px;max-height:40dvh;overflow:auto}
+  #insp{display:grid;grid-template-columns:26% 1fr;gap:10px;align-items:center}
+  #insp svg{max-height:80px}
+  #insp dl{margin:0;font-size:11px;gap:3px 6px}
+  .insp:not(.expanded) dl>*:nth-child(n+7){display:none}
+  #glyphDetails{display:block;margin:0 0 8px;color:var(--ink);text-decoration:underline}
+  .ggrid button{scroll-margin-top:205px}
+}
+@media(min-width:821px) and (max-width:860px){.insp{top:66px}}
+@media(max-width:600px){
+  .tray:not(.w) .writeb{padding-inline:9px}
+  .tray:not(.w) .writeb .shortLabel{display:inline}
+}
+@media(min-width:371px) and (max-width:600px){
+  .tray:not(.w) .photob .shortLabel{display:inline;padding-right:5px}
+}
 .dsec .scroll{overflow-x:auto;overscroll-behavior-inline:contain}
 .dscroll{overscroll-behavior:contain}
 @media(max-width:860px){.dsec{scroll-margin-top:64px}}
