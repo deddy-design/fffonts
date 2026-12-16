@@ -991,6 +991,7 @@ const cardNotes = {
 const heroWord = (() => {
   const host=$('#heroLetters'), reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const svgNS='http://www.w3.org/2000/svg';
+  const label = host.textContent;
   let timer, index=0, words=[];
   function sync(){
     clearInterval(timer);
@@ -1011,11 +1012,10 @@ const heroWord = (() => {
     const svg=document.createElementNS(svgNS,'svg');
     svg.setAttribute('viewBox','0 0 302 112');
     svg.setAttribute('aria-hidden','true');
-    host.setAttribute('aria-label','letters');
     const ctx=document.createElement('canvas').getContext('2d');
     words=cards.map(({e},i)=>{
       ctx.font='100px "' + e.family + '"';
-      const m=ctx.measureText('letters');
+      const m=ctx.measureText(label);
       const w=m.actualBoundingBoxRight+m.actualBoundingBoxLeft;
       const h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
       const k=Math.min(302/w,104/h);
@@ -1025,7 +1025,7 @@ const heroWord = (() => {
       word.setAttribute('font-family',e.family);
       word.setAttribute('font-size','100');
       word.setAttribute('transform','translate('+x+' '+y+') scale('+k+')');
-      word.textContent='letters';
+      word.textContent=label;
       if(i===index)word.classList.add('current');
       svg.append(word);
       return word;
