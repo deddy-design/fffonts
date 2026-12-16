@@ -875,19 +875,18 @@ const fanLoop = (() => {
   const compact = matchMedia('(max-width: 600px)');
   let cards=[], phase=.5, speed=1, frame=0, last=0, hover, focus, drag, suppress=false;
   const step = () => compact.matches ? 23 : 7.85;
-  // Keep the lift small even when the edge of a card is off screen.
-  // A clipped footer gets an inset label anchored to the visible portion.
+  // Keep the hit target on its orbit. Lift the entire sheet, including its footer.
   function placeNote(card) {
-    const r=card.getBoundingClientRect();
-    const clipped=!reduce.matches && (r.bottom+25>innerHeight || r.left<0 || r.right>innerWidth);
-    card.classList.toggle('insetNote',clipped);
-    if(!clipped) return;
-    const note=card.querySelector('.cardNote');
+    if (reduce.matches) return;
+    const r=card.getBoundingClientRect(), width=card.offsetWidth, height=card.offsetHeight;
     const angle=new DOMMatrix(card.style.transform);
-    const x=Math.min(innerWidth-note.offsetWidth/2-14,Math.max(note.offsetWidth/2+14,r.left+r.width/2));
-    const y=Math.min(innerHeight-34,r.bottom-48);
-    const dx=x-r.left-r.width/2, dy=y-r.top-r.height/2+16+(parseFloat(getComputedStyle(card).translate.split(' ')[1])||0);
-    note.style.setProperty('--notePosition','translate(-50%,-50%) rotate('+(-Math.atan2(angle.b,angle.a))+'rad) translate('+dx+'px,'+dy+'px)');
+    const available=innerHeight-$('.homeActions').getBoundingClientRect().bottom-32;
+    const scale=Math.min(1,available/(height+36));
+    const inset=width*scale/2+12;
+    const cx=r.left+r.width/2, cy=r.top+r.height/2;
+    const dx=Math.max(inset,Math.min(innerWidth-inset,cx))-cx;
+    const dy=Math.min(-16,innerHeight-12-cy-(height/2+36)*scale);
+    card.style.setProperty('--lift','rotate('+(-Math.atan2(angle.b,angle.a))+'rad) translate('+dx+'px,'+dy+'px) scale('+scale+')');
   }
   function draw() {
     const n=cards.length;
@@ -990,7 +989,7 @@ function renderFan() {
   fan.classList.toggle('anim', fanFirst);
   fan.innerHTML = cards.map(({ p, e }, n) => {
     const C = COVER[p.id];
-    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'"><div class="cov" style="background:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div><span class="cardNote"><b>'+p.name+'</b><span>'+cardNotes[p.id]+'</span></span></button>';
+    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'"><div class="cardSheet"><div class="cov" style="background:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div><span class="cardNote"><b>'+p.name+'</b><span>'+cardNotes[p.id]+'</span></span></div></button>';
   }).join('');
   fanLoop();
   if (focused) fan.querySelector('[data-f="' + focused + '"]')?.focus({ preventScroll: true });
@@ -1624,15 +1623,41 @@ window.addEventListener('hashchange', route);
 $('#dScrim').addEventListener('click', closeDetail);
 $('#logo').addEventListener('click', () => { closeAll(); setMode('home'); renderList(); });
 async function showDetail(id) {
-  const D = $('#detail'); if (D._closing) return; releaseDetail(); const wasHidden = D.hidden; D.hidden = false; if (wasHidden) { const hb = headBg({ id, color: (PRESETS.find(p => p.id === id) || MINE.find(r => r.id === id) || {}).color }); D.innerHTML = `<div class="dhead" style="background:${hb.bg};color:${hb.ink};min-height:150px"></div>`; morphOpen(D, MORPH && MORPH.id === id ? MORPH : null); } MORPH = null;
-  if (id !== 'draft' && !FONTS.get(id) && !storeReady) { D.innerHTML = `<div class="dpanel"><p>Loading font…</p></div>`; await storeP; }
-  if (id === 'draft') await flushDraft();
-  const e = id === 'draft' ? (isReady() && draft.family ? draft : null) : FONTS.get(id) || await openMine(id);
-  if (location.hash !== '#font-' + id) return;
+  const D=$('#detail');
+  if(D._closing) return;
+  releaseDetail();
+  const wasHidden=D.hidden;
+  D.hidden=false;
+  const pending=document.createElement('div');
+  pending.className='detailPending';
+  pending.setAttribute('role','status');
+  const current=()=>pending.isConnected && !D._closing && location.hash==='#font-'+id;
+  D.innerHTML='<button class="dclose" id="dBack" aria-label="Close details">'+icon('x',17)+'</button>';
+  D.append(pending);
+  $('#dBack').addEventListener('click',closeDetail);
+  if(wasHidden) morphOpen(D,MORPH?.id===id ? MORPH : null);
+  MORPH=null;
+  let e=FONTS.get(id);
+  const timer=setTimeout(()=>{
+    if(!current()) return;
+    const pixels=document.createElement('i');
+    pixels.setAttribute('aria-hidden','true');
+    pending.append(pixels, 'Loading '+(e?.name || 'font')+'…');
+  },300);
+  try {
+    if(id==='draft') {
+      await flushDraft();
+      e=isReady() && draft.family ? draft : null;
+    } else if(!e) {
+      if(!storeReady) await storeP;
+      e=await openMine(id);
+    }
+    if(!current()) return;
+    if(e) await ensureFull(e);
+  } catch (err) { if (!current()) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e.external ? esc(e.name) + ' is unavailable on this device' : 'This font could not be built'}</h2>${e.external ? '' : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
+  finally { clearTimeout(timer); }
+  if(!current()) return;
   if (!e) { D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>Font not found</h2><p class="muted">It may have been deleted, or saved in another browser.</p></div>`; $('#dBack').addEventListener('click', closeDetail); return; }
-  if (!e.full) { const hb = headBg(e); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:${hb.bg};color:${hb.ink}"><p style="font-size:22px">Preparing ${esc(e.name)}…</p></div>`; $('#dBack').addEventListener('click', closeDetail); }
-  try { await ensureFull(e); } catch (err) { if (location.hash !== '#font-' + id) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e.external ? esc(e.name) + ' is unavailable on this device' : 'This font could not be built'}</h2>${e.external ? '' : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
-  if (location.hash.slice(1) !== 'font-' + id) return;
   DET = e; renderDetail(e); $('#dBack').focus({ preventScroll: true });
 }
 function headBg(e) { return { bg: PAT[e.id] || e.color || '#e7f7d2', ink: INK[e.id] || '#141414' }; }

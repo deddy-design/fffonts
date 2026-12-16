@@ -762,6 +762,14 @@ html[data-theme=dark] .szp{background:#141311}
 .detail{position:fixed;inset:clamp(10px,2.2vw,30px);z-index:30;background:var(--frame);border-radius:28px;transform-origin:0 0;display:grid;grid-template-rows:minmax(0,1fr);overflow:hidden}
 .dclose{position:absolute;top:20px;right:20px;z-index:8;width:42px;height:42px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px rgba(20,20,20,.12);transition:transform .2s,background .2s}
 .dclose:hover{transform:rotate(90deg);background:var(--soft)}
+.detailPending{align-self:center;justify-self:center;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.detailPending i{background:var(--green);width:6px;height:6px;box-shadow:8px -8px var(--green),16px 0 var(--green);margin:6px 16px 0 0}
+@media(prefers-reduced-motion:no-preference){
+  .detailPending:not(:empty){animation:revealStatus .18s ease-out}
+  .detailPending i{animation:pixelPulse 1.2s ease-in-out infinite alternate}
+}
+@keyframes revealStatus{from{opacity:0}}
+@keyframes pixelPulse{from{opacity:.5;transform:translateY(1px)}to{opacity:1;transform:translateY(-2px)}}
 .dhead{padding-right:70px!important}
 .dscroll{overflow:auto;min-height:0;scroll-behavior:auto}
 .dbody{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;margin:12px;align-items:start}
@@ -894,8 +902,9 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
   #fan{grid-template-columns:repeat(2,minmax(0,1fr));width:min(91%,46dvh)}
 }
 @media(max-height:490px){.hero{gap:3px}.hero .eyebrow{display:none}.hero h1{font-size:23px}#fan{width:min(90%,72dvh)}}
-#fan .fcard{background:white;overflow:visible;isolation:isolate}
-#fan .fcard::before{content:"";position:absolute;inset:0;background:white;z-index:-1;border-radius:inherit;transition:bottom .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+#fan .fcard{background:transparent;overflow:visible;isolation:isolate;box-shadow:none!important}
+#fan .cardSheet{display:block;position:relative;background:#fff;border-radius:16px;isolation:isolate;box-shadow:0 8px 20px -6px #29150630,0 2px 5px #29150612;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+#fan .cardSheet::before{content:"";position:absolute;inset:0;background:white;z-index:-1;border-radius:inherit;transition:bottom .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
 #fan .cov{transition:transform .38s cubic-bezier(.2,.8,.2,1),border-radius .38s}
 #fan .cardNote{position:absolute;display:flex;align-items:baseline;gap:6px;left:5%;right:5%;top:100%;height:30px;color:#201e1b;opacity:0;transform:translateY(-6px);font:500 clamp(11px,4.6cqw,15px)/1.4 var(--ui);white-space:nowrap;transition:opacity .16s,transform .3s;pointer-events:none}
 #fan .cardNote b{font-weight:650;flex:none}
@@ -904,35 +913,32 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
   #fan .cardNote{flex-direction:column;gap:0;line-height:1.15}
 }
 #fan .fcard:is(:focus-visible,.inspecting){z-index:8}
-#fan .fcard:is(:focus-visible,.inspecting)::before{bottom:-36px;box-shadow:0 8px 22px #21170824,0 0 0 1px #2117080c}
+#fan .fcard:is(:focus-visible,.inspecting) .cardSheet::before{bottom:-36px;box-shadow:0 8px 22px #21170824,0 0 0 1px #2117080c}
 #fan .fcard:is(:focus-visible,.inspecting) .cov{transform:translateY(1.5%) scale(.93);border-radius:11px}
 #fan .fcard:is(:focus-visible,.inspecting) .cardNote{opacity:1;transform:none;transition-delay:.06s}
 @media(prefers-reduced-motion:no-preference){
-  .stage[data-mode=home] .center{overflow:visible;padding:0}
-  .stage[data-mode=home] .hero{position:relative}
+  /* Reserve equal space above and below the headline group between the logo and the arc. */
+  .stage[data-mode=home]{--deck:clamp(30dvh,calc(16.33vw + 82px),40dvh)}
+  .stage[data-mode=home] .center{overflow:visible;padding:calc(var(--inset) + 32px) 0 calc(var(--deck) - var(--gutter))}
   #fan{display:block;position:absolute;container-type:inline-size;width:100vw;left:50%;translate:-50% 0;
-    top:max(calc(100% + 28px),calc(50% + 50dvh - 16.33vw - 38px));height:36vw;
+    top:calc(100% + var(--gutter) - var(--deck));height:var(--deck);
     margin:0;touch-action:pan-y pinch-zoom;pointer-events:none}
   #fan .fcard{position:absolute;top:0;width:24.5%;left:37.75%;z-index:var(--layer);pointer-events:auto;
-    box-shadow:0 8px 20px -6px #29150630,0 2px 5px #29150612!important;
-    transform-origin:50% calc(50% + 164cqw);transition:translate .4s cubic-bezier(.2,.8,.2,1);will-change:transform;animation:none}
-  #fan .fcard:is(:focus-visible,.inspecting){translate:0 -16px}
-  #fan .fcard:is(:focus-visible,.inspecting)::after{content:"";position:absolute;inset:0 0 -19px;z-index:-1}
-  #fan .fcard.insetNote:is(:focus-visible,.inspecting)::before{bottom:0}
-  #fan .fcard.insetNote .cov{transform-origin:center}
-  #fan .fcard.insetNote:is(:focus-visible,.inspecting) .cov{transform:scale(.94)}
-  #fan .fcard.insetNote .cardNote{left:50%;right:auto;top:50%;height:auto;width:max-content;transform:var(--notePosition);padding:7px 12px;background:white;border-radius:10px;box-shadow:0 3px 12px #2117081a;transition:opacity .2s}
+    transform-origin:50% calc(50% + 164cqw);transition:none;will-change:transform;animation:none}
+  #fan .fcard:is(:focus-visible,.inspecting) .cardSheet{transform:var(--lift,translateY(-16px))}
   #fan .fcard .mid{transform:translateX(-7cqw) scale(.87)}
   #fan .fcard :is(.tr,.br){transition:transform .35s}
   #fan .fcard .tr{transform:translateX(-10cqw)}
   #fan .fcard .br{transform:translateX(-24cqw)}
   #fan .fcard:is(:focus-visible,.inspecting) :is(.mid,.tr,.br){transform:none}
   @media(max-width:600px){
-    #fan{top:max(calc(100% + 32px),calc(50% + 50dvh - 32vw - 56px));height:60vw}
+    .stage[data-mode=home]{--deck:clamp(31dvh,calc(32vw + 86px),37dvh)}
     #fan .fcard{width:48%;left:26%;transform-origin:50% calc(50% + 102cqw)}
   }
+  @media(max-height:490px){
+    .stage[data-mode=home]{--deck:33dvh}
+  }
 }
-
 
 @media(max-height:560px){.stage .writer{--padh:220px;overflow:auto;justify-content:safe center}.writer .wmain,.writer .cells{flex-shrink:0}}
 /* Keep controls reachable when the editor runs out of vertical space. */
@@ -957,7 +963,9 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
 body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 @media(max-width:1000px){body:has(#stage[data-mode=write]) #toast{top:auto;bottom:80px}}
 .homeBrand,#logo{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.045em;line-height:1}
-.homeBrand{position:absolute;top:var(--inset);left:50%;translate:-50% 0;--inset:clamp(8px,1.2vw,18px);font-size:20px;z-index:2;pointer-events:none}
+.stage{--gutter:14px;--inset:clamp(8px,1.2vw,18px)}
+.homeBrand{position:absolute;top:var(--inset);left:0;right:0;justify-content:center;font-size:var(--brand-size);--brand-size:20px;gap:.45em;z-index:2;pointer-events:none}
+.homeBrand .brandPixels{width:1.6em;height:1.6em;padding:.2em;border-radius:.4em}
 .brandPixels{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:32px;height:32px;padding:4px;border-radius:8px;background:var(--green);box-shadow:0 1px 3px #301d0912,0 0 0 1px #301d0910;flex:none}
 .brandPixels i{background:#fff}
 .brandPixels i:nth-child(1){grid-area:4/1}
@@ -970,13 +978,19 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 .homeActions .pill{min-height:46px;padding:0 22px;gap:9px;font-size:14px;white-space:nowrap}
 #homePhoto{color:var(--ink);border-color:var(--line)}
 #homePhoto:hover{background:var(--soft)}
-.stage[data-mode=home] .hero h1{font-size:clamp(36px,min(4vw,6.5dvh),64px);line-height:1.01;letter-spacing:-.058em}
+.stage[data-mode=home] .hero h1{font-size:clamp(36px,min(4vw,8.2dvh),64px);line-height:1.01;letter-spacing:-.058em}
 @media(prefers-reduced-motion:reduce){
-  .stage[data-mode=home] .center{overflow:auto;justify-content:safe center;padding:60px 0 44px}
+  .stage[data-mode=home] .center{overflow:auto;justify-content:safe center;padding:calc(var(--inset) + 52px) 0 44px}
+  .stage[data-mode=home] .hero{flex:1;grid-template-rows:minmax(12px,1fr) repeat(3,auto) minmax(12px,1fr) auto}
+  .hero .eyebrow{grid-row:2}
+  .hero h1{grid-row:3}
+  .homeActions{grid-row:4}
+  #fan{grid-row:6;margin:0}
 }
 @media(prefers-reduced-motion:no-preference){
   .stage[data-mode=home] .hero h1,.stage[data-mode=home] .eyebrow{animation:none}
   .arriving .homeBrand{animation:dockBrand 1.32s cubic-bezier(.72,0,.16,1) both}
+  .arriving .homeBrand .brandPixels{overflow:hidden}
   .arriving .homeBrand i{animation:tileIn .38s cubic-bezier(.2,.8,.25,1) both;animation-delay:calc(var(--tile) * 46ms)}
   .arriving .wordmark{animation:wordIn .48s .24s cubic-bezier(.15,.82,.2,1) both}
   .arriving .hero>*{animation:enterHome .56s .92s cubic-bezier(.18,.8,.2,1) both!important}
@@ -988,17 +1002,16 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
   #goBtn:not([hidden]){animation:enterHome .3s ease-out both}
 }
 @keyframes dockBrand{
-  0%,53%{transform:translate(0,calc(50dvh - 50% - var(--inset) - var(--gutter))) scale(var(--zoom))}
-  100%{transform:none}
+  0%,53%{font-size:var(--intro-size,60px);top:calc(50dvh - var(--gutter) - .8em)}
+  100%{font-size:var(--brand-size);top:var(--inset)}
 }
-@keyframes tileIn{from{opacity:0;transform:translateY(120%) scale(.3)}to{opacity:1;transform:none}}
+@keyframes tileIn{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:none}}
 @keyframes wordIn{from{clip-path:inset(0 100% 0 0);transform:translateX(-9px)}to{clip-path:inset(0);transform:none}}
 @keyframes enterHome{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes panelIn{from{opacity:0;transform:translateX(var(--from))}to{opacity:1;transform:none}}
-.homeBrand{--zoom:3.1;--gutter:14px}
-@media(max-width:1000px){.homeBrand{--gutter:10px;--zoom:2.4}}
+@media(max-width:1000px){.stage{--gutter:10px}}
 @media(max-width:600px){
-  .homeBrand{--zoom:2;font-size:18px}
+  .homeBrand{--intro-size:40px}
   .homeActions .pill{font-size:13px;min-height:44px;padding:0 clamp(10px,3.5vw,19px);gap:6px}
   .homeActions{gap:8px}
   .stage[data-mode=home] .hero h1{font-size:clamp(30px,8.9vw,46px)}
@@ -1008,7 +1021,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
   .stage[data-mode=home] .hero h1{font-size:clamp(22px,6.5dvh,34px)}
   .stage[data-mode=home] .hero{gap:5px}
   .homeActions .pill{min-height:36px}
-  .homeBrand{--inset:4px}
+  .stage{--inset:4px}
 }
 </style>
 <script src="opentype.min.js"></script>
