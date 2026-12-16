@@ -63,10 +63,11 @@ const PRESETS = [
     line: 'Platform 07, North Station.', words: ['NORTH', 'BOUND', '07:45'],
     desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
     st: { base: 'print', pen: 54, xH: 536, asc: 748, desc: -208, slant: .025, width: .64, wobble: .31, texture: .12, spacing: .84, nib: 'square' } },
-  { id: 'ballpointe', name: 'Ballpointe', designer: 'Typeheist', external: true,
-    tags: ['Ballpoint', 'Cursive + Print'], color: '#e2ff00', ink: '#121212', accent: '#e2ff00',
-    line: 'A handwritten note, tucked between the pages.', words: ['Notes', 'from the', 'road.'],
-    desc: 'Textured ballpoint lettering by Typeheist. Try the connected Cursive hand or the more separated Print style.' },
+  { name:'Ballpointe', tags:['Ballpoint','Fine tip'], color:'#e2ff00', ink:'#121212', accent:'#e2ff00',
+    line:'A handwritten note, tucked between the pages.', words:['Notes','from the','road.'],
+    desc:'A light ballpoint hand with uneven edges, quick joins and a forward lean.',
+    st:{base:'script',pen:49,maxPen:96,xH:454,asc:728,desc:-269,slant:.12,width:.94,
+      wobble:.73,texture:.37,spacing:.96,ink:'ball',join:'semi',alts:true} },
   { name: 'Kobar', tags: ['Brush', 'Forward slant'], color: '#2038be', ink: '#fff595', accent: '#5164ef',
     line: 'Fast ink, faster nights!', words: ['After', 'the last', 'train!'],
     desc: 'A loaded brush pulled forward at speed. Tapered tips, a high kick on the K and a long cross stroke on the t carry the line.',
@@ -144,23 +145,25 @@ async function resolveMallow() {
     desc:'ED Fable Whisper by Emyself Design. Spiralling capitals flow into finely connected lowercase letters.'
   });
 }
-async function loadBelmonte(e) {
+async function resolveBallpointe() {
+  if (!['localhost','127.0.0.1','[::1]',''].includes(location.hostname)) return;
+  const e=PRESETS.find(p=>p.id==='ballpointe');
   const styles = await Promise.all(['Cursive','Print'].map(async style => {
     const family = 'Belmonte-' + style;
     const face = new FontFace(family, 'url("local-fonts/belmonte-' + style.toLowerCase() + '.woff2")');
     await face.load();
     return [style, face];
-  }));
+  })).catch(()=>null);
+  if (!styles) return;
+  Object.assign(e,{designer:'Typeheist',external:true,tags:['Ballpoint','Cursive + Print'],
+    desc:'Textured ballpoint lettering by Typeheist. Try the connected Cursive hand or the more separated Print style.'});
   for (const [, face] of styles) document.fonts.add(face);
   e.styles = Object.fromEntries(styles);
   e.family = e.styles.Cursive.family;
   e.full = true;
 }
 async function ensureFull(e) {
-  if (e.external) {
-    if (!e.full && e.id === 'ballpointe') await (e.loading ||= loadBelmonte(e).finally(() => e.loading = null));
-    return e;
-  }
+  if (e.external) return e;
   if (e === draft && !await flushDraft()) throw new Error('Draft not ready');
   if (!e.full) { if (!e._fullP) e._fullP = buildEntry(e, true).finally(() => e._fullP = null); await e._fullP; } return e; }
 
@@ -848,6 +851,94 @@ function fitCovers() {
   });
 }
 addEventListener('resize', () => fitCovers());
+// Six evenly spaced seats along one arc. Wrap only beyond the clipped edges.
+const fanLoop = (() => {
+  const fan = $('#fan'), stage = $('#stage'), detail = $('#detail');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const compact = matchMedia('(max-width: 600px)');
+  let cards=[], phase=.5, speed=1, frame=0, last=0, hover, focus, drag, suppress=false;
+  const step = () => compact.matches ? 21 : 14;
+  function draw() {
+    const n=cards.length;
+    cards.forEach((card,i)=>{
+      const offset=((i+phase)%n+n)%n-n/2;
+      card.style.transform='rotate('+(offset*step()).toFixed(4)+'deg)';
+    });
+  }
+  function tick(now) {
+    frame=0;
+    const elapsed=Math.max(0,now-last)/1000, dt=Math.min(.08,elapsed);
+    last=now;
+    const target=hover || focus || drag ? 0 : 1;
+    speed+=(target-speed)*(1-Math.exp(-elapsed*(target?6:18)));
+    if(Math.abs(speed-target)<.008) speed=target;
+    phase=(phase+dt*speed/4.8)%cards.length;
+    draw();
+    if(speed || target) frame=requestAnimationFrame(tick);
+  }
+  function sync() {
+    const active=!reduce.matches && !document.hidden && detail.hidden && stage.dataset.mode==='home';
+    if(!active || !cards.length) {
+      cancelAnimationFrame(frame); frame=0;
+      if(reduce.matches) cards.forEach(c=>c.style.removeProperty('transform'));
+      return;
+    }
+    if(!frame){last=performance.now();frame=requestAnimationFrame(tick);}
+  }
+  function reveal(card) {
+    if(reduce.matches) return;
+    const i=cards.indexOf(card);
+    if(i<0) return;
+    const offset=((i+phase)%cards.length+cards.length)%cards.length-cards.length/2;
+    const limit=compact.matches ? .82 : 1.32;
+    phase+=Math.max(-limit,Math.min(limit,offset))-offset;
+    draw();
+  }
+  fan.addEventListener('focusin',e=>{
+    if(e.target.matches(':focus-visible')){focus=e.target; speed=0; reveal(focus);sync();}
+  });
+  fan.addEventListener('focusout',()=>{focus=null;sync();});
+  fan.addEventListener('pointerdown',e=>{
+    suppress=false;
+    if(e.pointerType==='mouse'||reduce.matches||!e.isPrimary) return;
+    drag={x:e.clientX,phase,width:fan.clientWidth};
+    speed=0;sync();
+  });
+  fan.addEventListener('pointermove',e=>{
+    if(!drag||!e.isPrimary) return;
+    const dx=e.clientX-drag.x;
+    if(!suppress && Math.abs(dx)<6) return;
+    if(!suppress) fan.setPointerCapture(e.pointerId);
+    suppress=true;
+    phase=drag.phase+dx/drag.width*180/Math.PI/step();
+    draw();
+  });
+  for(const event of ['pointerup','pointercancel','lostpointercapture']) fan.addEventListener(event,()=>{drag=null;sync();});
+  fan.addEventListener('click',e=>{
+    if(suppress && e.detail){e.stopImmediatePropagation();suppress=false;}
+  },true);
+  document.addEventListener('visibilitychange',sync);
+  reduce.addEventListener('change',sync);
+  compact.addEventListener('change',sync);
+  const observer=new MutationObserver(sync);
+  observer.observe(stage,{attributes:true,attributeFilter:['data-mode']});
+  observer.observe(detail,{attributes:true,attributeFilter:['hidden']});
+  return ()=>{
+    cards=Array.from(fan.children);
+    hover=focus=drag=null;
+    for(const card of cards){
+      card.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch'){hover=card;card.classList.add('inspecting');sync();}});
+      card.addEventListener('pointerleave',()=>{if(hover===card){hover=null;card.classList.remove('inspecting');sync();}});
+    }
+    if(!reduce.matches) draw();
+    sync();
+  };
+})();
+
+const cardNotes = {
+  lunetta:'Fine pen script', mallow:'Spiral capitals', rivet:'Bold square tips',
+  ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib script'
+};
 function renderFan() {
   const cards = PRESETS.map(p => ({ p, e: FONTS.get(p.id) || p }));
   const fan = $('#fan'), key = cards.map(c => c.e.family || '').join('|');
@@ -857,8 +948,9 @@ function renderFan() {
   fan.classList.toggle('anim', fanFirst);
   fan.innerHTML = cards.map(({ p, e }, n) => {
     const C = COVER[p.id];
-    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'" title="'+p.desc+'"><div class="cov" style="background:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div></button>';
+    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'"><div class="cov" style="background:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div><span class="cardNote">'+cardNotes[p.id]+icon('upright',14)+'</span></button>';
   }).join('');
+  fanLoop();
   if (focused) fan.querySelector('[data-f="' + focused + '"]')?.focus({ preventScroll: true });
   fitCovers();
   if (fanFirst && cards.some(c => c.e.family)) { fanFirst = false; setTimeout(() => fan.classList.remove('anim'), 1600); }
@@ -1987,7 +2079,7 @@ async function init() {
       if (k === 'write') enterWrite(); if (k === 'photo') $('#photoIn').click(); if (k === 'go') $('#goBtn').click(); if (k === 'otf') downloadOTF(CUR, null); if (k === 'det') openDetail(CUR); }); } paintThemeBtn(); $('#thmBtn').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
   dlCap();
   storeP = (async () => { await store.init(); MINE = await store.list(); storeReady = true; syncDraftStatus(); renderAll(); updateCounts(); warmMine(); })();
-  await resolveMallow();
+  await Promise.all([resolveMallow(),resolveBallpointe()]);
   for (const p of PRESETS) FONTS.set(p.id, { ...p, kind: 'preset', st: presetStyle(p) });
   const d = lsGet('tulisku.draft.v1');
   if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = d.base || 'print'; S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }
@@ -2003,15 +2095,7 @@ async function init() {
   // only when a visitor opens or selects the corresponding family.
   await Promise.all(PRESETS.map(async p => {
     const e = FONTS.get(p.id);
-    if (e.external) {
-      try { await ensureFull(e); }
-      catch {
-        // A checkout without the local web fonts must not show a fallback as Belmonte.
-        const index = PRESETS.indexOf(p);
-        if (index >= 0) PRESETS.splice(index, 1);
-      }
-      return;
-    }
+    if (e.external) return;
     try {
       const face = new FontFace('cover-' + p.id, 'url("previews/' + p.id + '.woff")');
       await face.load();

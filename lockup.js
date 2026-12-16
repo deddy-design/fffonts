@@ -100,7 +100,7 @@ const Lockup = (() => {
   };
 
   function wordmark({ type, p }) {
-    const design = identities[p.id];
+    const design = p.id==='ballpointe' && !p.external ? null : identities[p.id];
     if (design) {
       for (const [text,x,y,w,h,angle] of design.lines) type(text,x,y,w,h,p.ink,angle);
       return;
@@ -205,7 +205,7 @@ const Lockup = (() => {
   }
 
   function mount(root, e, preset, cuts, buildWeight) {
-    const p = preset, identity = identities[p.id];
+    const p = preset, identity = p.id==='ballpointe' && !p.external ? null : identities[p.id];
     const tint = 'color-mix(in srgb, '+p.light+' 66%, white)';
     const papers = [p.color, tint, p.ink, p.color];
     const title = root.querySelector('#ds-lockup [data-print-index="0"]');

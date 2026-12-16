@@ -66,7 +66,7 @@ const Mockups = (() => {
   function tone(ctx, key, p) {
     const {width:w,height:h}=ctx.canvas;
     const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
-    const bg=rgb(p.color), ink=rgb(p.ink), accent=rgb(p.accent);
+    const bg=rgb(p.color), ink=rgb(p.ink);
     const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
     const dark=rgb(p.dark), light=rgb(p.light);
     const shadow=dark[1]>80?mix(dark,[28,14,6],.53):dark;
@@ -105,8 +105,8 @@ const Mockups = (() => {
         print(ink,bg,0,207,0,0,w,h,(x,y)=>x>=641-y*.36 && y<=648+x*.365);
         break;
       case 'agency': print(bg,ink,54,234); break;
-      case 'beans': print(bg,ink,29,220); break;
-      case 'cup': print(shadow,mix(light,accent,.12),10,255); break;
+      case 'beans': print([247,247,245],[20,20,20],29,220); break;
+      case 'cup': break; // Keep the original white cup and neutral shadows.
       case 'shirt':
         // Feather the fabric tint below the collar.
         ctx.save();

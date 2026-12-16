@@ -417,7 +417,7 @@ html[data-theme=dark] .szp{background:#141311}
 .cov .c{position:absolute;font-size:3.5cqw;line-height:1.15;font-weight:500;letter-spacing:.01em;white-space:nowrap;opacity:.9}
 .cov .tl{left:6cqw;top:5.4cqw}.cov .tr{right:6cqw;top:5.4cqw;text-align:right}.cov .bl{left:6cqw;bottom:5.4cqw}.cov .br{right:6cqw;bottom:5.4cqw;text-align:right}
 .cov .mid{display:grid;justify-items:center;text-align:center;gap:1.6cqw;padding:0 6cqw;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
-.fcard:hover .cov .mid{transform:scale(1.05)}
+
 .cov .nm{font-weight:400;line-height:.86;white-space:nowrap}
 .cov .sub{font-style:normal;line-height:1.05;white-space:nowrap}
 .cov .trk{font-size:3.2cqw;letter-spacing:.32em;font-weight:500;display:flex;align-items:center;gap:2.2cqw;margin-top:2.4cqw;text-transform:uppercase}
@@ -832,7 +832,7 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
 <script src="hershey.js"></script>
 <script src="engine.js"></script>
 <script src="lockup.js"></script>
-<script src="mockups.js?v=cover-2"></script>
+<script src="mockups.js?v=coffee-3"></script>
 <script src="app.js"></script>
 <style>
 .toast{pointer-events:none;overflow-wrap:anywhere;border-radius:16px;width:max-content;max-width:min(480px,calc(100% - 32px))}
@@ -882,7 +882,7 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
 @media(max-width:860px){.dsec{scroll-margin-top:64px}}
 .hero{width:100%;min-width:0}
 #fan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(93%,690px,78dvh);padding:0;gap:clamp(7px,1.3dvh,14px);margin-top:clamp(6px,2dvh,22px)}
-#fan .fcard:is(:hover,:focus-visible){transform:translateY(-4px) scale(1.025)}
+
 .cov .motif{position:absolute;inset:0;width:100%;height:100%;opacity:.47}
 .cov .mid{position:relative;min-width:0;padding:0}
 .cov .c{text-transform:uppercase;letter-spacing:.08em;font-size:3.65cqw}
@@ -890,6 +890,24 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
   #fan{grid-template-columns:repeat(2,minmax(0,1fr));width:min(91%,46dvh)}
 }
 @media(max-height:490px){.hero{gap:3px}.hero .eyebrow{display:none}.hero h1{font-size:23px}#fan{width:min(90%,72dvh)}}
+#fan .fcard{background:white;overflow:visible;isolation:isolate}
+#fan .fcard::before{content:"";position:absolute;inset:0;background:white;z-index:-1;border-radius:inherit;transition:bottom .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+#fan .cov{transition:transform .38s cubic-bezier(.2,.8,.2,1),border-radius .38s}
+#fan .cardNote{position:absolute;display:flex;align-items:center;justify-content:space-between;left:7%;right:7%;top:100%;height:26px;color:#201e1b;opacity:0;transform:translateY(-9px);font:500 clamp(10px,6.3cqw,13px)/1 var(--ui);white-space:nowrap;transition:opacity .16s,transform .3s;pointer-events:none}
+#fan .cardNote svg{width:1.05em;height:1.05em}
+#fan .fcard:is(:focus-visible,.inspecting){z-index:3}
+#fan .fcard:is(:focus-visible,.inspecting)::before{bottom:-31px;box-shadow:0 8px 22px #21170824,0 0 0 1px #2117080c}
+#fan .fcard:is(:focus-visible,.inspecting) .cov{transform:translateY(1.5%) scale(.93);border-radius:11px}
+#fan .fcard:is(:focus-visible,.inspecting) .cardNote{opacity:1;transform:none;transition-delay:.06s}
+@media(prefers-reduced-motion:no-preference){
+  #fan{display:block;position:relative;container-type:inline-size;width:min(100%,112dvh);aspect-ratio:2.48;overflow:clip;touch-action:pan-y pinch-zoom}
+  #fan .fcard{position:absolute;top:6%;width:22%;left:39%;transform-origin:50% calc(50% + 102cqw);transition:none;will-change:transform;animation:none}
+  @media(max-width:600px){
+    #fan{aspect-ratio:2.06}
+    #fan .fcard{width:32%;left:34%}
+  }
+}
+
 
 @media(max-height:560px){.stage .writer{--padh:220px;overflow:auto;justify-content:safe center}.writer .wmain,.writer .cells{flex-shrink:0}}
 /* Keep controls reachable when the editor runs out of vertical space. */
