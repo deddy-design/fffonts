@@ -12,7 +12,9 @@ python3 -m http.server 8047 --bind 127.0.0.1
 
 Open [FFFonts](http://127.0.0.1:8047/). No build step is required.
 
-The app loads three regular presets in background workers on supported browsers. Additional weights are generated on demand.
+The gallery uses small WOFF previews for Lunetta, Mallow, Rivet, Sillage, Kobar and Tinta. Opening a family builds the full OpenType font on demand. The four Lockup studies use the same fonts as the downloads, including all six weights.
+
+After changing preset strokes or metrics, regenerate the gallery files in `previews/` with `TK.toWOFF(TK.toOTF(TK.build([], style, { preview: true }), style))` using each preset’s `presetStyle` in a browser.
 
 ## Credits
 

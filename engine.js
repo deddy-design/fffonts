@@ -45,6 +45,68 @@ const isUp = c => /^[A-Z]$/.test(c), isLow = c => /^[a-z]$/.test(c), isDig = c =
 const LOWMAP = new Set([...'abcdefghijklmnopqrstuvwxyz', ':', ';', '-', '~', '+', '=', '*', '<', '>', '.', ',']);
 
 /* Map a skeleton glyph to font units in the given style. Returns array of strokes (units). */
+// Pen paths on a 15-unit cap grid. Lowercase uses ten units to the
+// waist and six below the baseline. A slash lifts the pen.
+const lettering = {
+  Lunetta: {
+    L: '1,9 0,11 2,14 7,16 11,15 11,13 9,10 4,8 0,7/10,16 7,13 5,7 4,3 2,0 0,0 0,2 3,2 9,-1 13,0 15,2',
+    A: '0,2 0,0 2,0 5,5 11,16 11,4 12,0 15,1/1,5 8,6 14,6',
+    Q: '7,14 3,12 1,7 1,2 4,0 8,0 12,4 13,10 12,14 9,15 6,15 4,13/2,1 4,3 7,2 11,-2 15,-2 17,0',
+    T: '0,11 1,14 4,16 12,14 17,15/10,15 7,7 5,1 2,-1 0,1 1,3'
+  },
+  Mallow: {
+    M: '0,0 1,12 2,15 4,15 6,12 8,5 11,13 13,15 15,14 16,10 17,0',
+    a: '9,8 6,10 3,10 0,7 0,2 2,0 5,0 8,3 9,8/9,10 9,2 10,0',
+    e: '0,5 6,5 9,6 8,9 5,10 2,9 0,6 0,2 3,0 6,0 9,1',
+    w: '0,10 1,2 3,0 5,1 7,7 9,1 11,0 13,2 15,10',
+    l: '1,15 0,4 1,1 3,0 4,1',
+    r: '0,10 1,0/1,5 3,9 5,10 7,10',
+    y: '0,10 0,4 2,2 5,2 8,5 9,10/9,10 9,0 7,-5 3,-6 0,-4'
+  },
+  Rivet: {
+    R: '0,0 0,15 7,15 10,13 10,9 8,7 0,7/4,7 11,0',
+    A: '0,0 5,15 7,15 12,0/2,4 10,4',
+    O: '3,15 8,15 11,12 11,3 8,0 3,0 0,3 0,12 3,15',
+    E: '10,15 0,15 0,0 10,0/0,7 7,7',
+    7: '0,12 0,15 11,15 4,0/2,7 11,7',
+    v: '0,10 4,0 6,0 10,10', t: '3,14 3,1 4,0 7,0/0,10 7,10',
+    l: '0,15 3,15 3,0 6,0'
+  },
+  Sillage: {
+    S: '10,9 16,13 17,16 15,17 10,16 4,13 2,10 5,8 11,6 14,4 14,2 10,0 3,-1 0,0 1,2 8,4 20,6',
+    H: '1,11 6,16 8,16 6,8 2,-1/0,5 17,8 21,10/19,16 13,3 14,0 18,2',
+    J: '1,12 6,15 18,16/12,16 10,4 7,-3 4,-5 0,-4 1,0 6,4 17,7',
+    F: '0,12 4,15 21,16/10,16 6,1 3,-2 1,0 4,4/0,6 16,9'
+  },
+  Kobar: {
+    K: '1,14 2,16 1,6 0,-1/14,17 8,11 0,6 6,6 10,2 15,-1',
+    a: '9,8 7,10 3,9 0,5 0,0 3,0 9,9 8,1 10,0 12,2',
+    b: '2,16 0,0 5,8 9,10 10,8 8,3 4,0 0,1',
+    r: '0,9 1,0 4,8 7,11 9,9',
+    t: '6,15 3,3 4,0 9,3/0,8 13,11',
+    y: '0,10 0,1 2,0 9,10 7,0 4,-6 0,-7 -2,-5 1,-2 11,2'
+  },
+  Tinta: {
+    T: '0,12 1,15 15,15 16,12/8,15 8,1/4,0 12,0',
+    a: '1,8 3,10 7,10 9,8 9,1 11,0/9,6 4,6 1,4 1,1 4,0 7,1 9,3',
+    g: '4,10 1,9 0,6 2,3 6,3 9,5 8,9 4,10/7,9 11,11/3,3 1,1 2,0 8,-1 10,-3 8,-6 2,-6 0,-4 2,0',
+    n: '0,9 2,10 2,0/2,7 6,10 9,9 10,7 10,1 12,0',
+    t: '3,14 3,2 5,0 8,1/0,10 8,10',
+    A: '0,0 7,15 14,0/2,5 12,5/-2,0 3,0/11,0 16,0'
+  }
+};
+function letterPath(ch, st) {
+  const path = lettering[st.design]?.[ch];
+  if (!path) return null;
+  const low = isLow(ch);
+  return path.split('/').map(s => s.split(' ').map(point => {
+    const [u, v] = point.split(',').map(Number);
+    const y = !low ? v * CAP / 15 : v < 0 ? -v * st.desc / 6 :
+      v <= 10 ? v * st.xH / 10 : st.xH + (v - 10) * (st.asc - st.xH) / 5;
+    return [u * st.width * (low ? st.xH / 10 : CAP / 15) + st.slant * y, y];
+  }));
+}
+
 function skelStrokes(ch, st, opt = {}) {
   const m = SKM[st.base], raw = skel()[st.base][ch];
   if (!raw) return null;
@@ -646,7 +708,7 @@ function build(samples, st, opt = {}) {
       if (alt) ops.warp = hash(ch + alt) ^ seed0;
       return ops;
     }
-    const sk = skelStrokes(ch, st, { ...extra, origin: script }); if (!sk) return null;
+    const sk = letterPath(ch, st) || skelStrokes(ch, st, { ...extra, origin: script }); if (!sk) return null;
     let strokes;
     if (st.hand) { let y0 = Infinity, y1 = -Infinity; for (const s of sk) for (const p of s) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const size = Math.max(st.xH, y1 - y0); strokes = sk.map(s => handShape(s, st.hand, size)); }
     else strokes = sk.map(s => chaikin(s));

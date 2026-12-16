@@ -51,16 +51,31 @@ const CW = 300, CH = 380, GD = { top: 70, x: 170, base: 280, desc: 350 };
 const PENS = [{ id: 'fine', w: 4.5, label: 'Fine' }, { id: 'pensil', w: 7, label: 'Pencil' }, { id: 'pulpen', w: 11, label: 'Pen' }, { id: 'spidol', w: 18, label: 'Marker' }, { id: 'krayon', w: 27, label: 'Crayon' }];
 
 const PRESETS = [
-  { id: 'morning-crayon', name: 'Morning Crayon', designer: 'FFFonts', color: '#d9efc0', line: 'Today I learned to write!',
-    desc: 'Chunky print letters with a gentle wobble, like a kid writing with crayons before school. Good for kids’ tees, birthday invites and storybooks.',
-    st: { base: 'print', pen: 80, xH: 500, asc: 760, desc: -250, slant: 0, width: 1.05, wobble: 0.75, texture: 0.6, spacing: 1, alts: true } },
-  { id: 'rogue-loop', name: 'Rogue Loop', designer: 'FFFonts', color: '#141210', line: 'Break the line, then loop it.',
-    desc: 'A raw, wobbling hand that will not stay in its lane. Back-leaning letters, broken strokes and a few characters that throw huge looping tails, bars and curls far past where they should stop. For gig posters, zines, record sleeves and anything loud.',
-    st: { base: 'print', pen: 76, xH: 450, asc: 800, desc: -300, slant: -0.13, width: 1.12, wobble: 0.95, texture: 0.45, spacing: 0.88, alts: true, glitch: 0.2, swash: 0.95, nib: 'obl' } },
-  { id: 'market-marker', name: 'Market Marker', designer: 'FFFonts', color: '#dcdcdc', line: 'New tees, fair prices!',
-    desc: 'Dense, confident print from a fat marker, like price boards at a market stall. Good for headlines, posters and screen-printed shirts read from afar.',
-    st: { base: 'print', pen: 110, xH: 470, asc: 740, desc: -240, slant: 0, width: 0.82, wobble: 0.35, texture: 0.1, spacing: 1, alts: true } },
-];
+  { name: 'Lunetta', tags: ['Script', 'Pointed pen'], color: '#62182a', ink: '#ffedd1', accent: '#ee7970',
+    line: 'Letters in the moonlight.', pair: 'Ly', words: ['Under', 'a velvet', 'moon.'],
+    desc: 'A connected evening hand. Fine upstrokes give way to dark downstrokes and a sweeping capital L.',
+    st: { base: 'script', pen: 68, maxPen: 142, xH: 418, asc: 768, desc: -278, slant: .16, width: 1.14, wobble: .22, texture: .08, spacing: 1, nib: 'pointed' } },
+  { name: 'Mallow', tags: ['Casual', 'Round tip'], color: '#e0ef83', ink: '#162f26', accent: '#aec84b',
+    line: 'Slow mornings, warm bread.', pair: 'Ma', words: ['A little', 'more', 'butter.'],
+    desc: 'A generous round marker with a soft M, open e and a single-storey a. The letters sit a little unevenly, like a note on a kitchen counter.',
+    st: { base: 'print', pen: 116, xH: 502, asc: 720, desc: -238, slant: -.055, width: 1.08, wobble: .57, texture: .16, spacing: .94, nib: 'round' } },
+  { name: 'Rivet', tags: ['Condensed', 'Square tip'], color: '#ff6336', ink: '#251a16', accent: '#ffb06e',
+    line: 'Platform 07, North Station.', pair: 'R7', words: ['NORTH', 'BOUND', '07:45'],
+    desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
+    st: { base: 'print', pen: 54, xH: 536, asc: 748, desc: -208, slant: .025, width: .64, wobble: .31, texture: .12, spacing: .84, nib: 'square' } },
+  { name: 'Sillage', tags: ['Signature', 'Semi-script'], color: '#d4c3ee', ink: '#28173c', accent: '#ad8dd5',
+    line: 'A trace of jasmine, left behind.', pair: 'Sg', words: ['Scent', 'of the', 'sea.'],
+    desc: 'A fine, fast signature with long loops and low, widely spaced bowls. Brief pen lifts break the rhythm of the joined lowercase.',
+    st: { base: 'script', join: 'semi', pen: 37, xH: 328, asc: 842, desc: -335, slant: .41, width: 1.42, wobble: .51, texture: .21, spacing: 1.12, nib: 'round' } },
+  { name: 'Kobar', tags: ['Brush', 'Forward slant'], color: '#2038be', ink: '#fff595', accent: '#5164ef',
+    line: 'Fast ink, faster nights!', pair: 'Kk', words: ['After', 'the last', 'train!'],
+    desc: 'A loaded brush pulled forward at speed. Tapered tips, a high kick on the K and a long cross stroke on the t carry the line.',
+    st: { base: 'print', pen: 94, maxPen: 145, xH: 443, asc: 795, desc: -312, slant: .36, width: .99, wobble: .83, texture: .51, spacing: .75, nib: 'brush' } },
+  { name: 'Tinta', tags: ['Calligraphy', 'Broad nib'], color: '#163e33', ink: '#f3e9cb', accent: '#70a787',
+    line: 'An atlas of forgotten gardens.', pair: 'Tg', words: ['Wild', 'olive', 'groves.'],
+    desc: 'A broad nib held at an angle gives this book hand its cut edges. Wide capitals and a looped g leave a dark, measured impression.',
+    st: { base: 'print', pen: 85, maxPen: 156, xH: 437, asc: 744, desc: -242, slant: -.115, width: 1.14, wobble: .36, texture: .12, spacing: .94, nib: 'obl' } }
+].map(p => ({ ...p, id: p.name.toLowerCase(), designer: 'FFFonts', st: { ...p.st, design: p.name, alts: true } }));
 const PALETTE = ['#ffd9c4', '#f3e6cf', '#e8dcc6', '#ffc8a8', '#efe2cb', '#f6d6bf'];
 
 /* ================= theme ================= */
@@ -623,7 +638,9 @@ const draft = { id: 'draft', kind: 'draft', name: 'Your font', color: '#e7f7d2',
 const curEntry = () => CUR === 'draft' ? draft : FONTS.get(CUR) || draft;
 const entryName = e => e.id === 'draft' ? (S.editingId ? editingName() : S.dname || 'Your font') : e.name;
 function setMode(m) { $('#stage').dataset.mode = m; $('#rEdit').hidden = m !== 'write'; $('#tray').classList.toggle('w', m === 'write'); const w = $('#writeBtn'); if (w) w.setAttribute('aria-pressed', m === 'write'); setTimeout(() => { if ($('#stage').dataset.mode !== m) return; renderRight(); renderList(); if (m === 'home') fitCovers(); }); }
-function select(id) { if (id === 'draft' && !draft.family) return; if (id === 'draft') SEEN = true; CUR = id; setMode('preview'); closePanels(); renderAll(); }
+function select(id) { if (id === 'draft' && !draft.family) return; if (id === 'draft') SEEN = true; CUR = id; setMode('preview'); closePanels(); renderAll();
+  const e = curEntry();
+  if (e.kind === 'preset' && !e.full) ensureFull(e).then(() => { if (e === curEntry()) renderRight(); }).catch(console.error); }
 function renderAll() { renderList(); renderFan(); renderPreview(); renderRight(); renderSteps(); }
 let SEEN = false;
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M5 12l4 4 10-10"/></svg>';
@@ -660,20 +677,15 @@ $('#phSheet').addEventListener('click', () => { $('#phSeq').value = SHEET.slice(
 $('#photoBtn').addEventListener('click', () => $('#photoIn').click());
 const svgPat = (w, h, body) => `url(data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
 const DOTS = (c, s = 12, r = 1.3) => svgPat(s, s, `<circle cx='${s / 2}' cy='${s / 2}' r='${r}' fill='${c}'/>`);
-const PAT = {
-  'morning-crayon': `${DOTS('rgba(20,20,20,.16)')} 0 0/12px 12px,#c6e878`,
-  'rogue-loop': `${DOTS('rgba(255,63,164,.32)')} 0 0/12px 12px,#121110`,
-  'market-marker': `${DOTS('rgba(29,59,18,.14)')} 0 0/12px 12px,#efebe1`,
-  draft: `${DOTS('rgba(255,90,31,.35)')} 0 0/12px 12px,#141414`,
-};
-const INK = { draft: '#ff5a1f', 'rogue-loop': '#ff3fa4', 'market-marker': '#1d3b12', 'morning-crayon': '#141414' };
+const PAT = { draft: '#141414', ...Object.fromEntries(PRESETS.map(p => [p.id,p.color])) };
+const INK = { draft: '#ff5a1f', ...Object.fromEntries(PRESETS.map(p => [p.id,p.ink])) };
 const patOf = (id, color) => PAT[id] || `${DOTS('rgba(0,0,0,.13)', 10, 1.1)} 0 0/10px 10px,${color || '#e7f7d2'}`;
 function glTile(e, color) { return `<span class="gl" style="background:${patOf(e.id, color)};color:${INK[e.id] || 'var(--ink)'};font-family:${famCSS(e)}">Aa</span>`; }
 function renderList() {
   const it = (id, e, color, sub, det) => `<button class="item" data-f="${esc(id)}" aria-current="${CUR === id && $('#stage').dataset.mode === 'preview'}">${glTile(e, color)}<span class="nm"><b>${esc(entryName(e))}</b><i>${esc(sub)}</i></span><span class="go" data-det="${esc(id)}" role="button" tabindex="0" aria-label="Open details page for ${esc(entryName(e))}" title="Details page">${icon('upright', 14)}</span><span class="more" data-more="${esc(id)}" role="button" tabindex="0" aria-haspopup="menu" aria-label="Actions for ${esc(entryName(e))}">${icon('dots', 17)}</span></button>`;
   let h = draft.family && isReady() ? `<div class="lh">Your font</div>` + it('draft', draft, '', `${draft.res ? draft.res.info.fromSamples : 0} letters from your hand`, false) : '';
   const W = $('#stage') && $('#stage').dataset.mode === 'write';
-  h += `<div class="lh">Ready-made <span>${PRESETS.length}</span></div>` + (W ? `<div class="lcovs">${PRESETS.map(p => { const C = COVER[p.id], e = FONTS.get(p.id) || p; return `<button class="lcov" data-cov="${p.id}" aria-label="Open ${esc(p.name)}"><div class="cov${C.ed ? ' ed' : ''}" style="background:${C.bg};color:${C.ink}">${C.html(famCSS(e))}</div></button>`; }).join('')}</div>` : '') + (W ? '' : PRESETS.map(p => it(p.id, FONTS.get(p.id) || p, p.color, p.id === 'rogue-loop' ? 'Raw · swash brush' : p.st.base === 'script' ? 'Latin · thin pen' : p.st.pen > 95 ? 'Print · fat marker' : 'Print · crayon', true)).join(''));
+  h += `<div class="lh">Ready-made <span>${PRESETS.length}</span></div>` + (W ? `<div class="lcovs">${PRESETS.map(p => { const C = COVER[p.id], e = FONTS.get(p.id) || p; return `<button class="lcov" data-cov="${p.id}" aria-label="Open ${esc(p.name)}"><div class="cov" style="background:${C.bg};color:${C.ink}">${C.html(famCSS(e))}</div></button>`; }).join('')}</div>` : '') + (W ? '' : PRESETS.map(p => it(p.id, FONTS.get(p.id) || p, p.color, p.tags.join(' · '), true)).join(''));
   if (MINE.length) h += `<div class="lh">Saved <span>${MINE.length}</span></div>` + MINE.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map(r => it(r.id, { ...r, ...(FONTS.get(r.id) || {}) }, r.color, `by ${r.designer || '-'} · ${fdate(r.updated || r.created || Date.now())}`, true)).join('');
   const list = $('#fontList');
   if (list._markup === h) return;
@@ -689,24 +701,23 @@ function renderList() {
 }
 $('#fontList').addEventListener('click', e => { const lc = e.target.closest('[data-cov]'); if (lc) { MORPH = { el: lc.querySelector('.cov'), id: lc.dataset.cov }; openDetail(lc.dataset.cov); return; } const dd = e.target.closest('[data-det]'); if (dd) { e.stopPropagation(); openDetail(dd.dataset.det); return; } const d = e.target.closest('[data-more]'); if (d) { e.stopPropagation(); openCtx(d.dataset.more, d); return; } const b = e.target.closest('[data-f]'); if (b) select(b.dataset.f); });
 async function warmMine() { for (const r of MINE) { const e = await openMine(r.id); if (!e) continue; if (!e.family && !e._fullP) { try { await buildEntry(e, false); } catch { continue; } } renderList(); await sleep(20); } }
-const SWATCH = { 'morning-crayon': ['#b4e86f', '#1d3b12', '#141414', '#ffffff'], 'rogue-loop': ['#121110', '#ff3fa4', '#efe9dc', '#ffffff'], 'market-marker': ['#141414', '#8b8b8b', '#dcdcdc', '#b4e86f'] };
-const CHIPS = { draft: ['Yours', 'Live preview'], 'morning-crayon': ['Print', 'Crayon'], 'rogue-loop': ['Raw', 'Swash'], 'market-marker': ['Print', 'Bold marker'] };
 let fanFirst = true;
-const GRAIN = (light, op = .5, f = .85) => svgPat(180, 180, `<filter id='g'><feTurbulence type='fractalNoise' baseFrequency='${f}' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${light ? 1 : 0} 0 0 0 0 ${light ? 1 : 0} 0 0 0 0 ${light ? 1 : 0} 0 0 0 ${op} 0'/></filter><rect width='180' height='180' filter='url(#g)'/>`);
-const DAPPLE = svgPat(300, 200, [[40, 40, 34, 14, -20], [92, 70, 26, 9, -24], [20, 120, 30, 10, -18], [230, 46, 40, 12, -22], [262, 104, 22, 8, -16], [180, 160, 34, 11, -26], [70, 178, 24, 8, -20], [280, 170, 30, 9, -24], [140, 22, 18, 6, -18]].map(([x, y, rx, ry, r], k) => `<ellipse cx='${x}' cy='${y}' rx='${rx}' ry='${ry}' transform='rotate(${r} ${x} ${y})' fill='rgba(236,226,190,${(.06 + (k % 3) * .03).toFixed(2)})'/>`).join('') + Array.from({ length: 22 }, (_, k) => { const x = (k * 53) % 300, y = (k * 37) % 200; return `<path d='M${x} ${y}l14 -7' stroke='rgba(236,226,190,.07)' stroke-width='3' stroke-linecap='round'/>`; }).join(''));
-const ASTER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7" stroke="currentColor" stroke-width="3.2" stroke-linecap="square" fill="none"/><rect x="9" y="9" width="6" height="6" fill="currentColor"/></svg>';
-const COVER = {
-  'market-marker': { bg: `${GRAIN(true, .1)} 0 0/180px 180px,#1d3b12`, ink: '#efe9dc', ed: 1, html: (f) => `<span class="c tl">FF—03</span><span class="c tr">Print / Marker</span><i class="hr"></i>
-    <div class="mid"><b class="nm" style="font-family:${f};font-size:15cqw;color:#f1d54a">MARKET<br>MARKER</b></div>
-    <span class="c bl">355 glyphs · 6 weights</span><span class="c br sm" style="font-family:${f};color:#f1d54a">Aa</span>` },
-  'morning-crayon': { bg: `${GRAIN(true, .1)} 0 0/180px 180px,#c6e878`, ink: '#141414', ed: 1, html: (f) => `<span class="c tl">FF—01</span><span class="c tr">Print / Crayon</span><i class="hr"></i>
-    <div class="mid"><b class="nm" style="font-family:${f};font-size:17.5cqw;color:#141414">morning<br>crayon</b></div>
-    <span class="c bl">355 glyphs · 6 weights</span><span class="c br sm" style="font-family:${f};color:#141414">Aa</span>` },
-  'rogue-loop': { bg: `${GRAIN(true, .1)} 0 0/180px 180px,#121110`, ink: '#efe9dc', ed: 1, html: (f) => `<span class="c tl">FF—02</span><span class="c tr">Raw / Swash</span><i class="hr"></i>
-    <div class="mid"><b class="nm" style="font-family:${f};font-size:19cqw;color:#ff3fa4;line-height:.9">Rogue<br>Loop</b></div>
-    <span class="c bl">355 glyphs · 6 weights</span><span class="c br sm" style="font-family:${f};color:#ff3fa4">Aa</span>` },
-  draft: { bg: `${GRAIN(true, .14)} 0 0/180px 180px,#141414`, ink: '#b4e86f', html: (f) => `<span class="c tl">Your font</span><span class="c tr live"><i></i>Live preview</span><span class="c bl">Written by you</span><span class="c br">${draft.res ? draft.res.info.fromSamples + ' letters' : ''}</span><div class="mid"><b class="nm" style="font-family:${f};font-size:20cqw">Your hand</b><i class="sub" style="font-family:${f};font-size:6cqw">hello, this is me</i></div>` },
+const series = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join('');
+const motifs = {
+  lunetta: series(10, i => '<ellipse cx="300" cy="200" rx="340" ry="' + (102+i*9) + '" transform="rotate(' + (-28+i*2) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="2"/>'),
+  mallow: series(6, i => '<ellipse cx="300" cy="200" rx="175" ry="380" transform="rotate(' + (i*30) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="45"/>'),
+  rivet: series(36, i => '<path d="M' + (20+16*i) + ' 0v' + (i%3 ? 52 : 82) + 'm0 400v-110" stroke="currentColor" stroke-width="6"/>'),
+  sillage: '<path d="M-70 360Q520 -160 335 66T210 340T690 22" stroke="currentColor" stroke-width="78" fill="none"/>',
+  kobar: series(8, i => '<path d="M' + (i*49+198) + ' -10l-260 420" stroke="currentColor" stroke-width="' + (5+i*4) + '"/>'),
+  tinta: series(12, i => '<ellipse cx="300" cy="200" rx="210" ry="90" transform="rotate(' + (i*15) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="3"/>')
 };
+const COVER = Object.fromEntries(PRESETS.map((p,i) => [p.id, {
+  bg: p.color, ink: p.ink,
+  html: f => '<svg aria-hidden="true" class="motif" viewBox="0 0 600 400" style="color:'+p.accent+'">'+motifs[p.id]+'</svg>' +
+    '<span class="c tl">FF / 0'+(i+1)+'</span><span class="c tr">'+p.tags[1]+'</span>' +
+    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [26,24,31,28,25,26][i] +'cqw">'+(p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
+    '<span class="c bl">'+p.tags[0]+'</span><span class="c br">Aa – 09</span>'
+}]));
 let fitFrame;
 function fitCovers() {
   if (fitFrame) return;
@@ -721,16 +732,17 @@ function fitCovers() {
   });
 }
 addEventListener('resize', () => fitCovers());
-const BLURB = { draft: 'Built live from the letters you wrote. Keep writing to refine it.', 'morning-crayon': 'Wobbly print with a waxy edge. Kids’ tees, posters, invites.', 'rogue-loop': 'Raw back-leaning brush with oversized tails. Posters, zines, sleeves.', 'market-marker': 'Fat felt-tip capitals. Headlines, signs and price tags.' };
 function renderFan() {
-  const cards = [];
-  for (const p of PRESETS) cards.push({ id: p.id, e: FONTS.get(p.id) || p, nm: p.name });
+  const cards = PRESETS.map(p => ({ p, e: FONTS.get(p.id) || p }));
   const fan = $('#fan'), key = cards.map(c => c.e.family || '').join('|');
   if (fan._key === key) return;
   fan._key = key;
   const focused = document.activeElement.closest('#fan [data-f]')?.dataset.f;
   fan.classList.toggle('anim', fanFirst);
-  fan.innerHTML = cards.slice(0, 4).map((c, n) => { const C = COVER[c.id]; return `<button class="fcard" style="--i:${n}" data-f="${c.id}" aria-label="Preview ${esc(c.nm)}, ${CHIPS[c.id].join(', ')}"><div class="cov${C.ed ? ' ed' : ''}" style="background:${C.bg};color:${C.ink}">${C.html(famCSS(c.e))}</div><div class="inf"><div><div class="in"><b>${esc(c.id === 'draft' ? entryName(draft) : c.nm)}${icon('upright', 12)}</b><span>${CHIPS[c.id].join(' · ')}${c.e.res ? ' · ' + num(c.e.res.info.glyphCount) + ' glyphs' : ''}</span><p>${BLURB[c.id]}</p></div></div></div></button>`; }).join('');
+  fan.innerHTML = cards.map(({ p, e }, n) => {
+    const C = COVER[p.id];
+    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'" title="'+p.desc+'"><div class="cov" style="background:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div></button>';
+  }).join('');
   if (focused) fan.querySelector('[data-f="' + focused + '"]')?.focus({ preventScroll: true });
   fitCovers();
   if (fanFirst && cards.some(c => c.e.family)) { fanFirst = false; setTimeout(() => fan.classList.remove('anim'), 1600); }
@@ -1031,7 +1043,7 @@ async function compileWeight(e, W) {
   e.wts = e.wts || {}; if (e.wts[W.name]) return e.wts[W.name];
   if (W.name === 'Regular') { await ensureFull(e); return (e.wts.Regular = { otf: e.otf, family: e.family }); }
   await sleep(10);
-  const st = { ...e.st, pen: weightPen(e.st.pen || 40, W), weight: { name: W.name, cls: W.cls } };
+  const st = { ...e.st, pen: weightPen(e.st.pen || 40, W, e.st.maxPen), weight: { name: W.name, cls: W.cls } };
   const weights = e.wts;
   const { otf } = await compileEntry({ samples: e.samples, st }, true, true);
   if (weights !== e.wts) throw new Error('Font changed during build');
@@ -1039,8 +1051,8 @@ async function compileWeight(e, W) {
   return (e.wts[W.name] = { otf, family: fam, face: ff });
 }
 let WBUSY = false;
-function weightPen(base, W) { // heavy pens would clamp Bold and Black to the same stroke; spread them up to the cap instead
-  const cap = 200, top = WEIGHTS[WEIGHTS.length - 1].f;
+function weightPen(base, W, cap = 200) { // heavy pens would clamp Bold and Black to the same stroke; spread them up to the cap instead
+  const top = WEIGHTS[WEIGHTS.length - 1].f;
   if (W.f <= 1 || base * top <= cap) return Math.max(10, Math.min(cap, base * W.f));
   return Math.round(base + (cap - base) * (W.f - 1) / (top - 1));
 }
@@ -1164,7 +1176,7 @@ $('#svGo').addEventListener('click', async () => {
 
 /* ================= detail (full-screen view) ================= */
 const LANGS = ['Indonesian', 'Malay', 'Javanese and Sundanese (Latin)', 'English', 'Dutch', 'German', 'French', 'Spanish', 'Portuguese', 'Italian', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Polish', 'Czech', 'Slovak', 'Hungarian', 'Romanian', 'Turkish', 'Croatian', 'Slovenian', 'Latvian', 'Lithuanian', 'Esperanto'];
-const TABS = [['test', 'Test'], ['weights', 'Weights'], ['lookup', 'Lookup'], ['mockups', 'Mockups'], ['custom', 'Customize'], ['glyphs', 'Glyphs'], ['metrics', 'Metrics'], ['features', 'Features'], ['languages', 'Languages'], ['specs', 'Specs'], ['use', 'How to use'], ['license', 'License']];
+const TABS = [['test', 'Test'], ['weights', 'Weights'], ['lockup', 'Lockup'], ['mockups', 'Mockups'], ['custom', 'Customize'], ['glyphs', 'Glyphs'], ['metrics', 'Metrics'], ['features', 'Features'], ['languages', 'Languages'], ['specs', 'Specs'], ['use', 'How to use'], ['license', 'License']];
 let DET = null, disposeCustom;
 const detailObservers = [];
 function releaseDetail() {
@@ -1242,7 +1254,7 @@ const gName = (res, ch) => res.names.find(n => res.glyphs[n] && res.glyphs[n].ch
 function renderDetail(e) {
   const r = e.res, i = r.info, isMine = e.kind === 'mine';
   $('#detail').innerHTML = `<button class="dclose" id="dBack" aria-label="Close details" title="Close">${icon('x', 17)}</button><div class="dscroll" id="dscroll">
-  <div class="dhead${/^#(f1ead2|b4e86f)$/i.test(headBg(e).ink) ? ' dk' : ''}" style="background:${headBg(e).bg};color:${headBg(e).ink};--hk:${headBg(e).ink}">
+  <div class="dhead${headBg(e).ink.startsWith('#f') ? ' dk' : ''}" style="background:${headBg(e).bg};color:${headBg(e).ink};--hk:${headBg(e).ink}">
     <div><h1 class="dname" style="font-family:${famCSS(e)}">${esc(e.name)}</h1><p class="dmeta">Handwritten font · by ${esc(e.designer || 'FFFonts')} · ${isMine ? 'made ' + fdate(e.created || Date.now()) + ' · ' : ''}version 1.000 · 6 weights · ${num(i.glyphCount)} glyphs</p></div>
     <div class="dact"><button class="pill acc" id="dTryIt">${icon('type', 14)}Try it</button><button class="pill" id="dCust">${icon('sliders', 14)}Customize</button>${isMine ? `<button class="pill" id="dEdit">${icon('pen', 14)}Edit letters</button>` : e.id === 'draft' ? `<button class="pill" id="dTry">${icon('save', 14)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill" id="dMine">${icon('pen', 14)}Make my version</button>`}<span class="dsep"></span><button class="pill ghost" id="dDl">${icon('download', 14)}.otf</button><button class="pill ghost" id="dPdf">${icon('file', 14)}PDF guide</button>${isMine ? `<button class="pill ghost" id="dDel">${icon('trash', 14)}Delete</button>` : ''}</div>
   </div>
@@ -1263,7 +1275,7 @@ function renderDetail(e) {
   showAll(e);
   const io = new IntersectionObserver(ents => { for (const en of ents) if (en.isIntersecting) { const k = en.target.dataset.sec; $$('.dnav [data-tab]').forEach(x => x.setAttribute('aria-current', x.dataset.tab === k)); } }, { root: $('#dscroll'), rootMargin: '-30% 0px -60% 0px' });
   $$('.dsec').forEach(s => io.observe(s));
-  detailObservers.push(io, Lookup.mount($('#dscroll'), e.family), Mockups.mount($('#dscroll'), e.family));
+  detailObservers.push(io, Lockup.mount($('#dscroll'), e, PRESETS.find(p => p.id === e.id), WEIGHTS, buildWeight), Mockups.mount($('#dscroll'), e.family));
 }
 function showAll(e) {
   const r = e.res, i = r.info, st = e.st, fam = famCSS(e), isMine = e.kind === 'mine', P = $('#dpanel');
@@ -1284,7 +1296,7 @@ function showAll(e) {
       <div class="cprev"><textarea id="cuArea" spellcheck="false" aria-label="Preview text" style="font-family:${fam}">${esc(e.name)}
 The quick brown fox jumps over the lazy dog.
 AaBbCcDdEe 0123456789</textarea></div></div>`,
-    lookup: Lookup.markup,
+    lockup: Lockup.markup,
     mockups: () => `<div class="mkgrid2">${Mockups.markup()}</div>`,
     glyphs: () => `<p class="lede">${num(i.glyphCount)} glyphs, including ${i.alternates} alternates for lowercase letters. ${i.fromSamples ? `Written by hand: <b style="color:var(--ink)">${esc(i.sampleChars)}</b>.` : ''} Pick a character to see its measurements.</p>
       <div class="gwrap"><div>${glyphGroups(r).map(([t, a]) => `<div class="gsub">${t}</div><div class="ggrid">${a.map(c => `<button data-g="${esc(c)}" aria-pressed="false" style="font-family:${fam}" aria-label="Character ${esc(c)}">${esc(c)}</button>`).join('')}</div>`).join('')}</div><aside class="insp" id="insp" aria-live="polite"></aside></div>`,
@@ -1616,10 +1628,22 @@ async function init() {
   setSize(64); renderPens(); renderRows(); renderAll(); paintBase();
 
   if (location.hash.startsWith('#font-')) route();
-  for (const p of PRESETS) {
-    try { await ensureFull(FONTS.get(p.id)); } catch (err) { console.error(err); continue; }
-    if (curEntry() === FONTS.get(p.id)) renderRight();
-  }
+  // Keep the gallery cheap. Build outlines, kerning data and export files
+  // only when a visitor opens or selects the corresponding family.
+  await Promise.all(PRESETS.map(async p => {
+    const e = FONTS.get(p.id);
+    try {
+      const face = new FontFace('cover-' + p.id, 'url("previews/' + p.id + '.woff")');
+      await face.load();
+      if (e.full || e._fullP) return;
+      document.fonts.add(face);
+      e.face = face;
+      e.family = face.family;
+    } catch {
+      try { await ensureFull(e); } catch (err) { console.error(err); }
+    }
+  }));
+  renderAll();
   await storeP;
   if (dirty) await flushDraft();
 
