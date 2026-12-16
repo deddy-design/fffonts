@@ -938,28 +938,6 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
   #fan .fcard{position:absolute;top:0;width:24.5%;left:37.75%;z-index:var(--layer);pointer-events:auto;
     --pivot:164vw;transform-origin:50% calc(50% + var(--pivot));transition:none;will-change:transform;animation:none}
   #fan .fcard:is(:focus-visible,.inspecting) .cardSheet{transform:var(--lift,translateY(-16px))}
-  /* Both masks follow the neighbouring covers around the same pivot. */
-  #fan .fcard:not(:is(.inspecting,:focus-visible)) .cardSheet,
-  #fan .fcard:not(:is(.inspecting,:focus-visible)) .cardSheet::before{background:transparent}
-  #fan .fcard:not(:is(.inspecting,:focus-visible)) .cov{background:transparent;isolation:isolate}
-  #fan .cov::before,#fan .cov::after{
-    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-    transform-origin:50% calc(50% + var(--pivot))
-  }
-  #fan .cov::before{
-    z-index:-1;transform:rotate(calc(-1 * var(--angle)));
-    background:color-mix(in srgb,var(--paper) 69%,transparent);
-    box-shadow:0 0 0 110cqw var(--paper)
-  }
-  #fan .cov::after{
-    transform:rotate(var(--angle));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)
-  }
-  #fan .fcard:is(.inspecting,:focus-visible) + .fcard .cov::before,
-  #fan:has(.fcard:last-child:is(.inspecting,:focus-visible)) .fcard:first-child .cov::before{background:var(--paper)}
-  #fan .fcard:is(.inspecting,:focus-visible) .cov::before,
-  #fan .fcard:is(.inspecting,:focus-visible) .cov::after,
-  #fan .fcard:has(+ .fcard:is(.inspecting,:focus-visible)) .cov::after,
-  #fan:has(.fcard:first-child:is(.inspecting,:focus-visible)) .fcard:last-child .cov::after{display:none}
   #fan .fcard .mid{transform:translateX(-7cqw) scale(.87)}
   #fan .fcard :is(.tr,.br){transition:transform .35s}
   #fan .fcard .tr{transform:translateX(-10cqw)}
@@ -1034,8 +1012,11 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
   .arriving .hero>*{animation:enterHome .56s 1.16s cubic-bezier(.18,.8,.2,1) both!important}
   .arriving .hero h1{animation-delay:1.22s!important}
   .arriving .hero .homeActions{animation-delay:1.29s!important}
-  .arriving .hero #fan{animation-delay:1.36s!important}
+  .arriving .hero #fan{animation:deckIn .56s 1.36s cubic-bezier(.18,.8,.2,1) both!important}
   .frame:not(:has(#stage[data-mode=home])) .panel{animation:panelIn .38s cubic-bezier(.2,.8,.2,1) backwards}
+  .stage[data-mode=write] .writer{animation:enterHome .4s cubic-bezier(.16,.8,.25,1) backwards}
+  .stage[data-mode=write] .mobar{animation:enterHome .32s ease-out backwards}
+  .stage[data-mode=write] .tray{animation:enterHome .38s .07s cubic-bezier(.16,.8,.25,1) backwards}
   .panel.left{--from:-24px}.panel.right{--from:24px}
   #goBtn:not([hidden]){animation:enterHome .3s ease-out both}
 }
@@ -1058,6 +1039,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 }
 @keyframes tileIn{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:none}}
 @keyframes wordIn{from{clip-path:inset(-10% 100% -90% -15%);transform:translateX(-.24em)}to{clip-path:inset(-10% -20% -90% -15%);transform:none}}
+@keyframes deckIn{from{transform:translateY(120%)}to{transform:none}}
 @keyframes enterHome{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes panelIn{from{opacity:0;transform:translateX(var(--from))}to{opacity:1;transform:none}}
 @media(max-width:1000px){.stage{--gutter:10px}}

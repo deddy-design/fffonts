@@ -479,10 +479,31 @@ function enterWrite(ch) {
   $('#pad canvas').focus({preventScroll:true});
 }
 function finishIntro() { $('#frame').classList.remove('arriving'); }
-$('#fan').addEventListener('animationend', event => { if (event.animationName==='enterHome') finishIntro(); });
+$('#fan').addEventListener('animationend', event => { if (event.animationName==='deckIn') finishIntro(); });
 $('#frame').addEventListener('pointerdown', finishIntro, {once:true});
 document.addEventListener('keydown',finishIntro,{once:true});
-$('#homeCreate').addEventListener('click', () => enterWrite());
+$('#homeCreate').addEventListener('click', async () => {
+  const hero = $('.hero');
+  if (hero.inert) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return enterWrite();
+  finishIntro();
+  hero.inert = true;
+  const exit = (el, end) => el.animate([{}, end], {
+    duration: 210, easing: 'cubic-bezier(.45,0,.72,.4)', fill: 'forwards'
+  });
+  const outgoing = [
+    exit($('.homeBrand'), {opacity:0, transform:'translateY(-12px)'}),
+    exit($('#fan'), {transform:'translateY(120%)'}),
+    ...$$('.hero > :not(#fan)').map(el => exit(el, {opacity:0, transform:'translateY(-16px)'}))
+  ];
+  try {
+    await Promise.allSettled(outgoing.map(a => a.finished));
+    if ($('#stage').dataset.mode === 'home' && $('#detail').hidden) enterWrite();
+  } finally {
+    outgoing.forEach(a => a.cancel());
+    hero.inert = false;
+  }
+});
 $('#homePhoto').addEventListener('click', () => $('#photoIn').click());
 $('#writeBtn').addEventListener('click', () => enterWrite());
 $('#cells').addEventListener('click', e => { if (e.target.closest('[data-add]')) openPicker(); if (e.target.closest('[data-photo]')) $('#photoIn').click(); });
@@ -893,10 +914,6 @@ const fanLoop = (() => {
   }
   function draw() {
     const n=cards.length;
-    if (fan._step!==step()) {
-      fan._step=step();
-      fan.style.setProperty('--angle',fan._step+'deg');
-    }
     cards.forEach((card,i)=>{
       const offset=((i+phase)%n+n)%n-n/2;
       // Stack by position, so a card wraps behind its neighbour offscreen.
@@ -2132,10 +2149,36 @@ function renderRail() {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let i = 0; i < POOL.length; i++) g.fillText(POOL[i], (i + .5) * S, S / 2 + 1);
   }
+  // Cache the padded content bounds, including the spaces between rows.
+  const hero = $('.hero'), content = $$('.hero > :not(#fan)');
+  let safe;
+  function measureContent() {
+    const boxes = content.map(el => el.getBoundingClientRect()).filter(r => r.width);
+    safe = {
+      left: Math.min(...boxes.map(r => r.left)) - left - 20,
+      right: Math.max(...boxes.map(r => r.right)) - left + 20,
+      top: Math.min(...boxes.map(r => r.top)) - top - 16,
+      bottom: Math.max(...boxes.map(r => r.bottom)) - top + 16
+    };
+  }
+  function invalidateContent() {
+    safe = null;
+    px = lx = null;
+    if (act?.length) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      act.length = 0;
+      on.fill(0);
+    }
+  }
+  const resize = new ResizeObserver(invalidateContent);
+  for (const el of [...content, $('.center')]) resize.observe(el);
+  $('.center').addEventListener('scroll', invalidateContent, {passive:true});
+  new MutationObserver(invalidateContent).observe(stage, {attributes:true, attributeFilter:['data-mode']});
   function light(cx, cy, rad, now) {
     const S = CONFIG.cellSize, c0 = Math.floor(cx / S), r0 = Math.floor(cy / S), R = Math.ceil(rad);
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
       const c = c0 + i, r = r0 + j; if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+      if ((c+1)*S > safe.left && c*S < safe.right && (r+1)*S > safe.top && r*S < safe.bottom) continue;
       const d = Math.hypot((c + .5) * S - cx, (r + .5) * S - cy) / S; if (d > rad) continue;
       if (d > rad * .55 && Math.random() > CONFIG.edgeProbability * (1.2 - d / rad)) continue;
       const k = r * cols + c, life = calm.matches ? CONFIG.minLife * .7 : CONFIG.minLife + Math.random() * (CONFIG.maxLife - CONFIG.minLife);
@@ -2182,7 +2225,14 @@ function renderRail() {
   }
   frame.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch' || stage.dataset.mode !== 'home' || !detail.hidden || frame.dataset.open) { px = lx = null; return; }
-    px = e.clientX - left; py = e.clientY - top; kick();
+    if (frame.classList.contains('arriving') || hero.inert) { px = lx = null; return; }
+    if (!safe) measureContent();
+    const x = e.clientX - left, y = e.clientY - top;
+    if (x >= safe.left && x <= safe.right && y >= safe.top && y <= safe.bottom) {
+      px = lx = null;
+      return;
+    }
+    px = x; py = y; kick();
   }, { passive: true });
   frame.addEventListener('pointerleave', () => { px = lx = null; });
   frame.addEventListener('pointerdown', () => { lx = ly = null; }, { passive: true });
