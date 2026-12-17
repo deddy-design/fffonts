@@ -24,7 +24,13 @@ def check(path):
     def path_of(gid):
         pen = RecordingPen()
         glyphs[f.getGlyphName(gid)].draw(pen)
-        return repr(pen.value)
+        points = [pt for _, args in pen.value for pt in args if pt is not None]
+        left = min(x for x, y in points)
+        advance = f['hmtx'][f.getGlyphName(gid)][0]
+        # Exclude the connector and ignore any shift of the sidebearing.
+        body = tuple((x-left, y) for x,y in points if x < (advance+left)/2)
+        exit_path = tuple((x-advance, y) for x,y in points if x >= advance-30)
+        return body, exit_path
 
     for cp in f.getBestCmap():
         ch = chr(cp)
@@ -35,7 +41,9 @@ def check(path):
             continue
         forms = [shape(ch+after)[0] for after in 'bcniv']
         assert len(set(forms)) == 5, (path, ch, forms)
-        assert len(set(map(path_of, forms))) == 5, (path,ch,'duplicate contours')
+        bodies, exits = zip(*map(path_of, forms))
+        assert all(bodies) and len(set(bodies)) == 5, (path,ch,'duplicate bodies')
+        assert all(exits) and len(set(exits)) == 5, (path,ch,'duplicate exits')
         assert shape(ch+' b')[0] not in forms, (path,ch,'space')
     assert shape('abc') == [shape('ab')[0],shape('bc')[0],shape('c')[0]]
     assert shape('ab',False)[0] == shape('a')[0]

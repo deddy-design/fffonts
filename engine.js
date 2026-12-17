@@ -1236,11 +1236,20 @@ function toOTF(res, st) {
   for (const n of names) {
     if (n === 'space') { gl.push(new ot.Glyph({ name: 'space', unicode: 32, unicodes: [32, 160], advanceWidth: res.space, path: new ot.Path() })); continue; }
     const {master,form} = glyphs[n], g = glyphs[master || n];
-    let polys = g.polys;
-    if (g.plan) polys = polys.concat(PenJoins.joins(g.plan,form ?? -1));
+    let polys = g.polys, advanceWidth=g.adv;
+    if (master) {
+      const body=PenJoins.reshape(polys,g.ch,st.xH,form);
+      // Re-measure both contacts after reshaping. Chaining must land on
+      // the same entry point regardless of the next glyph's contextual form.
+      const p=PenJoins.plan(g.ch,body,g.adv,st.xH,st.pen,form);
+      if (p.index>=0) {
+        polys=body.map(poly=>poly.map(([x,y])=>[x+p.dx,y])).concat(PenJoins.joins(p,form));
+        advanceWidth=p.adv;
+      } else polys=polys.concat(PenJoins.joins(g.plan,form));
+    }
     for(const poly of polys) for(const [,y] of poly) { yMax=Math.max(yMax,y); yMin=Math.min(yMin,y); }
     const name = master ? aglName(master)+'.join'+form : aglName(n);
-    const o = { name, advanceWidth: g.adv, path: polysToPath(polys) };
+    const o = { name, advanceWidth, path: polysToPath(polys) };
     if (!master && g.uni.length) { o.unicode = g.uni[0]; o.unicodes = g.uni.slice(); }
     gl.push(new ot.Glyph(o));
   }

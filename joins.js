@@ -30,7 +30,45 @@ const PenJoins = (() => {
     }
     return hits.sort((a,b)=>a-b);
   }
-  function plan(ch,polys,adv,h,pen) {
+  // Each hand has its own proportions and pen movement. The two sides of
+  // the shoulder move independently, changing the bowl and counter as well
+  // as the outline. Keep ascenders, dots and accents with their stems.
+  // width, crown, lean, waist, shoulder, bounce, exit run, lift, pressure, swing
+  const forms = [
+    [.86, 1.16, -.17, -.08,  .09, -.04, .47, .21, .79, .045], // tall, upright
+    [1.16, .94,  .03,  .085, -.05,  .03, .33, .09, 1.08, -.04], // wide bowl
+    [1.03, 1.03, .23, -.07, -.11, -.06, .56, .32, .87, .022], // forward sweep
+    [.92,  .92, -.10,  .10,  .14,  .08, .38, .37, 1.01, -.065], // raised shoulder
+    [1.10, 1.10, .10, -.12,  .04, -.09, .48, .14, .93, .035]  // low return
+  ];
+  function reshape(polys, ch, h, form, strength=1) {
+    const [width,crown,lean,waist,shoulder,bounce] = forms[form];
+    let left=Infinity,right=-Infinity;
+    for(const poly of polys) for(const [x,y] of poly) {
+      if(y<-.05*h || y>1.1*h) continue;
+      left=Math.min(left,x); right=Math.max(right,x);
+    }
+    if(!(right>left)) return polys;
+    const span=right-left;
+    const bowl='abcdegopq'.includes(ch.normalize('NFD')[0]);
+    function point([x,y]) {
+      const u=clamp((x-left)/span,0,1), v=y/h;
+      const z=clamp(v,0,1);
+      const arch=4*z*(1-z);
+      const shoulderWeight=z*z*(3-2*z);
+      const side=(2*u-1);
+      // Reshape mid-strokes most strongly on round letters, and offset
+      // the apex of arches on m/n/h. Beyond x-height only carry the offset.
+      const mid=waist*arch*(bowl?side:.65*side+.35);
+      const dx=(width-1)*(x-left)+lean*h*(z-.38+.38*(v-z))
+        +mid*Math.min(span,h)+shoulder*h*shoulderWeight*(bowl ? .38 : 1);
+      const dy=h*((crown-1)*shoulderWeight + shoulder*side*shoulderWeight
+        +bounce*(1-shoulderWeight)*(.45+.55*u) - .48*waist*arch);
+      return [x+.80*strength*dx,y+.70*strength*dy];
+    }
+    return polys.map(poly=>poly.map(point));
+  }
+  function plan(ch,polys,adv,h,pen,form=-1) {
     const index=group(ch);
     if(index<0) return {index,adv,dx:0};
     const entry=slice(polys,1,profiles[index][1]*h);
@@ -66,7 +104,8 @@ const PenJoins = (() => {
       slope=-.55;
     }
     const x=right+dx-inset;
-    const gap=clamp(.45*h+width*.55-y*.38,.32*h,.58*h);
+    const run=form<0 ? .45 : forms[form][6];
+    const gap=clamp(run*h+width*.55-y*.22,.30*h,.68*h);
     return {index,dx,h,x,y,width,slope,adv:Math.round(Math.max(x+gap,adv*.72))};
   }
 
@@ -77,21 +116,22 @@ const PenJoins = (() => {
     const end=p.adv+.05*h, target=h*height, span=end-x;
     // Cubic handles follow the departing stroke and approach the next
     // letter from below. Limit the lift for an already high exit (o, v, w).
-    const a=span*.37, b=Math.min(span*.34, (.09*h+Math.max(0,target-y)*.52)/tangent);
+    const [run,lift,pressure,swing]=forms[i].slice(6);
+    const a=span*run, b=Math.min(span*.42, (lift*h+Math.max(0,target-y)*.35)/tangent);
     const x1=x+a, y1=y+a*slope, x2=end-b, y2=target-b*tangent;
     const lower=[],upper=[];
     for(let k=0;k<=20;k++) {
       const t=k/20,u=1-t;
       const px=u**3*x+3*u*u*t*x1+3*u*t*t*x2+t**3*end;
-      const py=u**3*y+3*u*u*t*y1+3*u*t*t*y2+t**3*target;
+      const py=u**3*y+3*u*u*t*y1+3*u*t*t*y2+t**3*target+16*swing*h*t*t*u*u;
       const vx=u*u*a+2*u*t*(x2-x1)+t*t*b;
-      const vy=u*u*(y1-y)+2*u*t*(y2-y1)+t*t*(target-y2);
-      const r=width*(.56-.175*Math.sin(Math.PI*t))/Math.hypot(vx,vy);
+      const vy=u*u*(y1-y)+2*u*t*(y2-y1)+t*t*(target-y2)+32/3*swing*h*t*u*(1-2*t);
+      const r=width*(.55-(.55-.4*pressure)*Math.sin(Math.PI*t)**2)/Math.hypot(vx,vy);
       lower.push([px+vy*r,py-vx*r]);
       upper.push([px-vy*r,py+vx*r]);
     }
     return [lower.concat(upper.reverse())];
   }
-  return {group,plan,joins};
+  return {group,plan,joins,reshape,forms};
 })();
 if(typeof module!=='undefined') module.exports=PenJoins;
