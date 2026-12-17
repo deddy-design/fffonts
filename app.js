@@ -419,11 +419,12 @@ function activeLetter() { const all = allLetters(); if (!ACTIVE || !all.includes
 const KIND = ch => /[A-Z]/.test(ch) ? 'capital' : /[a-z]/.test(ch) ? 'lowercase' : /[0-9]/.test(ch) ? 'number' : 'character';
 function updatePadStatus(c = counts()) {
   const ch = activeLetter();
+  $('#wTitle').textContent = S.samples[ch]?.kind === 'p' ? `Imported ${KIND(ch)} ${ch}` : `Write the ${KIND(ch)} ${ch}`;
   $('#padClear span').textContent = 'Clear ' + ch;
   $('#padClear').disabled = !hasInk(ch);
   const empty = !Object.keys(S.samples).length;
   $('#resetBtn').disabled = empty;
-  $('#padHint').textContent = empty && undo.at(-1)?.reset ? 'All cleared. Undo to restore.' : 'Write in your own style on the line';
+  $('#padHint').textContent = S.samples[ch]?.kind === 'p' ? 'Draw here to replace this sample' : empty && undo.at(-1)?.reset ? 'All cleared. Undo to restore.' : 'Write in your own style on the line';
   $('#wSub').innerHTML = c.up >= 3 && c.low >= 3 ? '<strong>Ready to generate</strong>' :
     `<span>Capitals <strong>${Math.min(3,c.up)}/3</strong></span><i aria-hidden="true"></i><span>Lowercase <strong>${Math.min(3,c.low)}/3</strong></span>`;
 }
@@ -431,7 +432,6 @@ function setActive(ch) {
   if ($('.pad.drawing')) return;
   ACTIVE = ch; const p = $('#pad'); if (!p) return; p.dataset.ch = ch;
   const all = allLetters(), i = all.indexOf(ch), c = counts();
-  $('#wTitle').textContent = `Write the ${KIND(ch)} ${ch}`;
   updatePadStatus(c);
   $$('#cells .cell').forEach(x => {
     const selected = x.dataset.ch === ch;
@@ -549,9 +549,9 @@ $('#homeCreate').addEventListener('click', async () => {
     hero.inert = false;
   }
 });
-$('#homePhoto').addEventListener('click', () => $('#photoIn').click());
+$('#homePhoto').addEventListener('click', () => openPhoto());
 $('#writeBtn').addEventListener('click', () => enterWrite());
-$('#cells').addEventListener('click', e => { if (e.target.closest('[data-add]')) openPicker(); if (e.target.closest('[data-photo]')) $('#photoIn').click(); });
+$('#cells').addEventListener('click', e => { if (e.target.closest('[data-add]')) openPicker(); if (e.target.closest('[data-photo]')) openPhoto(); });
 new ResizeObserver(() => $$('.cell').forEach(c => redrawCell(c.dataset.ch))).observe($('#cells'));
 function updateCounts() {
   const c = counts();
@@ -652,7 +652,7 @@ $('#plusBtn').addEventListener('click', e => {
 });
 document.addEventListener('click', e => { if (!e.target.closest('.menu')) $$('.menu').forEach(x => x.hidden = true); });
 $('#mAdd').addEventListener('click', () => { $('#plusMenu').hidden = true; openPicker(); });
-$('#mPhoto').addEventListener('click', () => { $('#plusMenu').hidden = true; $('#photoIn').click(); });
+$('#mPhoto').addEventListener('click', () => { $('#plusMenu').hidden = true; openPhoto(); });
 $('#mNew').addEventListener('click', () => { $('#plusMenu').hidden = true; if (newFont() !== false) enterWrite(); });
 /* letter picker */
 let selectedRows;
@@ -673,104 +673,288 @@ $('#pkDone').addEventListener('click', () => { if (selectedRows.up.length < 3 ||
   $('#pkOvl').hidden = true; const o = [...UP, ...LOW, ...DIG]; for (const r of Object.values(S.rows)) r.sort((p, q) => o.indexOf(p) - o.indexOf(q)); changed(); enterWrite(); });
 
 /* ================= photo ================= */
-let PH = null;
-$('#photoIn').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadPhoto(f); e.target.value = ''; });
-function loadPhoto(file) {
-  const url = URL.createObjectURL(file), im = new Image();
-  im.onload = () => { URL.revokeObjectURL(url); PH = { img: im, id: 'ph' + Date.now().toString(36) }; $('#phSeq').value = ''; procPhoto(); $('#phOvl').hidden = false; };
-  im.onerror = () => { URL.revokeObjectURL(url); toast('That photo could not be read. Try a JPG or PNG.'); };
-  im.src = url;
+const photoDialog = $('#phOvl');
+let PH = null, scanWorker, scanVersion = 0;
+function photoError(message='') {
+  $('#phError').textContent = message;
+  $('#phError').hidden = !message;
 }
-function procPhoto() {
-  const im = PH.img, k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
-  const W = Math.round(im.naturalWidth * k), H = Math.round(im.naturalHeight * k);
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0, W, H);
-  const d = x.getImageData(0, 0, W, H).data, g = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) g[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0;
-  const I = new Float64Array((W + 1) * (H + 1));
-  for (let y = 0; y < H; y++) { let s = 0; for (let i = 0; i < W; i++) { s += g[y * W + i]; I[(y + 1) * (W + 1) + i + 1] = I[y * (W + 1) + i + 1] + s; } }
-  const r = Math.max(10, Math.round(Math.min(W, H) / 20)), sens = +$('#phSens').value / 100, m = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) {
-    const xa = Math.max(0, i - r), xb = Math.min(W, i + r + 1), ya = Math.max(0, y - r), yb = Math.min(H, y + r + 1);
-    const mean = (I[yb * (W + 1) + xb] - I[ya * (W + 1) + xb] - I[yb * (W + 1) + xa] + I[ya * (W + 1) + xa]) / ((xb - xa) * (yb - ya));
-    const v = g[y * W + i]; m[y * W + i] = v < mean * (1 - sens) && v < 215 ? 1 : 0;
-  }
-  const lab = new Int32Array(W * H), q = new Int32Array(W * H); let comps = [], id = 0;
-  for (let i = 0; i < W * H; i++) {
-    if (!m[i] || lab[i]) continue; id++; let qh = 0, qt = 0; q[qt++] = i; lab[i] = id; let n = 0, x0 = W, y0 = H, x1 = 0, y1 = 0;
-    while (qh < qt) { const j = q[qh++]; n++; const px = j % W, py = (j / W) | 0; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = px + dx, Y = py + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const kk = Y * W + X; if (m[kk] && !lab[kk]) { lab[kk] = id; q[qt++] = kk; } } }
-    comps.push({ ids: [id], n, x0, y0, x1, y1 });
-  }
-  const minN = Math.max(14, W * H * 0.00003);
-  comps = comps.filter(b => b.n >= minN && (b.x1 - b.x0) < W * 0.6 && (b.y1 - b.y0) < H * 0.6);
-  let merged = true;
-  while (merged) {
-    merged = false;
-    outer: for (let a = 0; a < comps.length; a++) for (let b = a + 1; b < comps.length; b++) {
-      const A = comps[a], B = comps[b];
-      const ov = Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0), wmin = Math.min(A.x1 - A.x0, B.x1 - B.x0) + 1;
-      const gap = Math.max(A.y0, B.y0) - Math.min(A.y1, B.y1), hmax = Math.max(A.y1 - A.y0, B.y1 - B.y0) + 1;
-      if (ov > wmin * 0.5 && gap < hmax * 0.7) { comps[a] = { ids: A.ids.concat(B.ids), n: A.n + B.n, x0: Math.min(A.x0, B.x0), y0: Math.min(A.y0, B.y0), x1: Math.max(A.x1, B.x1), y1: Math.max(A.y1, B.y1) }; comps.splice(b, 1); merged = true; break outer; }
+function photoStep(step) {
+  const review = step === 2, busy = step === 0;
+  $('#phStep').textContent = review ? 'Step 2 of 2' : 'Step 1 of 2';
+  $('#phTitle').textContent = review ? 'Match your letters' : 'Add your handwriting';
+  $('#phHint').textContent = review
+    ? 'Type each letter as shown, matching the case. Leave a box blank to skip it.'
+    : 'Start with 3 capitals and 3 lowercase letters. Try these six, or use your own. You can add more later.';
+  $('#phStart').hidden = review || busy;
+  $('#phPrivacy').hidden = review;
+  $('#phReview').hidden = !review;
+  $('#phActions').hidden = !review || !PH?.boxes.length;
+  $('#phBusy').hidden = !busy;
+  $('#phBusy').textContent = busy ? 'Finding the ink on your page…' : '';
+  $('.phBody').scrollTop = 0;
+}
+function openPhoto() {
+  photoError();
+  photoStep(1);
+  photoDialog.hidden = false;
+  requestAnimationFrame(()=>{ if (!photoDialog.hidden) $('#phChoose').focus({preventScroll:true}); });
+}
+function releasePhoto() {
+  scanVersion++;
+  scanWorker?.terminate();
+  scanWorker = PH = null;
+  $('#phTiles').replaceChildren();
+  $('#phCanvas').width = 0;
+  photoDialog.classList.remove('drag');
+}
+$('#phCancel').onclick = () => photoDialog.hidden = true;
+$('#phChoose').onclick = $('#phChange').onclick = () => $('#photoIn').click();
+$('#phTake').onclick = () => $('#phCamera').click();
+$('#phPrint').onclick = () => $('#qaSheet').click();
+for (const input of [$('#photoIn'),$('#phCamera')]) input.onchange = () => {
+  const file = input.files[0];
+  input.value = '';
+  if (file) loadPhoto(file);
+};
+photoDialog.ondragover = event => {
+  event.preventDefault();
+  photoDialog.classList.add('drag');
+};
+photoDialog.ondragleave = event => {
+  if (!photoDialog.contains(event.relatedTarget)) photoDialog.classList.remove('drag');
+};
+photoDialog.ondrop = event => {
+  event.preventDefault();
+  photoDialog.classList.remove('drag');
+  if (event.dataTransfer.files.length === 1) loadPhoto(event.dataTransfer.files[0]);
+  else photoError('Drop one photo at a time.');
+};
+photoDialog.onpaste = event => {
+  const file = event.clipboardData.files[0];
+  if (file) { event.preventDefault(); loadPhoto(file); }
+};
+function adjustPhoto(open) {
+  $('#phAdjustments').hidden = !open;
+  $('#phAdjust').setAttribute('aria-expanded',open);
+}
+$('#phAdjust').onclick = () => adjustPhoto($('#phAdjustments').hidden);
+$('#phSens').oninput = event => paintSlider(event.target);
+$('#phSens').onchange = () => loadPhoto(null);
+
+async function loadPhoto(file) {
+  if (!file && !PH) return;
+  const version = ++scanVersion;
+  scanWorker?.terminate();
+  const current = () => version === scanVersion && !photoDialog.hidden;
+  const old = PH, sensitivity = file ? 30 : +$('#phSens').value;
+  photoError();
+  photoStep(0);
+  $('#phCancel').focus({preventScroll:true});
+  try {
+    let src = old?.src;
+    if (file) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      try { img.src = url; await img.decode(); }
+      finally { URL.revokeObjectURL(url); }
+      if (!current()) return;
+      const scale = Math.min(1,1600 / Math.max(img.naturalWidth,img.naturalHeight));
+      src = document.createElement('canvas');
+      src.width = Math.max(1, Math.round(img.naturalWidth*scale));
+      src.height = Math.max(1, Math.round(img.naturalHeight*scale));
+      const ctx = src.getContext('2d',{willReadFrequently:true});
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0,0,src.width,src.height);
+      ctx.drawImage(img,0,0,src.width,src.height);
     }
+    const W = src.width, H = src.height;
+    const pixels = () => src.getContext('2d').getImageData(0,0,W,H).data;
+    const sens = (44-sensitivity)/100;
+    let result;
+    try {
+      scanWorker = new Worker('photo-scan.js?v=1');
+      result = await new Promise((resolve,reject)=>{
+        scanWorker.onmessage = event => resolve(event.data);
+        scanWorker.onerror = scanWorker.onmessageerror = reject;
+        const d = pixels();
+        scanWorker.postMessage({W,H,d,sens},[d.buffer]);
+      });
+    } catch {
+      if (!current()) return;
+      result = scanInk({W,H,d:pixels(),sens});
+    }
+    if (!current()) return;
+    if (result.crowded) throw new Error('crowded');
+    const labels = result.boxes.map(()=>''), used = new Set();
+    if (!file) old.boxes.forEach((a,i)=>{
+      if (!old.labels[i]) return;
+      const index = result.boxes.findIndex((b,j)=>{
+        const intersection = Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)+1) *
+          Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)+1);
+        const area = r => (r.x1-r.x0+1)*(r.y1-r.y0+1);
+        return !used.has(j) && intersection > .75*Math.max(area(a),area(b));
+      });
+      if (index>=0) { labels[index] = old.labels[i]; used.add(index); }
+    });
+    PH = {...result,W,H,src,labels,sensitivity,id:file?'ph'+Date.now().toString(36):old.id};
+    $('#phRescan').textContent = !file && old.labels.filter(Boolean).length > used.size
+      ? 'Some shapes changed. Check the blank boxes before adding samples.' : '';
+    showPhoto(!file);
+  } catch (error) {
+    if (!current()) return;
+    PH = old;
+    photoStep(old ? 2 : 1);
+    if (old) { $('#phSens').value = old.sensitivity; paintSlider($('#phSens')); }
+    photoError(error.message === 'crowded'
+      ? 'Too many marks to separate. Crop the photo to a few letters on plain paper and try again.'
+      : 'We couldn’t read this photo. Try a JPG or PNG.');
+    $(old ? '#phChange' : '#phChoose').focus();
+  } finally {
+    if (version === scanVersion) { scanWorker?.terminate(); scanWorker = null; }
   }
-  const medH = comps.map(b => b.y1 - b.y0).sort((p, q2) => p - q2)[comps.length >> 1] || 1;
-  comps = comps.filter(b => (b.y1 - b.y0) > medH * 0.18);
-  comps.sort((p, q2) => (p.y0 + p.y1) - (q2.y0 + q2.y1));
-  const lines = [];
-  for (const b of comps) { const cy = (b.y0 + b.y1) / 2; const L = lines.find(l => cy > l.y0 && cy < l.y1); if (L) { L.items.push(b); L.y0 = Math.min(L.y0, b.y0); L.y1 = Math.max(L.y1, b.y1); } else lines.push({ y0: b.y0, y1: b.y1, items: [b] }); }
-  lines.sort((p, q2) => p.y0 - q2.y0);
-  PH.boxes = lines.flatMap(l => l.items.sort((p, q2) => p.x0 - q2.x0));
-  Object.assign(PH, { W, H, lab, src: c });
-  drawPhoto();
 }
-function phLabels() { const seq = [...$('#phSeq').value.replace(/\s+/g, '')]; return PH.boxes.map((b, i) => { const c = seq[i]; return c && /[A-Za-z0-9]/.test(c) ? c : null; }); }
-function drawPhoto() {
-  const cv = $('#phCanvas'), { W, H } = PH; cv.width = W; cv.height = H; const x = cv.getContext('2d');
-  x.drawImage(PH.src, 0, 0);
-  const labs = phLabels(), lw = Math.max(2, W / 400), fs = Math.max(14, W / 45);
-  x.font = `500 ${fs}px system-ui`;
-  PH.boxes.forEach((b, i) => {
-    const c = labs[i]; x.strokeStyle = c ? '#c83f08' : 'rgba(120,120,120,.8)'; x.lineWidth = lw; x.setLineDash(c ? [] : [6, 6]);
-    x.strokeRect(b.x0 - 4, b.y0 - 4, b.x1 - b.x0 + 8, b.y1 - b.y0 + 8);
-    const t = c || String(i + 1); x.fillStyle = c ? '#c83f08' : 'rgba(110,110,110,.9)'; const tw = x.measureText(t).width + 10;
-    x.fillRect(b.x0 - 4, b.y0 - 6 - fs * 1.2, tw, fs * 1.2); x.fillStyle = '#fff'; x.fillText(t, b.x0 + 1, b.y0 - 10);
+function inkCrop(b,scale) {
+  const w=b.x1-b.x0+1, h=b.y1-b.y0+1, ids=new Set(b.ids);
+  const full=document.createElement('canvas');
+  full.width=w; full.height=h;
+  const ctx=full.getContext('2d'), data=ctx.createImageData(w,h);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++)
+    if(ids.has(PH.lab[(b.y0+y)*PH.W+b.x0+x])) data.data[(y*w+x)*4+3]=255;
+  ctx.putImageData(data,0,0);
+  if(scale>=1) return full;
+  const crop=document.createElement('canvas');
+  crop.width=Math.max(1,Math.round(w*scale)); crop.height=Math.max(1,Math.round(h*scale));
+  const out=crop.getContext('2d');
+  out.imageSmoothingQuality='high';
+  out.drawImage(full,0,0,crop.width,crop.height);
+  return crop;
+}
+function showPhoto(rescan) {
+  const {W,H,boxes,labels}=PH, count=boxes.length;
+  photoStep(2);
+  adjustPhoto(rescan || !count);
+  $('#phSens').value = PH.sensitivity;
+  paintSlider($('#phSens'));
+  const cv=$('#phCanvas'); cv.width=W; cv.height=H;
+  const ctx=cv.getContext('2d');
+  ctx.drawImage(PH.src,0,0);
+  const size=Math.max(10,W/35);
+  ctx.font='500 '+size+'px system-ui';
+  ctx.lineWidth=Math.max(1,W/440);
+  const tiles=$('#phTiles');
+  tiles.replaceChildren();
+  const scale=Math.min(1,190/Math.max(1,...boxes.map(b=>b.y1-b.y0+1)));
+  boxes.forEach((b,i)=>{
+    ctx.fillStyle=ctx.strokeStyle='#b63a0a';
+    ctx.strokeRect(b.x0-3,b.y0-3,b.x1-b.x0+6,b.y1-b.y0+6);
+    const y=Math.max(0,b.y0-size*1.4);
+    ctx.fillRect(b.x0,y,size*1.6,size*1.3);
+    ctx.fillStyle='#fff'; ctx.fillText(i+1,b.x0+size*.15,y+size);
+    const tile=document.createElement('label');
+    tile.innerHTML='<span>'+(i+1)+'</span><input type="text" placeholder="–" aria-label="Sample '+(i+1)+'" maxlength="1" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">';
+    const input=tile.lastElementChild;
+    b.img=inkCrop(b,scale);
+    tile.insertBefore(b.img,input);
+    input.value=labels[i];
+    input.onfocus=()=>input.select();
+    input.oninput=()=>{
+      PH.beforeFill=null;
+      paintPhotoShortcut();
+      labels[i]=input.value;
+      updatePhoto(true);
+      if (/^[A-Za-z0-9]$/.test(input.value)) tile.nextElementSibling?.querySelector('input').focus();
+    };
+    input.onkeydown=event=>{
+      if (event.key==='Enter' || event.key===' ') {
+        event.preventDefault();
+        (tile.nextElementSibling?.querySelector('input') || $('#phUse')).focus();
+      } else if (event.key==='Backspace' && !input.value) {
+        event.preventDefault(); tile.previousElementSibling?.querySelector('input').focus();
+      }
+    };
+    input.onpaste=event=>{
+      if(event.clipboardData.files.length) return;
+      event.preventDefault();
+      const text=event.clipboardData.getData('text').replace(/\s/g,'');
+      if(!/^[A-Za-z0-9]+$/.test(text) || text.length>count-i) return photoError('Paste one letter or number per remaining box.');
+      PH.beforeFill=null; paintPhotoShortcut(); fillPhoto(text,i);
+    };
+    tiles.append(tile);
   });
-  const n = labs.filter(Boolean).length;
-  const duplicate = new Set(labs.filter(Boolean)).size !== n;
-  const seq = $('#phSeq').value.replace(/\s+/g, '');
-  const issue = !PH.boxes.length ? 'No letters found. Adjust sensitivity.' :
-    /[^A-Za-z0-9_]/.test(seq) ? 'Use A–Z, a–z, 0–9 or _ to skip.' :
-    duplicate ? 'Repeated letter. Use _ to skip a duplicate.' :
-    seq.length > PH.boxes.length ? 'More labels than boxes. Check the photo.' : '';
-  $('#phCount').textContent = issue || `${PH.boxes.length} boxes found, ${n} labelled`;
-  $('#phUse').disabled = !n || !!issue; $('#phUse').textContent = n ? `Use ${n} letter${n > 1 ? 's' : ''}` : 'Use these letters';
-}
-$('#phSeq').addEventListener('input', drawPhoto);
-paintSlider($('#phSens'));
-$('#phSens').addEventListener('input', event => paintSlider(event.target));
-$('#phSens').addEventListener('change', procPhoto);
-$('#phCancel').addEventListener('click', () => { $('#phOvl').hidden = true; PH = null; });
-$('#phUse').addEventListener('click', () => {
-  const labs = phLabels(), use = PH.boxes.map((b, i) => [b, labs[i]]).filter(p => p[1]);
-  const existing = use.filter(([, ch]) => hasInk(ch)).map(([, ch]) => ch);
-  if (existing.length && !confirm('Replace the current samples for ' + existing.join(', ') + '?')) return;
-  // An import is a single action even when it replaces multiple letters.
-  undo.push({ all: { ...S.samples }, rows: structuredClone(S.rows) });
-  if (undo.length > 80) undo.shift();
-  $('#undoBtn').disabled = false;
-  const maxH = Math.max(...use.map(([b]) => b.y1 - b.y0 + 1)), f = Math.min(1, 190 / maxH);
-  for (const [b, ch] of use) {
-    const w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1, set = new Set(b.ids);
-    const full = document.createElement('canvas'); full.width = w; full.height = h; const fx = full.getContext('2d'); const id = fx.createImageData(w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (set.has(PH.lab[(b.y0 + y) * PH.W + b.x0 + x])) id.data[(y * w + x) * 4 + 3] = 255;
-    fx.putImageData(id, 0, 0);
-    const o = document.createElement('canvas'); o.width = Math.max(1, Math.round(w * f)); o.height = Math.max(1, Math.round(h * f)); const ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high'; ox.drawImage(full, 0, 0, o.width, o.height);
-    S.samples[ch] = { kind: 'p', png: o.toDataURL('image/png'), src: PH.id, img: o };
-    const r = S.rows[rowOf(ch)]; if (!r.includes(ch)) r.push(ch);
+  $('#phQuick').hidden=!count;
+  $('#phFound').textContent=count+' '+(count===1?'sample':'samples')+' found';
+  $('#phSheet').hidden=count>SHEET.length;
+  paintPhotoShortcut();
+  if (!count) {
+    $('#phTitle').textContent='No letters found';
+    $('#phHint').textContent='Try increasing ink detection, or choose a closer photo with space between the letters.';
   }
-  $('#phOvl').hidden = true; PH = null; changed(); enterWrite(allLetters().find(c => !hasInk(c))); if (!isReady()) toast(`${use.length} letter${use.length > 1 ? 's' : ''} added from your photo.`);
-});
+  updatePhoto(true);
+  (rescan ? $('#phSens') : $('#phChange')).focus({preventScroll:true});
+}
+function fillPhoto(text,start=0) {
+  const inputs=$$('#phTiles input');
+  [...text].forEach((ch,j)=>inputs[start+j].value=PH.labels[start+j]=ch);
+  updatePhoto(true);
+}
+function paintPhotoShortcut() {
+  $('#phSheet').textContent=PH.beforeFill?'Undo fill':PH.boxes.length===6?'Fill H O A n o a':'Use printed sheet order';
+}
+$('#phSheet').onclick=()=>{
+  if (PH.beforeFill) {
+    fillPhoto(PH.beforeFill);
+    PH.beforeFill=null;
+  } else {
+    PH.beforeFill=PH.labels.slice();
+    fillPhoto(SHEET.slice(0,PH.boxes.length));
+  }
+  paintPhotoShortcut();
+};
+$('#phConsent').onchange=()=>updatePhoto(false);
+function updatePhoto(resetConsent) {
+  const labs=PH.labels, active=labs.filter(Boolean), n=active.length;
+  const existing=[...new Set(active.filter(hasInk))];
+  const duplicates=active.filter((v,i)=>active.indexOf(v)!==i);
+  const invalid=ch=>ch && !/^[a-zA-Z0-9]$/.test(ch);
+  $$('#phTiles input').forEach((el,i)=>el.setAttribute('aria-invalid',String(!!invalid(labs[i]) || duplicates.includes(labs[i]))));
+  const issue = active.some(invalid) ? 'Use A–Z, a–z or 0–9. Leave other boxes blank.'
+    : duplicates.length ? 'Keep only one “'+duplicates[0]+'”. Clear the extra box to skip it.' : '';
+  photoError(issue);
+  const consent=$('#phConsent');
+  if(resetConsent) consent.checked=false;
+  $('#phReplace').hidden=!existing.length || !!issue;
+  $('#phReplace span').textContent=existing.length>6 ? 'Replace '+existing.length+' existing samples' : 'Replace existing samples for '+existing.join(', ');
+  const missing=chars=>Math.max(0,3-[...chars].filter(ch=>active.includes(ch)||hasInk(ch)).length);
+  const up=missing(UP), low=missing(LOW);
+  const need=[up && (up+' capital'+(up===1?'':'s')), low && (low+' lowercase')].filter(Boolean);
+  const count=$('#phCount');
+  count.textContent=issue?'Check highlighted boxes':n+' of '+labs.length+' selected';
+  const status=document.createElement('small');
+  status.textContent=need.length ? 'Still needed · '+need.join(' and ') : 'Ready to generate after import';
+  count.append(status);
+  $('#phUse').disabled=!n || !!issue || (!!existing.length && !consent.checked);
+  $('#phUse').textContent=n?'Add '+n+' sample'+(n===1?'':'s'):'Add samples';
+}
+$('#phUse').onclick=()=>{
+  const use=PH.labels.map((ch,i)=>[ch,PH.boxes[i].img]).filter(([ch])=>ch);
+  const samples=use.map(([ch,img])=>[ch,{kind:'p',png:img.toDataURL('image/png'),src:PH.id,img}]);
+  undo.push({all:{...S.samples},rows:structuredClone(S.rows)});
+  if(undo.length>80) undo.shift();
+  $('#undoBtn').disabled=false;
+  for(const [ch,sample] of samples) {
+    S.samples[ch]=sample;
+    const row=S.rows[rowOf(ch)];
+    if(!row.includes(ch)) row.push(ch);
+  }
+  photoDialog.hidden=true;
+  SEEN=false;
+  changed();
+  const c=counts(), next=c.up<3?S.rows.up:c.low<3?S.rows.low:[];
+  enterWrite(next.find(ch=>!hasInk(ch)) || samples[0][0]);
+  if(isReady()) $('#goBtn').focus({preventScroll:true});
+  toast(samples.length+' sample'+(samples.length===1?'':'s')+' added. '+(isReady()?'Ready to generate.':'Keep writing or add another photo.'));
+};
 
 /* ================= preview & panels ================= */
 let CUR = PRESETS[0].id;
@@ -911,7 +1095,7 @@ $('#stepsCard').addEventListener('click', e => {
 });
 const SHEET = [...'HOAnoa', ...'BCDEFGIJKLMNPQRSTUVWXYZ', ...'bcdefghijklmpqrstuvwxyz', ...'0123456789'].slice(0, 63);
 $('#qaSheet').addEventListener('click', async () => {
-  const b = $('#qaSheet'); b.disabled = true;
+  const b = $('#qaSheet'); b.disabled = $('#phPrint').disabled = true;
   try {
     if (!window.jspdf) await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), L = [226, 229, 236];
@@ -921,10 +1105,9 @@ $('#qaSheet').addEventListener('click', async () => {
     SHEET.forEach((ch, i) => { const x = x0 + (i % cols) * bw, y = y0 + Math.floor(i / cols) * bh; pdf.setLineWidth(.2); pdf.rect(x, y, bw, bh); pdf.setLineDashPattern([.8, .8], 0); pdf.line(x + 2, y + bh * .74, x + bw - 2, y + bh * .74); pdf.setLineDashPattern([], 0); pdf.setFontSize(7); pdf.text(ch, x + 1.5, y + 3.6); });
     await saveFile('FFFonts-letter-sheet.pdf', pdf.output('arraybuffer'), 'pdf');
   } catch (x) { console.error(x); toast('The sheet could not be made. Try again.'); }
-  finally { b.disabled = false; }
+  finally { b.disabled = $('#phPrint').disabled = false; }
 });
-$('#phSheet').addEventListener('click', () => { $('#phSeq').value = SHEET.slice(0, PH.boxes.length).join(''); $('#phSeq').dispatchEvent(new Event('input')); });
-$('#photoBtn').addEventListener('click', () => $('#photoIn').click());
+$('#photoBtn').addEventListener('click', () => openPhoto());
 const svgPat = (w, h, body) => `url(data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
 const DOTS = (c, s = 12, r = 1.3) => svgPat(s, s, `<circle cx='${s / 2}' cy='${s / 2}' r='${r}' fill='${c}'/>`);
 const PAT = { draft: '#141414', [LOOSE.id]:LOOSE.color, ...Object.fromEntries(PRESETS.map(p => [p.id,p.color])) };
@@ -1747,7 +1930,7 @@ for (const layer of $$('.ovl, #detail')) {
   let previous;
   new MutationObserver(() => {
     if (layer.hidden) {
-      if (layer.id === 'phOvl') PH = null;
+      if (layer.id === 'phOvl') releasePhoto();
       if (!$('.ovl:not([hidden])') && (document.activeElement === document.body || layer.contains(document.activeElement))) {
         let target = previous;
         // FontFace swaps replace gallery buttons while details are open.
@@ -2442,7 +2625,7 @@ async function init() {
   hydrateIcons(); { let m = false; try { m = localStorage.getItem('fffonts.rmin') === '1'; } catch { } setRMin(m); $('#rMin').addEventListener('click', () => setRMin(true));
     $('#rRail').addEventListener('click', ev => { const b = ev.target.closest('[data-r]'); if (!b) return; const k = b.dataset.r;
       if (k === 'open') setRMin(false); if (['style', 'w', 'info'].includes(k)) { setRMin(false); setRTab(k); }
-      if (k === 'write') enterWrite(); if (k === 'photo') $('#photoIn').click(); if (k === 'otf') downloadOTF(CUR, null); if (k === 'det') openDetail(CUR); }); } paintThemeBtn(); for (const button of $$('.thm')) button.addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
+      if (k === 'write') enterWrite(); if (k === 'photo') openPhoto(); if (k === 'otf') downloadOTF(CUR, null); if (k === 'det') openDetail(CUR); }); } paintThemeBtn(); for (const button of $$('.thm')) button.addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
   dlCap();
   renderFan(); // Show the covers even while storage and font files are loading.
   storeP = (async () => { await store.init(); MINE = await store.list(); storeReady = true; syncDraftStatus(); renderAll(); updateCounts(); warmMine(); })();

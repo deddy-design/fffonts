@@ -724,7 +724,88 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
 .dlg .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .row input[type=range]{flex:1;width:auto;min-width:120px}
-#phCanvas{width:100%;height:auto;max-height:44vh;object-fit:contain;border-radius:12px;background:var(--card);display:block;border:1px solid var(--line)}
+#phOvl{grid-template: minmax(0,1fr) / minmax(0,1fr);padding:12px}
+#phOvl .dlg{width:min(556px,100%);overflow:hidden;grid-template-rows:auto minmax(0,1fr) auto;padding:0;gap:0;--pad:clamp(18px,4vw,28px)}
+#phOvl.drag .dlg{outline:3px solid var(--acc)}
+.phHead,.phTools,#phActions>div,.phChoices,#phPrivacy,#phReplace{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.phHead{padding:22px var(--pad) 12px}
+#phStep{color:var(--hi);font-size:12px;font-weight:500;margin-bottom:5px}
+#phTitle{font-size:clamp(22px,4vw,26px);letter-spacing:-.04em;font-weight:600}
+#phCancel{background:var(--soft);height:38px;width:38px;flex:none}
+.phBody{padding:0 var(--pad) 18px;overflow:auto;overscroll-behavior:contain;font-size:14px;line-height:1.5}
+.phBody p,#phDropHint,#phFound,#phPrivacy,#phCount small{color:var(--muted)}
+#phStart{display:grid;gap:14px}
+#phHint{margin-bottom:16px}
+#phPaper{background-color:var(--soft);background-image:linear-gradient(var(--ring) .5px,transparent .5px),linear-gradient(90deg,var(--ring) .5px,transparent .5px);background-size:20px 20px;border-radius:18px;padding:14px 6% 17px;box-shadow:inset 0 0 0 1px var(--ring)}
+#phPaper svg{display:block;width:100%}
+#phPaper div{display:grid;grid-template-columns:1fr 1fr;text-align:center;color:var(--muted);font-weight:500;font-size:12px}
+#phOvl .pill{min-height:44px;font-size:14px;flex-shrink:0}
+.phChoices{gap:8px;margin-top:3px}
+.phChoices .pill{flex:1;padding:0 10px}
+#phTake{display:none}
+#phDropHint,#phPrint{justify-self:center;font-size:13px}
+#phDropHint{margin-top:-7px}
+#phOvl .lnk{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--hi);font-weight:500;font-size:13px;min-height:36px;padding:0}
+#phPrivacy,#phActions{padding:15px var(--pad);border-top:1px solid var(--line)}
+#phPrivacy{justify-content:center;font-size:12px;gap:6px}
+#phReview{display:grid;gap:8px}
+#phAdjustments{padding:12px;background:var(--soft);border-radius:16px;font-size:12px}
+#phCanvas{display:block;width:100%;max-height:24vh;object-fit:contain;border-radius:10px;margin-bottom:10px}
+#phAdjustments .row{color:var(--muted);gap:6px;flex-wrap:nowrap}
+#phSens{min-width:50px;height:34px}
+#phTiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#phTiles label{display:grid;position:relative;gap:4px;background:var(--soft);border-radius:14px;padding:5px}
+#phTiles label:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
+#phTiles label span{color:var(--muted);font-size:11px;text-align:center}
+#phTiles canvas{width:100%;height:54px;object-fit:contain;padding:4px}
+html[data-theme=dark] #phTiles canvas{filter:invert(1)}
+#phTiles input{width:100%;padding:0;text-align:center;height:42px;border-radius:10px;background:var(--card);color:var(--ink);border:1px solid var(--line2);font-size:17px}
+#phTiles input[aria-invalid=true]{border:2px solid var(--neg)}
+#phFound,#phCount small{font-size:12px}
+#phCount{font-size:14px;font-weight:500}
+#phCount small{display:block;font-weight:400}
+#phError{position:sticky;bottom:0;background:var(--card);padding-block:6px;font-weight:500}
+#phError,#phRescan:not(:empty){margin-top:10px;color:var(--neg);font-size:13px}
+#phReplace{margin-bottom:12px;justify-content:start;gap:8px;cursor:pointer}
+#phReplace input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+#phBusy{padding:30px 0;text-align:center}
+#phBusy:before{content:'';display:inline-block;vertical-align:middle;width:14px;height:14px;margin-right:9px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--acc)}
+@media(prefers-reduced-motion:no-preference){#phBusy:before{animation:phSpin .8s linear infinite}#phOvl .dlg{animation:phIn .2s ease-out}}
+@keyframes phSpin{to{transform:rotate(1turn)}}
+@keyframes phIn{from{opacity:0;transform:translateY(7px)}}
+@media(max-width:510px){
+ #phTiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #phOvl .dlg{border-radius:22px;--pad:16px}
+ #phActions>div{flex-direction:column;align-items:stretch;gap:9px}
+ #phOvl .phTools{gap:4px;flex-wrap:wrap}
+ #phOvl .lnk{min-height:40px}
+ .phChoices{flex-wrap:wrap}
+ .phChoices .pill{flex-basis:126px;font-size:13px}
+}
+@media(max-height:660px){
+ .phHead{padding-block:13px 8px}
+ #phStep{margin-bottom:2px}
+ .phBody{padding-bottom:10px}
+ #phHint{margin-bottom:6px;font-size:13px;line-height:1.35}
+ #phOvl .phTools .lnk{min-height:32px}
+ #phReview{gap:3px}
+ #phTiles{gap:6px}
+ #phTiles label{gap:1px;padding:4px}
+ #phTiles canvas{height:34px}
+ #phTiles input{height:38px}
+ #phActions,#phPrivacy{padding-block:10px}
+ #phPaper{padding:6px 12% 9px}
+ #phStart{gap:10px}
+}
+@media(max-height:420px){
+ #phOvl{padding:4px}
+ #phActions>div{flex-direction:row;align-items:center}
+ #phActions .pill{min-height:38px;font-size:12px;padding-inline:10px}
+ #phTitle{font-size:18px}
+ #phStep{display:none}
+ #phReplace{margin-bottom:5px}
+}
+@media(pointer:coarse){#phTake{display:inline-flex}#phDropHint{display:none}}
 .picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
 .picker button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:16px}
 .picker button[aria-pressed=true]{background:var(--lime);color:var(--on-lime);border-color:var(--acc)}
@@ -760,16 +841,54 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
   <p class="muted" style="font-size:12px">Cursive adapts each connecting stroke to the following letter. Synthesized letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards).</p>
 </div></div>
 
-<div class="ovl" id="phOvl" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="phTitle">
-  <h3 id="phTitle">Check the letters in your photo</h3>
-  <p class="muted">Best results: dark pen on white paper, letters spaced apart, shot straight from above in even light. The photo stays in your browser.</p>
-  <canvas id="phCanvas"></canvas>
-  <label class="f" for="phSeq">Type the letters in the photo, line by line, left to right. Use _ to skip a box.
-    <input type="text" id="phSeq" autocomplete="off" placeholder="e.g. HOAnoa"></label>
-  <button class="lnk" id="phSheet" type="button" style="justify-self:start">I used the FFFonts letter sheet</button>
-  <div class="row"><label for="phSens">Ink sensitivity</label><input type="range" class="slider" id="phSens" min="4" max="40" value="14"><span class="muted" id="phCount" role="status"></span></div>
-  <div class="acts"><button class="pill" id="phCancel">Cancel</button><button class="pill acc" id="phUse" disabled>Use these letters</button></div>
-</div></div>
+<div class="ovl" id="phOvl" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="phTitle" aria-describedby="phHint">
+    <header class="phHead">
+      <div><div id="phStep"></div><h3 id="phTitle"></h3></div>
+      <button class="ib" id="phCancel" aria-label="Close photo import"><i data-ic="x"></i></button>
+    </header>
+    <div class="phBody">
+      <p id="phHint"></p>
+      <section id="phStart">
+        <div id="phPaper" role="img" aria-label="Example of three capital letters H, O, A and three lowercase letters n, o, a with space between them">
+          <svg viewBox="0 0 376 94" fill="none" aria-hidden="true">
+            <path stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M26 18Q23 40 20 73M57 17Q53 50 52 73M16 47L60 43 M108 20C87 8 70 70 97 72C121 74 129 16 107 18 M136 73Q148 43 165 16Q173 50 175 72M137 54L179 49 M207 43L204 72Q227 25 230 47C233 60 223 79 240 68 M274 41C255 37 247 73 266 72C284 71 289 40 271 43 M343 46C328 27 304 71 321 72Q332 74 344 42Q333 83 355 67"/>
+          </svg>
+          <div><span>3 capitals</span><span>3 lowercase</span></div>
+        </div>
+        <p>Use dark ink on plain white paper. Leave space between letters and take the photo from directly above.</p>
+        <div class="phChoices"><button id="phChoose" class="pill acc"><i data-ic="file"></i>Choose a photo</button><button class="pill" id="phTake"><i data-ic="camera"></i>Take a photo</button></div>
+        <small id="phDropHint">You can also drop or paste an image here.</small>
+        <button class="lnk" id="phPrint"><i data-ic="download" data-s="14"></i> Download letter sheet (PDF)</button>
+      </section>
+      <section id="phReview" hidden>
+        <div class="phTools">
+          <button class="lnk" id="phChange">Change photo</button>
+          <button class="lnk" id="phAdjust" aria-expanded="false" aria-controls="phAdjustments"><i data-ic="sliders" data-s="14"></i> Adjust detection</button>
+        </div>
+        <div id="phAdjustments" hidden>
+          <canvas id="phCanvas" role="img" aria-label="Photo with detected samples numbered in reading order"></canvas>
+          <label for="phSens">Ink detection</label>
+          <div class="row"><span>Darker ink</span><input type="range" class="slider" id="phSens" min="4" max="40" value="30"><span>Fainter ink</span></div>
+          <p id="phRescan" role="status"></p>
+        </div>
+        <div class="phTools" id="phQuick">
+          <span id="phFound"></span>
+          <button class="lnk" id="phSheet"></button>
+        </div>
+        <div id="phTiles"></div>
+      </section>
+      <p id="phBusy" role="status" hidden></p>
+      <p id="phError" role="alert" hidden></p>
+    </div>
+    <footer id="phPrivacy"><i data-ic="lock" data-s="14"></i> Your original photo stays in this browser.</footer>
+    <footer id="phActions" hidden>
+      <label id="phReplace" hidden><input type="checkbox" id="phConsent"><span></span></label>
+      <div><div id="phCount" role="status" aria-live="polite"></div><button class="pill acc" id="phUse" disabled>Add samples</button></div>
+    </footer>
+    <input type="file" id="phCamera" accept="image/*" capture="environment" hidden>
+  </div>
+</div>
 
 <div class="ovl" id="pkOvl" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pkTitle">
   <h3 id="pkTitle">Add letters to write</h3>
@@ -1156,6 +1275,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 <script src="lockup.js?v=joins1"></script>
 <script src="mockups.js?v=coffee-3"></script>
 <script src="tunnel.js?v=motion-3"></script>
-<script src="app.js?v=joins1"></script>
+<script src="photo-scan.js?v=1"></script>
+<script src="app.js?v=photo1"></script>
 </body>
 </html>
