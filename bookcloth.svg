@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <defs>
+    <pattern id="threads" width="5" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 2.5h5M0 5.5h5M2 0v6M4.5 0v6" stroke="#1c1107" stroke-opacity=".22" stroke-width=".8"/>
+      <path d="M.8 0v2M3.3 3v2M0 3.7h1.6M2.5.7h1.6" stroke="#fff9e8" stroke-opacity=".33" stroke-width=".9"/>
+    </pattern>
+    <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".59 .78" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncR type="linear" slope="3" intercept="-1"/>
+        <feFuncG type="linear" slope="3" intercept="-1"/>
+        <feFuncB type="linear" slope="3" intercept="-1"/>
+        <feFuncA type="linear" slope="0" intercept=".23"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+  <rect width="120" height="120" fill="url(#threads)"/>
+  <rect width="120" height="120" filter="url(#grain)"/>
+</svg>

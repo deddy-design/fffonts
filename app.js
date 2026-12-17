@@ -77,6 +77,33 @@ const PRESETS = [
     desc: 'A broad nib held at an angle gives this book hand its cut edges. Wide capitals and a looped g leave a dark, measured impression.',
     st: { base: 'print', pen: 85, maxPen: 156, xH: 437, asc: 744, desc: -242, slant: -.115, width: 1.14, wobble: .36, texture: .12, spacing: .94, nib: 'obl' } }
 ].map(p => p.external ? p : ({ ...p, id: p.name.toLowerCase(), designer: 'FFFonts', st: { ...p.st, design: p.name, alts: true } }));
+const LOOSE = {
+  id:'loose', name:'Loose', originalName:'ATP Paper Glass', designer:'ATP', external:true,
+  color:'#191918', ink:'#fffaf0', accent:'#ece4d4', tags:['Script','Cut edges'],
+  line:'Efficiency Is Not the Same as Beauty', words:['Letters','gone','Loose'],
+  desc:'Connected brush lettering with heavy downstrokes, angular turns and an uneven baseline.'
+};
+// Optional licensed web files, keyed by style. Installed fonts also work without a file URL.
+const looseFiles = {};
+async function resolveLoose() {
+  const cuts = ['Regular','Round','Blur','Textured','Round Textured','Blur Textured'];
+  const faces = await Promise.all(cuts.map(async style => {
+    const suffix = style.replaceAll(' ', '');
+    const names = ['ATP Paper Glass '+style, 'ATPPaperGlass-'+suffix, 'Paper Glass '+style, 'PaperGlass-'+suffix];
+    if (style==='Regular') names.push('ATP Paper Glass','ATPPaperGlass','Paper Glass','PaperGlass');
+    const sources = names.map(name => 'local("' + name + '")');
+    if (looseFiles[style]) sources.unshift('url("' + looseFiles[style] + '")');
+    try {
+      const face = await new FontFace('Loose-'+suffix, sources.join(',')).load();
+      return [style,face];
+    } catch { return null; }
+  }));
+  const styles = Object.fromEntries(faces.filter(Boolean));
+  const primary = styles.Regular || Object.values(styles)[0];
+  if (!primary) return;
+  for (const face of Object.values(styles)) document.fonts.add(face);
+  PRESETS.push({...LOOSE, styles, family:primary.family, full:true});
+}
 const PALETTE = ['#ffd9c4', '#f3e6cf', '#e8dcc6', '#ffc8a8', '#efe2cb', '#f6d6bf'];
 
 /* ================= theme ================= */
@@ -576,8 +603,9 @@ $('#goBtn').addEventListener('click', async () => {
 });
 /* generating sequence */
 /* generating: the same orange ASCII tiles as the home hover, sweeping across the grid with the progress */
+const gridCell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--grid-cell'));
 const genFX = (() => {
-  const S = 24, POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;.,_-#@[]><\/=+*?!';
+  const S = gridCell, POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;.,_-#@[]><\/=+*?!';
   let raf = 0, tick = 0, get = () => 0, cv, ctx, W, H, cols, rows, ox, oy, exp, gl, nxt, act = [], on, done = false;
   function setup() {
     cv = $('#gfx'); const g = $('#genx'), r = g.getBoundingClientRect(), fr = $('#frame').getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
@@ -600,7 +628,7 @@ const genFX = (() => {
     ctx.clearRect(0, 0, W, H);
     const keep = []; ctx.fillStyle = '#ff5a1f';
     for (const k of act) { if (exp[k] <= now) { on[k] = 0; continue; } keep.push(k); ctx.fillRect(ox + (k % cols) * S, oy + (k / cols | 0) * S, S, S); }
-    act = keep; ctx.fillStyle = '#fff'; ctx.font = '600 12px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    act = keep; ctx.fillStyle = '#fff'; ctx.font = '600 9.6px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const k of act) { if (now >= nxt[k]) { gl[k] = Math.random() * POOL.length | 0; nxt[k] = now + 60 + Math.random() * 60; } ctx.fillText(POOL[gl[k]], ox + (k % cols) * S + S / 2, oy + (k / cols | 0) * S + S / 2 + 1); }
     $$('#gGlyphs i').forEach(t => { if (Math.random() < (done ? 0 : .18)) { t.classList.toggle('lit', Math.random() < .45); t.firstChild.textContent = POOL[Math.random() * POOL.length | 0]; } });
     if (done && !act.length && tick > 26) stop();
@@ -837,8 +865,8 @@ $('#phSheet').addEventListener('click', () => { $('#phSeq').value = SHEET.slice(
 $('#photoBtn').addEventListener('click', () => $('#photoIn').click());
 const svgPat = (w, h, body) => `url(data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
 const DOTS = (c, s = 12, r = 1.3) => svgPat(s, s, `<circle cx='${s / 2}' cy='${s / 2}' r='${r}' fill='${c}'/>`);
-const PAT = { draft: '#141414', ...Object.fromEntries(PRESETS.map(p => [p.id,p.color])) };
-const INK = { draft: '#ff5a1f', ...Object.fromEntries(PRESETS.map(p => [p.id,p.ink])) };
+const PAT = { draft: '#141414', [LOOSE.id]:LOOSE.color, ...Object.fromEntries(PRESETS.map(p => [p.id,p.color])) };
+const INK = { draft: '#ff5a1f', [LOOSE.id]:LOOSE.ink, ...Object.fromEntries(PRESETS.map(p => [p.id,p.ink])) };
 const patOf = (id, color) => PAT[id] || `${DOTS('rgba(0,0,0,.13)', 10, 1.1)} 0 0/10px 10px,${color || '#e7f7d2'}`;
 function glTile(e, color) { return `<span class="gl" style="background:${patOf(e.id, color)};color:${INK[e.id] || 'var(--ink)'};font-family:${famCSS(e)}">Aa</span>`; }
 function renderList() {
@@ -868,14 +896,15 @@ const motifs = {
   mallow: series(6, i => '<ellipse cx="300" cy="200" rx="175" ry="380" transform="rotate(' + (i*30) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="45"/>'),
   rivet: series(36, i => '<path d="M' + (20+16*i) + ' 0v' + (i%3 ? 52 : 82) + 'm0 400v-110" stroke="currentColor" stroke-width="6"/>'),
   ballpointe: '',
+  loose: series(8, i => '<path d="M-30 340L151 62L248 276L391 63L472 260L644 34" fill="none" stroke="currentColor" stroke-width="10" transform="translate('+ (i*16-65) +' '+ (i*8-28) +')"/>'),
   kobar: series(8, i => '<path d="M' + (i*49+198) + ' -10l-260 420" stroke="currentColor" stroke-width="' + (5+i*4) + '"/>'),
   tinta: series(12, i => '<ellipse cx="300" cy="200" rx="210" ry="90" transform="rotate(' + (i*15) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="3"/>')
 };
-const COVER = Object.fromEntries(PRESETS.map((p,i) => [p.id, {
+const COVER = Object.fromEntries([...PRESETS,LOOSE].map((p,i) => [p.id, {
   bg: p.color, ink: p.ink,
   html: f => '<svg aria-hidden="true" class="motif" viewBox="0 0 600 400" style="color:'+p.accent+'">'+motifs[p.id]+'</svg>' +
     '<span class="c tl">FF / 0'+(i+1)+'</span><span class="c tr">'+p.tags[1]+'</span>' +
-    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [26,24,31,21,25,26][i] +'cqw">'+(p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
+    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [26,24,31,21,25,26,27][i] +'cqw">'+(p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
     '<span class="c bl">'+p.tags[0]+'</span><span class="c br">Aa – 09</span>'
 }]));
 let fitFrame;
@@ -883,8 +912,8 @@ function fitCovers() {
   if (fitFrame) return;
   fitFrame = requestAnimationFrame(() => {
     fitFrame = 0;
-    const sizes = $$('#fan .cov .nm, #fan .cov .sub, .lcov .cov .nm, .lcov .cov .sub').map(el => {
-      const box = el.closest('.fcard, .lcov').clientWidth * (el.classList.contains('nm') ? .86 : .8);
+    const sizes = $$('.lcov .cov .nm, .lcov .cov .sub').map(el => {
+      const box = el.closest('.lcov').clientWidth * (el.classList.contains('nm') ? .86 : .8);
       const width = el.scrollWidth;
       return [el, width > box ? 'scale(' + (box / width).toFixed(3) + ')' : ''];
     });
@@ -892,24 +921,33 @@ function fitCovers() {
   });
 }
 addEventListener('resize', () => fitCovers());
-// Six evenly spaced seats along one arc. Wrap only beyond the clipped edges.
+// Evenly spaced seats along one arc. Wrap only beyond the clipped edges.
 const fanLoop = (() => {
   const fan = $('#fan'), stage = $('#stage'), detail = $('#detail');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const compact = matchMedia('(max-width: 600px)');
+  const desktop = matchMedia('(min-width: 1001px)');
   let cards=[], phase=.5, speed=1, frame=0, last=0, hover, focus, drag, suppress=false;
-  const step = () => compact.matches ? 23 : 7.85;
-  // Keep the hit target on its orbit. Lift the entire sheet, including its footer.
-  function placeNote(card) {
-    if (reduce.matches) return;
+  let pitch = 7.85;
+  const step = () => compact.matches ? 23 : pitch;
+  function measurePitch(){
+    // Keep the same overlap when the available height constrains book width.
+    pitch=desktop.matches && cards[0]?.offsetWidth
+      ? 8.65 * cards[0].offsetWidth / (innerWidth * .1584) : 7.85;
+  }
+  // The button stays on its orbit. Centre the open spine over the original cover.
+  function placeSpread(card) {
     const r=card.getBoundingClientRect(), width=card.offsetWidth, height=card.offsetHeight;
-    const angle=new DOMMatrix(card.style.transform);
-    const available=innerHeight-$('.homeActions').getBoundingClientRect().bottom-32;
-    const scale=Math.min(1,available/(height+36));
-    const inset=width*scale/2+12;
+    if (!width || !height) return;
+    const angle=new DOMMatrix(card.style.transform || 'none');
+    const top=reduce.matches ? 12 : $('.homeActions').getBoundingClientRect().bottom+16;
+    const bottom=innerHeight-(desktop.matches && !reduce.matches ? Math.min(36,innerHeight*.03)+60 : 16);
+    const scale=Math.min(1.15,(bottom-top)/height,(innerWidth-32)/(2*width));
+    const inset=width*scale+16;
     const cx=r.left+r.width/2, cy=r.top+r.height/2;
-    const dx=Math.max(inset,Math.min(innerWidth-inset,cx))-cx;
-    const dy=Math.min(-16,innerHeight-12-cy-(height/2+36)*scale);
+    const spine=Math.max(inset,Math.min(innerWidth-inset,cx));
+    const dx=spine-cx+width*scale/2;
+    const dy=Math.max(top+height*scale/2,Math.min(cy-18,bottom-height*scale/2))-cy;
     card.style.setProperty('--lift','rotate('+(-Math.atan2(angle.b,angle.a))+'rad) translate('+dx+'px,'+dy+'px) scale('+scale+')');
   }
   function draw() {
@@ -917,12 +955,15 @@ const fanLoop = (() => {
     cards.forEach((card,i)=>{
       const offset=((i+phase)%n+n)%n-n/2;
       // Stack by position, so a card wraps behind its neighbour offscreen.
-      const layer=Math.floor(offset+n/2)+1;
+      const layer=n-Math.floor(offset+n/2);
       if(card._layer!==layer){
         card._layer=layer;
         card.style.setProperty('--layer',layer);
       }
-      card.style.transform='rotate('+(offset*step()).toFixed(4)+'deg)';
+      // Carry the last sliver of a tall cover past the viewport before it wraps.
+      const edge = compact.matches || desktop.matches ? 0 : Math.max(0, Math.abs(offset)-2.4);
+      const angle = offset*step() + Math.sign(offset)*edge*edge*9;
+      card.style.transform='rotate('+angle.toFixed(4)+'deg)';
     });
   }
   function tick(now) {
@@ -934,7 +975,7 @@ const fanLoop = (() => {
     if(Math.abs(speed-target)<.008) speed=target;
     phase=(phase+dt*speed/4.8)%cards.length;
     draw();
-    if(!speed && hover) placeNote(hover);
+    if(!speed && hover) placeSpread(hover);
     if(speed || target) frame=requestAnimationFrame(tick);
   }
   function sync() {
@@ -956,7 +997,7 @@ const fanLoop = (() => {
     draw();
   }
   fan.addEventListener('focusin',e=>{
-    if(e.target.matches(':focus-visible')){focus=e.target; speed=0; reveal(focus);placeNote(focus);sync();}
+    if(e.target.matches(':focus-visible')){focus=e.target; speed=0; reveal(focus);placeSpread(focus);sync();}
   });
   fan.addEventListener('focusout',()=>{focus=null;sync();});
   fan.addEventListener('pointerdown',e=>{
@@ -971,7 +1012,7 @@ const fanLoop = (() => {
     if(!suppress && Math.abs(dx)<6) return;
     if(!suppress) fan.setPointerCapture(e.pointerId);
     suppress=true;
-    phase=drag.phase+dx/drag.width*180/Math.PI/step()/(compact.matches?1.02:1.64);
+    phase=drag.phase+dx/drag.width*180/Math.PI/step()/(compact.matches ? 1.02 : desktop.matches ? 1.192 : 1.49);
     draw();
   });
   for(const event of ['pointerup','pointercancel','lostpointercapture']) fan.addEventListener(event,()=>{drag=null;sync();});
@@ -979,30 +1020,67 @@ const fanLoop = (() => {
     if(suppress && e.detail){e.stopImmediatePropagation();suppress=false;}
   },true);
   document.addEventListener('visibilitychange',sync);
-  reduce.addEventListener('change',sync);
+  reduce.addEventListener('change',mount);
+  desktop.addEventListener('change',mount);
   compact.addEventListener('change',sync);
   window.addEventListener('resize',()=>{
-    if(focus) { reveal(focus);placeNote(focus); }
-    if(hover) placeNote(hover);
+    measurePitch();
+    if(focus) { reveal(focus);placeSpread(focus); }
+    if(hover) placeSpread(hover);
   });
-  const observer=new MutationObserver(sync);
+  const observer=new MutationObserver(()=>{measurePitch();sync();});
   observer.observe(stage,{attributes:true,attributeFilter:['data-mode']});
   observer.observe(detail,{attributes:true,attributeFilter:['hidden']});
-  return ()=>{
+  // A second run keeps both edges filled as the smaller books cross the viewport.
+  function mount(){
+    fan.querySelectorAll('[data-repeat]').forEach(el=>el.remove());
+    const books=Array.from(fan.children);
+    const repeat=desktop.matches && !reduce.matches;
+    if(repeat) for(const book of books){
+      const copy=book.cloneNode(true);
+      copy.dataset.repeat='';
+      copy.tabIndex=-1;
+      copy.setAttribute('aria-hidden','true');
+      fan.append(copy);
+    }
     cards=Array.from(fan.children);
     hover=focus=drag=null;
     for(const card of cards){
-      card.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch'){hover=card;placeNote(card);card.classList.add('inspecting');sync();}});
-      card.addEventListener('pointerleave',()=>{if(hover===card){hover=null;card.classList.remove('inspecting');sync();}});
+      card.classList.remove('inspecting','closing');
+      if(card._bound) continue;
+      card._bound=true;
+      card.addEventListener('pointerenter',e=>{
+        if(e.pointerType==='touch') return;
+        hover=card;
+        card.classList.remove('closing');
+        placeSpread(card);
+        card.classList.add('inspecting');
+        sync();
+      });
+      card.addEventListener('pointerleave',()=>{
+        if(hover!==card) return;
+        hover=null;
+        card.classList.remove('inspecting');
+        // Keep the returning cover above its neighbours until it lies flat.
+        const turn=card.querySelector('.leaf').getAnimations().find(a=>a.transitionProperty==='transform');
+        if(turn){
+          card.classList.add('closing');
+          const done=()=>card.classList.remove('closing');
+          turn.finished.then(done,done);
+        }
+        sync();
+      });
     }
+    measurePitch();
     if(!reduce.matches) draw();
     sync();
-  };
+  }
+  return mount;
 })();
 
 const cardNotes = {
   lunetta:'Fine pen script', mallow:'Spiral capitals', rivet:'Bold square tips',
-  ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib script'
+  ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib script', loose:'Cut-edge script'
 };
 // Use the ink bounds of each face, so the baseline and surrounding copy stay fixed.
 const heroWord = (() => {
@@ -1051,6 +1129,36 @@ const heroWord = (() => {
     sync();
   };
 })();
+const specimenLines = ['The quick brown', 'fox jumps over', 'the lazy dog', '0123456789'];
+function bookCover(p, i, entry) {
+  const family = famCSS(entry);
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = entry.family ? '100px "' + entry.family + '"' : '100px sans-serif';
+  const widest = Math.max(...specimenLines.map(line => ctx.measureText(line).width));
+  const size = Math.min(17, 7900/widest).toFixed(2) + 'cqw';
+  // Centre the visible ink, including swashes that extend beyond the advance width.
+  const title = p.id === 'rivet' ? 'RIVET' : p.name;
+  const m = ctx.measureText(title);
+  const bounds = [-m.actualBoundingBoxLeft, -m.actualBoundingBoxAscent,
+    m.actualBoundingBoxRight+m.actualBoundingBoxLeft, m.actualBoundingBoxAscent+m.actualBoundingBoxDescent];
+  const art = p.id === 'ballpointe'
+    ? '<path d="M32 310C206 245 581 -20 494 46S-10 406 126 339S570 78 491 151S183 377 286 330L560 219" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>'
+    : motifs[p.id];
+  const pattern = `<svg aria-hidden="true" class="motif" viewBox="0 0 600 400" style="color:${p.id==='ballpointe'?p.ink:p.accent}">${art}</svg>`;
+  return `<div class="book" style="--hand:${family}">
+    <div class="samplePage">
+      <div class="sampleText" style="font-size:${size}">${specimenLines.map(line=>`<span>${line}</span>`).join('')}</div>
+      <span class="cardNote"><b>${p.name}</b><span>${cardNotes[p.id]}</span></span>
+    </div>
+    <div class="leaf">
+    <div class="endpaper">${pattern}</div>
+    <div class="cov">
+    <span class="c tl">FF / 0${i+1}</span><span class="c tr">${p.tags[1]}</span>
+    <svg class="mid" viewBox="${bounds.join(' ')}" aria-hidden="true"><text>${title}</text></svg>
+    ${pattern}
+    <span class="c bl">${p.tags[0]}</span><span class="c br">Aa – 09</span>
+  </div></div></div>`;
+}
 function renderFan() {
   const cards = PRESETS.map(p => ({ p, e: FONTS.get(p.id) || p }));
   const fan = $('#fan'), key = cards.map(c => c.e.family || '').join('|');
@@ -1059,8 +1167,8 @@ function renderFan() {
   const focused = document.activeElement.closest('#fan [data-f]')?.dataset.f;
   fan.classList.toggle('anim', fanFirst);
   fan.innerHTML = cards.map(({ p, e }, n) => {
-    const C = COVER[p.id];
-    return '<button class="fcard" style="--i:'+n+'" data-f="'+p.id+'" aria-label="Preview '+p.name+', '+p.tags.join(', ')+'"><div class="cardSheet"><div class="cov" style="--paper:'+C.bg+';color:'+C.ink+'">'+C.html(famCSS(e))+'</div><span class="cardNote"><b>'+p.name+'</b><span>'+cardNotes[p.id]+'</span>'+icon('arrow',18)+'</span></div></button>';
+    return `<button class="fcard" style="--i:${n};--paper:${p.color};--ink-color:${p.ink}" data-f="${p.id}" aria-label="Preview ${p.name}, ${p.tags.join(', ')}">
+      <div class="cardSheet">${bookCover(p,n,e)}</div></button>`;
   }).join('');
   heroWord(cards);
   fanLoop();
@@ -1068,7 +1176,7 @@ function renderFan() {
   fitCovers();
   if (fanFirst && cards.some(c => c.e.family)) { fanFirst = false; setTimeout(() => fan.classList.remove('anim'), 1600); }
 }
-$('#fan').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; MORPH = { el: b.querySelector('.cov'), id: b.dataset.f }; openDetail(b.dataset.f); });
+$('#fan').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; MORPH = { el: b.querySelector('.book'), id: b.dataset.f }; openDetail(b.dataset.f); });
 let SIZE = 64;
 let lastFam = '';
 function renderPreview() {
@@ -1650,7 +1758,11 @@ function releaseDetail() {
 }
 let MORPH = null;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-function coverRect(id) { const c = $(`#fan .fcard[data-f="${id}"] .cov`); if (!c || $('#stage').dataset.mode !== 'home') return null; const r = c.getBoundingClientRect(); return r.width ? r : null; }
+function coverRect(id) {
+  if ($('#stage').dataset.mode !== 'home') return null;
+  const matches = $$(`#fan .fcard[data-f="${id}"] .book`);
+  return matches.map(el=>el.getBoundingClientRect()).find(r=>r.width && r.right>0 && r.left<innerWidth);
+}
 function morphOpen(D, from) {
   $('#dScrim').hidden = false;
   if (calm()) return;
@@ -1790,8 +1902,9 @@ function renderDetail(e) {
     const chooser = document.createElement('div');
     chooser.className = 'segc';
     chooser.setAttribute('role', 'group');
-    chooser.setAttribute('aria-label', 'Ballpointe style');
-    chooser.innerHTML = '<button aria-pressed="true">Cursive</button><button aria-pressed="false">Print</button>';
+    chooser.setAttribute('aria-label', e.name + ' style');
+    chooser.innerHTML = Object.keys(e.styles).map((style,i) =>
+      `<button aria-pressed="${i===0}">${esc(style)}</button>`).join('');
     test.before(chooser);
     chooser.onclick = event => {
       const selected = event.target.closest('button');
@@ -1877,7 +1990,7 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
   if (e.external) {
     H.styles = () => styleSamples(e);
     H.license = () => '<p>' + esc(e.name) + ' is the display name for ' +
-      (e.id === 'mallow' ? 'ED Fable Whisper' : 'Belmonte Ballpoint') + ' by ' + esc(e.designer) +
+      esc(e.originalName || (e.id === 'mallow' ? 'ED Fable Whisper' : 'Belmonte Ballpoint')) + ' by ' + esc(e.designer) +
       '. This preview does not include a license to redistribute the font files.</p>';
   }
   P.innerHTML = sectionsList.map(([k, l]) => `<section class="dsec" id="ds-${k}" data-sec="${k}"><h2 class="dsh">${l}</h2><div>${H[k]()}</div></section>`).join('');
@@ -2119,8 +2232,8 @@ function renderRail() {
 
 /* ================= home hover: a glitchy ASCII trail that lights the background grid ================= */
 (() => {
-  const CONFIG = { cellSize: 24, color: '#ff5a1f', glyphColor: '#fff', radius: 1.7, radiusMax: 2.6, minLife: 180, maxLife: 650,
-    scrambleMin: 60, scrambleMax: 120, edgeProbability: 0.45, font: '600 12px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace' };
+  const CONFIG = { cellSize: gridCell, color: '#ff5a1f', glyphColor: '#fff', radius: 1.7, radiusMax: 2.6, minLife: 180, maxLife: 650,
+    scrambleMin: 60, scrambleMax: 120, edgeProbability: 0.45, font: '600 9.6px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace' };
   const POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;.,_-#@[]><\/=+*?!';
   const cv = $('#trail'), frame = $('#frame'); if (!cv || !frame) return;
   const ctx = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -2178,6 +2291,7 @@ function renderRail() {
     const S = CONFIG.cellSize, c0 = Math.floor(cx / S), r0 = Math.floor(cy / S), R = Math.ceil(rad);
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
       const c = c0 + i, r = r0 + j; if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+      if (cols*S > 1001 && (r+1)*S > cv.height*S/tile-96 && Math.abs(c+.5-cols/2)*S < 90) continue;
       if ((c+1)*S > safe.left && c*S < safe.right && (r+1)*S > safe.top && r*S < safe.bottom) continue;
       const d = Math.hypot((c + .5) * S - cx, (r + .5) * S - cy) / S; if (d > rad) continue;
       if (d > rad * .55 && Math.random() > CONFIG.edgeProbability * (1.2 - d / rad)) continue;
@@ -2245,8 +2359,9 @@ async function init() {
       if (k === 'open') setRMin(false); if (['style', 'w', 'info'].includes(k)) { setRMin(false); setRTab(k); }
       if (k === 'write') enterWrite(); if (k === 'photo') $('#photoIn').click(); if (k === 'otf') downloadOTF(CUR, null); if (k === 'det') openDetail(CUR); }); } paintThemeBtn(); $('#thmBtn').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
   dlCap();
+  renderFan(); // Show the covers even while storage and font files are loading.
   storeP = (async () => { await store.init(); MINE = await store.list(); storeReady = true; syncDraftStatus(); renderAll(); updateCounts(); warmMine(); })();
-  await Promise.all([resolveMallow(),resolveBallpointe()]);
+  await Promise.all([resolveMallow(),resolveBallpointe(),resolveLoose()]);
   for (const p of PRESETS) FONTS.set(p.id, { ...p, kind: 'preset', st: presetStyle(p) });
   const d = lsGet('tulisku.draft.v1');
   if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = d.base || 'print'; S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }

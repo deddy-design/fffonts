@@ -44,6 +44,12 @@ const Lockup = (() => {
   // Each family doubles as a fictional brand. Lines use optical centres
   // and maximum ink bounds in the 960 × 1200 print coordinate system.
   const identities = {
+    loose: {lines: [
+      ['Letters',410,300,733,227,-7],
+      ['Gone',535,530,618,230,-7],
+      ['Loose',462,815,824,312,-7],
+      ['Ink on paper',480,1100,374,70]
+    ]},
     lunetta: {
       lines: [
         ['Dal 1962',480,108,230,53],
@@ -165,6 +171,16 @@ const Lockup = (() => {
 
   function weights({ type, rule, p, e }, cuts) {
     if (e.external) {
+      if (e.id==='loose') {
+        const styles = Object.entries(e.styles);
+        const row = 1050/styles.length;
+        styles.forEach(([style,face],i) => {
+          const y=75+row*(i+.5);
+          type(style,480,y,824,Math.min(row*.68,240),p.ink,0,face.family);
+          if(i) rule(y-row/2,p.ink);
+        });
+        return;
+      }
       if (Object.keys(e.styles).length===1) {
         ['Mallow', 'Aa  Bb  Cc', 'Moonlit', '0123456789', 'Letters & flourishes'].forEach((line,i)=>
           type(line,480,150+i*225,820,192,p.ink));
