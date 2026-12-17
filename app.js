@@ -53,19 +53,19 @@ const PENS = [{ id: 'fine', w: 4.5, label: 'Fine' }, { id: 'pensil', w: 7, label
 
 const PRESETS = [
   { id:'smooth', name:'Smooth', designer:'FFFonts · after Dx Burst', external:true,
-    tags:['Brush','Painted script'], color:'#a7dcff', ink:'#102d50', accent:'#24609b',
+    tags:['Brush script','Wide strokes'], color:'#a7dcff', ink:'#102d50', accent:'#24609b',
     line:'Move at your own speed.', words:['Make','it look','easy.'],
     desc:'Wide brush marks lean forward, with a sweeping S, open joins and a low, fast crossbar on the t.' },
-  { name: 'Rivet', tags: ['Condensed', 'Square tip'], color: '#ff6336', ink: '#ffffff', accent: '#ffb06e',
+  { name: 'Rivet', tags: ['Block print', 'Condensed'], color: '#ff6336', ink: '#ffffff', accent: '#ffb06e',
     line: 'Platform 07, North Station.', words: ['NORTH', 'BOUND', '07:45'],
     desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
     st: { base: 'print', pen: 54, xH: 536, asc: 748, desc: -208, slant: .025, width: .64, wobble: .31, texture: .12, spacing: .84, nib: 'square' } },
-  { name:'Ballpointe', tags:['Ballpoint','Fine tip'], color:'#e2ff00', ink:'#121212', accent:'#e2ff00',
+  { name:'Ballpointe', tags:['Ballpoint script','Fine tip'], color:'#e2ff00', ink:'#121212', accent:'#e2ff00',
     line:'A handwritten note, tucked between the pages.', words:['Notes','from the','road.'],
     desc:'A light ballpoint hand with uneven edges, quick joins and a forward lean.',
     st:{base:'script',pen:49,maxPen:96,xH:454,asc:728,desc:-269,slant:.12,width:.94,
       wobble:.73,texture:.37,spacing:.96,ink:'ball',alts:true} },
-  { name: 'Kobar', tags: ['Brush', 'Forward slant'], color: '#2038be', ink: '#fff595', accent: '#5164ef',
+  { name: 'Kobar', tags: ['Brush print', 'Forward slant'], color: '#2038be', ink: '#fff595', accent: '#5164ef',
     line: 'Fast ink, faster nights!', words: ['After', 'the last', 'train!'],
     desc: 'A loaded brush pulled forward at speed. Tapered tips, a high kick on the K and a long cross stroke on the t carry the line.',
     st: { base: 'print', pen: 94, maxPen: 145, xH: 443, asc: 795, desc: -312, slant: .36, width: .99, wobble: .83, texture: .51, spacing: .75, nib: 'brush' } },
@@ -76,7 +76,7 @@ const PRESETS = [
 ].map(p => p.external ? p : ({ ...p, id: p.name.toLowerCase(), designer: 'FFFonts', st: { ...p.st, design: p.name, alts: true } }));
 const LOOSE = {
   id:'loose', name:'Loose', designer:'FFFonts', external:true,
-  color:'#191918', ink:'#fffaf0', accent:'#ece4d4', tags:['Script','Cut edges'],
+  color:'#191918', ink:'#fffaf0', accent:'#ece4d4', tags:['Cut-edge script','Heavy strokes'],
   line:'Efficiency Is Not the Same as Beauty', words:['Letters','gone','Loose'],
   desc:'Brush lettering with heavy downstrokes, angular turns and an uneven baseline.'
 };
@@ -85,7 +85,7 @@ async function resolveLoose() {
   const cuts = ['Regular','Round','Blur','Textured','Round Textured','Blur Textured'];
   const styles = Object.fromEntries(cuts.map(style => {
     const slug = style.toLowerCase().replaceAll(' ', '-');
-    return [style, new FontFace('Loose-'+style.replaceAll(' ', ''), 'url("previews/cuts/print-loose-'+slug+'.woff2")')];
+    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=3")')];
   }));
   try { await styles.Regular.load(); }
   catch (error) { console.warn('Loose cover unavailable', error); return; }
@@ -119,7 +119,7 @@ async function setFace(e, otf) {
   e.face = ff; e.family = fam;
 }
 const famCSS = e => e && e.family ? `'${e.family}', var(--ui)` : 'var(--ui)';
-function presetStyle(p) { return { base:'print', ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
+function presetStyle(p) { return { base:['smooth','loose'].includes(p.id)?'script':'print', ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
 async function compileEntry(e, full, weightOnly = false) {
   if (window.Worker && window.createImageBitmap && window.OffscreenCanvas && location.protocol !== 'file:') {
     let worker;
@@ -155,7 +155,13 @@ async function buildEntry(e, full) {
 }
 async function resolveSmooth() {
   const preset = PRESETS.find(p => p.id === 'smooth');
-  const face = new FontFace('Smooth', 'url("previews/smooth.woff2")');
+  // Keep the animated headline independent of the book's cursive specimen.
+  const headline = new FontFace('Smooth', 'url("previews/smooth.woff2")');
+  headline.load().then(()=>{
+    document.fonts.add(headline);
+    renderHeroWord();
+  }).catch(error=>console.warn('Headline unavailable',error));
+  const face = new FontFace('Smooth-Cursive', 'url("previews/cuts/joined-smooth.woff2?v=3")');
   try {
     await face.load();
     document.fonts.add(face);
@@ -165,7 +171,6 @@ async function resolveSmooth() {
     PRESETS.splice(PRESETS.indexOf(preset), 1);
     return;
   }
-  renderHeroWord();
 }
 async function resolveBallpointe() {
   // Resolve the same face files on every host, including Vercel.
@@ -180,7 +185,7 @@ async function resolveBallpointe() {
     return null;
   });
   if (!styles) return;
-  Object.assign(e,{designer:'Typeheist',external:true,tags:['Ballpoint','Cursive + Print'],
+  Object.assign(e,{designer:'Typeheist',external:true,
     desc:'Textured ballpoint lettering by Typeheist. Try the connected Cursive hand or the more separated Print style.'});
   for (const [, face] of styles) document.fonts.add(face);
   e.styles = Object.fromEntries(styles);
@@ -1007,7 +1012,7 @@ async function getCut(e,base) {
     if (CUR==='draft') renderPreview();
     return draft;
   }
-  if (root.st.base === base && (!root.external || root.id==='loose')) return ensureFull(root);
+  if (root.st.base === base && (!root.external || root.id!=='ballpointe')) return ensureFull(root);
   const cache = cutCache.get(root) || new Map();
   cutCache.set(root,cache);
   if (!cache.has(base)) cache.set(base,(async () => {
@@ -1015,10 +1020,9 @@ async function getCut(e,base) {
       wts:null, full:false, _fullP:null, pendingWeights:null, otf:null, res:null};
     if (!root.external) return ensureFull(other);
     if(root.id==='smooth' || root.id==='loose') {
-      const prefix=base==='script'?'joined':'print';
       other.styles=Object.fromEntries(Object.keys(root.styles).map(label=>{
         const suffix=root.id==='loose' ? '-'+label.toLowerCase().replaceAll(' ','-') : '';
-        const key=prefix+'-'+root.id+suffix;
+        const key='print-'+root.id+suffix;
         return [label,new FontFace('fff-'+key,'url("previews/cuts/'+key+'.woff2?v=2")')];
       }));
       await other.styles.Regular.load();
@@ -1366,7 +1370,7 @@ const fanLoop = (() => {
 
 const cardNotes = {
   smooth:'Painted brush', rivet:'Bold square tips',
-  ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib script', loose:'Cut-edge script'
+  ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib print', loose:'Cut-edge script'
 };
 // Fit Smooth once, using actual ink bounds so the leading stroke and dot have room.
 function renderHeroWord() {
