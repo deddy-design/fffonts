@@ -828,6 +828,11 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
 .detail{position:fixed;inset:clamp(10px,2.2vw,30px);z-index:30;background:var(--frame);border-radius:28px;transform-origin:0 0;display:grid;grid-template-rows:minmax(0,1fr);overflow:hidden}
 .dclose{position:absolute;top:20px;right:20px;z-index:8;width:42px;height:42px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px rgba(20,20,20,.12);transition:transform .2s,background .2s}
 .dclose:hover{transform:rotate(90deg);background:var(--soft)}
+#dScrim.travelling,.detail.travelling{background:transparent}
+.bookTunnel{position:absolute;inset:0;width:100%;height:100%}
+.detail.travelling>:not(.dclose){visibility:hidden}
+.detail.travelling .dclose{animation:revealStatus .2s .8s backwards}
+.detail.travelling .detailPending{visibility:visible;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .detailPending{align-self:center;justify-self:center;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .detailPending i{background:var(--green);width:6px;height:6px;box-shadow:8px -8px var(--green),16px 0 var(--green);margin:6px 16px 0 0}
 @media(prefers-reduced-motion:no-preference){
@@ -1077,8 +1082,8 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 .homeBrand{position:absolute;top:var(--inset);left:0;right:0;justify-content:center;font-size:var(--brand-size);--brand-size:20px;gap:.45em;z-index:2;pointer-events:none}
 .wordmark{position:relative}
 .signature{display:none;position:absolute;width:125%;left:-9%;top:86%;fill:none;stroke:var(--green);stroke-linecap:round;stroke-linejoin:round}
-.homeBrand .brandPixels{width:1.6em;height:1.6em;padding:.2em;border-radius:.4em}
-.brandPixels{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:32px;height:32px;padding:4px;border-radius:8px;background:var(--green);box-shadow:0 1px 3px #301d0912,0 0 0 1px #301d0910;flex:none}
+.homeBrand .brandPixels{width:1.28em;height:1.28em;padding:.16em;border-radius:.32em}
+.brandPixels{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:25.6px;height:25.6px;padding:3.2px;border-radius:6.4px;background:var(--green);box-shadow:0 1px 3px #301d0912,0 0 0 1px #301d0910;flex:none}
 .brandPixels i{background:#fff}
 .brandPixels i:nth-child(1){grid-area:4/1}
 .brandPixels i:nth-child(2){grid-area:3/2}
@@ -1161,6 +1166,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 <script src="engine.js"></script>
 <script src="lockup.js?v=smooth-1"></script>
 <script src="mockups.js?v=coffee-3"></script>
-<script src="app.js?v=smooth-1"></script>
+<script src="tunnel.js?v=1"></script>
+<script src="app.js?v=tunnel-1"></script>
 </body>
 </html>

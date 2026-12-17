@@ -1765,9 +1765,10 @@ $('#svGo').addEventListener('click', async () => {
 /* ================= detail (full-screen view) ================= */
 const LANGS = ['Indonesian', 'Malay', 'Javanese and Sundanese (Latin)', 'English', 'Dutch', 'German', 'French', 'Spanish', 'Portuguese', 'Italian', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Polish', 'Czech', 'Slovak', 'Hungarian', 'Romanian', 'Turkish', 'Croatian', 'Slovenian', 'Latvian', 'Lithuanian', 'Esperanto'];
 const TABS = [['test', 'Test'], ['weights', 'Weights'], ['lockup', 'Lockup'], ['mockups', 'Mockups'], ['custom', 'Customize'], ['glyphs', 'Glyphs'], ['metrics', 'Metrics'], ['features', 'Features'], ['languages', 'Languages'], ['specs', 'Specs'], ['use', 'How to use'], ['license', 'License']];
-let DET = null, disposeCustom;
+let DET = null, disposeCustom, flight;
 const detailObservers = [];
 function releaseDetail() {
+  flight?.stop(); flight=null;
   for (const observer of detailObservers.splice(0)) observer.disconnect();
   disposeCustom?.(); disposeCustom = null;
 }
@@ -1835,7 +1836,13 @@ async function showDetail(id) {
   D.innerHTML='<button class="dclose" id="dBack" aria-label="Close details">'+icon('x',17)+'</button>';
   D.append(pending);
   $('#dBack').addEventListener('click',closeDetail);
-  if(wasHidden) morphOpen(D,MORPH?.id===id ? MORPH : null);
+  const source=MORPH?.id===id ? MORPH : null;
+  if(wasHidden && source && FONTS.has(id) && !calm() && typeof bookTunnel==='function') {
+    const scrim=$('#dScrim');
+    scrim.hidden=false;
+    flight=bookTunnel(D,scrim,FONTS.get(id),gridCell);
+  }
+  if(wasHidden && !flight) morphOpen(D,source);
   MORPH=null;
   let e=FONTS.get(id);
   const timer=setTimeout(()=>{
@@ -1855,8 +1862,8 @@ async function showDetail(id) {
     if(!current()) return;
     if(e) await ensureFull(e);
     if(e?.id === 'loose') await Promise.all(Object.values(e.styles).map(face=>face.load()));
-  } catch (err) { if (!current()) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e.external ? esc(e.name) + ' is unavailable on this device' : 'This font could not be built'}</h2>${e.external ? '' : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
-  finally { clearTimeout(timer); }
+  } catch (err) { if (!current()) return; flight?.stop(); console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e.external ? esc(e.name) + ' is unavailable on this device' : 'This font could not be built'}</h2>${e.external ? '' : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
+  finally { clearTimeout(timer); if(current()) flight?.finish(); }
   if(!current()) return;
   if (!e) { D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>Font not found</h2><p class="muted">It may have been deleted, or saved in another browser.</p></div>`; $('#dBack').addEventListener('click', closeDetail); return; }
   DET = e; renderDetail(e); $('#dBack').focus({ preventScroll: true });
