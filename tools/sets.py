@@ -45,7 +45,10 @@ def build(path):
     rules.append("feature calt { sub @base @base' by @v1; sub @v1 @base' by @v2; "
                  "sub @v2 @base' by @v3; sub @v3 @base' by @v4; } calt;")
     addOpenTypeFeaturesFromString(font, '\n'.join(rules), tables=['GSUB'])
-    dest = path.parent / 'sets' / path.name
+    if path.parent.name == 'local-fonts':
+        dest = path.with_name('sets-' + path.name)
+    else:
+        dest = path.parent / 'sets' / path.name
     dest.parent.mkdir(exist_ok=True)
     font.save(dest)
     print(dest.name, len(chars), flush=True)

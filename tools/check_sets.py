@@ -44,5 +44,5 @@ def check(path):
 
 
 if __name__ == '__main__':
-    for source in sys.argv[1:] or Path('.').glob('**/sets/*.woff2'):
+    for source in sys.argv[1:] or [*Path('previews').glob('**/sets/*.woff2'), *Path('local-fonts').glob('sets-*.woff2')]:
         check(source)

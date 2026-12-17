@@ -1178,7 +1178,7 @@ function setFamily(e, style = Object.keys(e.styles || {})[0]) {
     const cut = style.toLowerCase().replaceAll(' ', '-');
     const file = e.id === 'smooth' ? 'previews/sets/smooth.woff2'
       : e.id === 'loose' ? 'previews/loose/sets/loose-'+cut+'.woff2'
-      : 'local-fonts/sets/belmonte-'+cut+'.woff2';
+      : 'local-fonts/sets-belmonte-'+cut+'.woff2';
     const face = new FontFace(family+'-Sets', 'url("'+file+'")');
     document.fonts.add(face);
     setFaces.set(family,face);
