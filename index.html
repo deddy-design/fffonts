@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23ff5a1f%27/%3E%3Cpath transform=%27translate(4 4) scale(6)%27 fill=%27white%27 d=%27M1 0h1v1H1zM3 0h1v1H3zM0 1h1v1H0zM2 1h1v1H2zM1 2h1v1H1zM0 3h1v1H0z%27/%3E%3C/svg%3E">
 <meta name="claude:search" content="FFFonts is a one-screen handwriting font maker in a soft studio layout: a font list on the left, a grid canvas with fanned font cards and a live type preview in the middle, a style panel on the right, and a writing tray at the bottom where you draw a few capitals and lowercase letters or upload a photo. Purple accent buttons save and export. It completes every character in the same style and exports an installable OpenType .otf font, with three ready-made handwritten fonts and a detail view per font with type tester, glyph map, metrics, features, install guide and PDF specimen.">
 <style>
-:root{color-scheme:light;--out:#ecebe6;--frame:#f8f7f4;--cell:#f6f5f1;--cell-h:#f0eee9;--cell-has:#fbe6d6;--line2:#dcd8cf;--on-acc:#fff;--g-fg:#fff;--on-lime:#fff;--acc-h:#ee4a10;--sc-bg:#fff1e8;--gridc:rgba(80,50,20,.07);--card:#ffffff;--ink:#1e1a15;--muted:#706557;--line:#ebe8e1;--soft:#f4f2ee;--lime:#ff5a1f;--lime-soft:#ffe3d2;--green:#ff5a1f;--hi:#e2490f;--pos:#e2490f;--neg:#e5484d;--acc:#ff5a1f;--acc-soft:#ffe3d2;--ring:rgba(80,50,20,.1);--hl:rgba(255,255,255,.75);--ui:"Helvetica Neue",Helvetica,Arial,sans-serif;--serif:"Helvetica Neue",Helvetica,Arial,sans-serif;--sh:none}
+:root{color-scheme:light;--out:#ecebe6;--frame:#f8f7f4;--cell:#f6f5f1;--cell-h:#f0eee9;--cell-has:#fbe6d6;--line2:#dcd8cf;--on-acc:#fff;--g-fg:#fff;--on-lime:#fff;--acc-h:#ee4a10;--sc-bg:#fff1e8;--card:#ffffff;--ink:#1e1a15;--muted:#706557;--line:#ebe8e1;--soft:#f4f2ee;--lime:#ff5a1f;--lime-soft:#ffe3d2;--green:#ff5a1f;--hi:#e2490f;--pos:#e2490f;--neg:#e5484d;--acc:#ff5a1f;--acc-soft:#ffe3d2;--ring:rgba(80,50,20,.1);--hl:rgba(255,255,255,.75);--ui:"Helvetica Neue",Helvetica,Arial,sans-serif;--serif:"Helvetica Neue",Helvetica,Arial,sans-serif;--sh:none}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--frame);color:var(--ink);font:13px/1.45 var(--ui);overflow:hidden;padding:0}
@@ -104,26 +104,56 @@ html[data-theme=dark] .mk .mkc{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 .tray.big .add{width:var(--cw);aspect-ratio:300/380}
 .htraits{display:grid;gap:6px}.htraits div{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:7px 10px;border-radius:10px;background:var(--soft)}.htraits span{color:var(--muted)}.htraits b{font-weight:600;text-align:right}
 .stage[data-mode=write] .hero,.stage[data-mode=write] .canvas,.stage[data-mode=write] .toolbar{display:none!important}
-.writer{--padh:min(calc(100dvh - 290px),500px);display:none;width:100%;max-width:760px;flex:1;min-height:0;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.6vh,16px);--cw:44px}
-.stage[data-mode=write] .writer{display:flex;animation:rise .5s cubic-bezier(.2,.8,.2,1)}
-.wtop{width:min(100%,calc(var(--padh) * 300 / 380));display:flex;justify-content:space-between;align-items:center;gap:12px}
-.wtop b{display:block;font-size:clamp(18px,2.2vw,24px);letter-spacing:-.02em;font-weight:600}
-.wtop span{font-size:12.5px;color:var(--muted)}
-.wmain{display:flex;align-items:center;gap:14px;min-height:0}
-.pad{position:relative;height:var(--padh);aspect-ratio:300/380;border-radius:26px;background:var(--card);overflow:hidden;box-shadow:0 0 0 1px rgba(20,20,20,.1);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='rgba(120,130,110,.16)'/%3E%3C/svg%3E");background-size:24px 24px;transition:box-shadow .25s}
+/* The prompt, page, editing tools and samples share one column. */
+.writer{--sheet:min(100%,clamp(296px,calc((100dvh - 302px)*.78947),400px));
+  display:none;width:100%;max-width:760px;flex:1;min-height:0;flex-direction:column;align-items:center;justify-content:safe center;
+  gap:clamp(10px,1.7dvh,16px);overflow:auto;padding:6px 8px;overscroll-behavior:contain}
+.stage[data-mode=write] .writer{display:flex}
+.writer>*{width:var(--sheet);flex:none}
+.wtop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.wtop b{display:block;font-size:clamp(20px,2vw,25px);letter-spacing:-.04em;font-weight:650;line-height:1.18}
+#wSub{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin-top:5px;line-height:1.3}
+#wSub strong{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+#wSub i{width:3px;height:3px;background:currentColor;border-radius:50%}
+#wClose{flex:none;width:36px;height:36px}
+.wmain{position:relative}
+.writeSurface{overflow:hidden;border-radius:22px;box-shadow:0 0 0 1px var(--line2),0 5px 18px #2817000a}
+.writeSurface:has(.drawing){box-shadow:0 0 0 2px var(--green)}
+/* Let the frame's continuous grid show through, including its major lines. */
+.pad{position:relative;aspect-ratio:300/380;background:color-mix(in srgb,var(--card) 22%,transparent)}
 .pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
-.pad.drawing{box-shadow:0 0 0 2px var(--lime)}
-.pad .tag{position:absolute;left:14px;top:12px;font-size:11px;font-weight:600;color:var(--muted)}
-.pad .x{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);display:grid;place-items:center;padding:0}
-.pad .x:hover{color:var(--ink)}
-.wnav{width:42px;height:42px}
-.writer .cells{flex-wrap:wrap;justify-content:center;overflow:visible;max-width:100%}
-.writer .cell{cursor:pointer;border-radius:12px}
+.pad canvas:focus-visible{outline-offset:-3px}
+.pad .tag,#padHint{position:absolute;top:6%;left:0;right:0;text-align:center;font-size:12.5px;font-weight:500;color:var(--muted);pointer-events:none}
+.pad.has #padHint,.pad.drawing #padHint{display:none}
+#padActions{background:var(--card);display:grid;grid-template-columns:repeat(3,1fr);align-items:center;border-top:1px solid var(--line);padding:5px}
+#padActions button{display:flex;gap:6px;align-items:center;justify-content:center;background:none;border:0;border-radius:12px;height:40px;
+  font:600 13px var(--ui);white-space:nowrap;color:var(--ink);transition:background .16s}
+#padActions button:disabled{color:var(--muted);opacity:.68;cursor:default}
+#padActions button:not(:disabled):hover{background:var(--soft)}
+#padActions #resetBtn:not(:disabled):hover{color:var(--neg);background:color-mix(in srgb,var(--neg) 9%,var(--card))}
+.wnav{position:absolute;top:calc(50% - 25px);transform:translateY(-50%);width:40px;height:40px;border-color:var(--line2)}
+#wPrev{right:calc(100% + 14px)}
+#wNext{left:calc(100% + 14px)}
+.writer .cells{display:flex;gap:6px;align-items:center;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 1px 5px;scrollbar-width:thin}
+.writer .gap{display:none}
+.writer .cell,.writer .add{width:auto;flex:1 0 36px;height:clamp(42px,6dvh,52px);aspect-ratio:auto;border-radius:12px;cursor:pointer}
+.writer .cell{background:var(--card);box-shadow:inset 0 0 0 1px var(--line2)}
+.writer .cell:hover,.writer .add:hover{background:var(--soft);box-shadow:inset 0 0 0 1px var(--green)}
+.writer .cell.has{background:var(--cell-has)}
+.writer .cell.act{background:var(--green);box-shadow:none}
+.writer .cell.act canvas{filter:brightness(0) invert(1)}
 .writer .cell canvas{pointer-events:none}
-.writer .cell.act{box-shadow:inset 0 0 0 2px var(--green);background:var(--card)}
-.writer .cell .hand{display:none!important}
 .writer .cell:has(canvas:focus-visible){outline:2px solid var(--ink);outline-offset:-3px}
-.writer .add{width:var(--cw);aspect-ratio:300/380}
+.writer .add{background:var(--card);border-color:var(--muted);color:var(--ink)}
+@media(max-width:1000px){
+  .writer{--sheet:min(100%,clamp(285px,calc((100dvh - 390px)*.78947),395px))}
+}
+@media(max-width:600px){
+  .writer .cell,.writer .add{flex-basis:34px}
+  .writer .cells{gap:4px}
+  #padActions button{font-size:12px;gap:4px;padding:0 2px}
+}
+@media(min-width:1001px) and (max-width:1110px){.writer{--sheet:min(calc(100% - 112px),clamp(296px,calc((100dvh - 302px)*.78947),400px))}}
 .tray{grid-template-columns:auto;padding:8px}
 .writeb{background:var(--green);border-color:var(--green);color:var(--on-acc);min-height:36px}
 .writeb[aria-pressed=true]{background:var(--lime-soft);border-color:transparent;color:var(--green)}
@@ -131,8 +161,8 @@ html[data-theme=dark] .mk .mkc{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 .lcov:hover{transform:translateY(-2px)}
 .lcov .cov{border-radius:16px}
 .lcovs{padding:0 2px}
-@media(max-width:600px){.writeb span{display:none}.writer{--padh:min(calc(100dvh - 330px),420px)}.wnav,#resetBtn{display:none}.tray .tbar{gap:4px}.tray .ib{width:32px;height:32px}.gen{padding:0 12px}}
-.tray:not(.w) #penBtn,.tray:not(.w) #undoBtn,.tray:not(.w) #resetBtn{display:none}
+@media(max-width:600px){.writeb span{display:none}.wnav{display:none}.tray .tbar{gap:4px}.tray .ib{width:32px;height:32px}.gen{padding:0 12px}}
+.tray:not(.w) #penBtn{display:none}
 .rbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 0 18px;min-height:44px}
 .rbar b{font-size:12.5px;font-weight:600;color:var(--muted)}
 .rcol{width:30px;height:30px;border-radius:9px;border:0;background:transparent;color:var(--muted);display:grid;place-items:center;padding:0;transition:background .2s,color .2s}
@@ -159,7 +189,7 @@ html[data-theme=dark] .mk .mkc{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 .rrail .rb[data-tip]:hover::after{content:attr(data-tip);position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);background:var(--ink);color:var(--card);font-size:11.5px;font-weight:600;white-space:nowrap;padding:5px 9px;border-radius:8px;pointer-events:none;z-index:20}
 
 /* bento skin */
-.panel,.tray,.fcard,.menu,.dlg,.toolbar,.dpanel,.dnav,.dclose,.pad{box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px var(--ring)!important}
+.panel,.tray,.fcard,.menu,.dlg,.toolbar,.dpanel,.dnav,.dclose{box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px var(--ring)!important}
 .panel{border-radius:28px}
 .panel::before{content:"";position:absolute;inset:7px;pointer-events:none;z-index:2;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Ccircle cx='3' cy='3' r='1.6' fill='%23a89a86' fill-opacity='.35'/%3E%3C/svg%3E") no-repeat 0 0/6px 6px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Ccircle cx='3' cy='3' r='1.6' fill='%23a89a86' fill-opacity='.35'/%3E%3C/svg%3E") no-repeat 100% 0/6px 6px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Ccircle cx='3' cy='3' r='1.6' fill='%23a89a86' fill-opacity='.35'/%3E%3C/svg%3E") no-repeat 0 100%/6px 6px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Ccircle cx='3' cy='3' r='1.6' fill='%23a89a86' fill-opacity='.35'/%3E%3C/svg%3E") no-repeat 100% 100%/6px 6px}
 .panel{position:relative}
@@ -176,9 +206,19 @@ html[data-theme=dark] .panel::before{opacity:.5}
 .dwn b{display:block;font-size:14px;font-weight:500}.dwn small{color:var(--muted);font-size:12px}
 .dws{font-size:clamp(28px,4vw,52px);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .dws.wait{font-size:13px;color:var(--muted)}
-.wstyle{width:min(100%,calc(var(--padh) * 300 / 380));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wstyle{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .wstyle>span{font-size:12.5px;color:var(--muted)}
 .wstyle .segc{margin:0;flex:none}
+@media(max-width:375px),(max-height:815px) and (max-width:1000px){
+  .writer .wstyle>span{display:none}
+  .writer .wstyle .segc{width:100%}
+}
+@media(max-width:1000px) and (max-height:760px){
+  .writer{gap:7px}
+  .writer .pad{width:min(100%,clamp(170px,calc((100dvh - 350px)*.78947),285px));margin:auto}
+  .writer #padHint{font-size:11px}
+  .writer .pad{clip-path:inset(0 -100vw);box-shadow:0 0 0 100vw var(--soft)}
+}
 .bsel{display:grid!important;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px!important;border-radius:12px!important;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 .bsel button{min-height:30px!important;border-radius:9px!important;padding:0 12px!important;font-size:12.5px!important;font-weight:500!important;color:var(--muted);white-space:nowrap;transition:background .18s,color .18s,box-shadow .18s}
 .bsel button:hover:not([aria-pressed=true]):not(:disabled){color:var(--ink)}
@@ -246,11 +286,9 @@ html[data-theme=dark] .pick{background:#141311}
 .fly .opt.row:hover{background:var(--soft)}
 .fly .opt.row[aria-pressed=true]{background:var(--lime);color:var(--on-lime)}
 .fly .opt.row[aria-pressed=true] small{color:var(--on-lime)}
-.edrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.edrow .pill{justify-content:center}
 .edhelp{margin:2px 16px 8px;justify-self:start;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;font:500 12px var(--ui);color:var(--muted);cursor:pointer}
 .edhelp:hover{color:var(--hi)}
-@media(min-width:1001px){.tray.w #penBtn,.tray.w #undoBtn,.tray.w #resetBtn,#penBtn,#undoBtn,#resetBtn{display:none!important}.writer .wstyle{display:none}}
+@media(min-width:1001px){#penBtn{display:none!important}.writer .wstyle{display:none}}
 .szc{display:grid;gap:12px}
 .szp{width:100%;height:56px;border-radius:14px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;overflow:hidden}
 .szp canvas{width:100%;height:56px;display:block}
@@ -474,12 +512,22 @@ html[data-theme=dark] .szp{background:#141311}
       <div class="fan" id="fan" role="group" aria-label="Ready-made font"></div>
     </div>
     <section class="writer" id="writer" aria-label="Write your letters">
-      <div class="wtop"><div><b id="wTitle" aria-live="polite">Write the capital H</b><span id="wSub">1 of 6</span></div><button class="ib" id="wClose" aria-label="Close writing" title="Close"><i data-ic="x" data-s="14"></i></button></div>
+      <div class="wtop"><div><b id="wTitle" aria-live="polite">Write the capital H</b><span id="wSub" role="status"></span></div><button class="ib" id="wClose" aria-label="Close writing" title="Close"><i data-ic="x" data-s="14"></i></button></div>
       <div class="wstyle"><span>Font output</span><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-pressed="true">Casual</button><button data-base="semi" aria-pressed="false">Semi-joined</button><button data-base="script" aria-pressed="false">Joined</button></div></div>
       <div class="wmain"><button class="ib wnav" id="wPrev" aria-label="Previous letter"><i data-ic="left" data-s="17"></i></button>
-        <div class="pad" id="pad" data-ch="H"><canvas tabindex="0" aria-label="Writing pad. Draw the letter with a mouse, pen or finger."></canvas><span class="tag"></span><button class="x" id="padClear" aria-label="Clear this letter" title="Clear this letter"><i data-ic="trash" data-s="14"></i></button></div>
+        <div class="writeSurface">
+          <div class="pad" id="pad" data-ch="H">
+            <canvas tabindex="0" aria-label="Writing pad" aria-describedby="padHint"></canvas>
+            <span class="tag"></span><span id="padHint">Write in your own style on the line</span>
+          </div>
+          <div id="padActions" role="group" aria-label="Edit handwriting">
+            <button id="undoBtn" title="Undo last change (⌘Z or Ctrl+Z)" disabled><i data-ic="undo" data-s="16"></i>Undo</button>
+            <button id="padClear" disabled><i data-ic="trash" data-s="15"></i><span>Clear H</span></button>
+            <button id="resetBtn" title="Clear all samples" disabled><i data-ic="reset" data-s="16"></i>Reset all</button>
+          </div>
+        </div>
         <button class="ib wnav" id="wNext" aria-label="Next letter"><i data-ic="arrow" data-s="17"></i></button></div>
-      <div class="cells" id="cells"></div>
+      <div class="cells" id="cells" role="group" aria-label="Choose a letter to write"></div>
     </section>
     <div class="canvas"><div class="pv-text" id="pvText" role="textbox" aria-multiline="true" style="transform-origin:50% 60%" contenteditable="true" spellcheck="false" aria-label="Preview text, editable">Hello! This is my very own handwriting.</div><div class="pv-note" id="pvNote">Click the text to edit it.</div></div>
   </div>
@@ -501,19 +549,9 @@ html[data-theme=dark] .szp{background:#141311}
 .cell canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .cell.has{background:var(--cell-has)}
 .cell.next:not(.act){box-shadow:inset 0 0 0 1px var(--line2);background:var(--card)}
-.cell.next .hand{position:absolute;right:7px;bottom:8px;color:var(--green);animation:bob 1.6s ease-in-out infinite;pointer-events:none}
-.cell:not(.next) .hand{display:none}
 @keyframes bob{50%{transform:translate(-3px,-5px) rotate(-8deg)}}
 .cell.pop{animation:pop .4s cubic-bezier(.2,.8,.2,1)}
 @keyframes pop{40%{transform:scale(1.06)}}
-.cell .tag{position:absolute;left:7px;top:5px;font-size:10px;font-weight:600;color:var(--muted);pointer-events:none}
-.cell .x{position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;border:0;background:var(--card);color:var(--muted);display:grid;place-items:center;opacity:0;transition:opacity .15s;box-shadow:0 0 0 1px rgba(20,20,20,.1);padding:0}
-.cell .x{visibility:hidden;transition:opacity .15s,visibility 0s}
-.cell.has:hover .x{visibility:visible;opacity:1;transition-delay:.12s}
-.cell.has:focus-within .x,.cell .x:focus-visible{visibility:visible;opacity:1}
-.tray.drawing .cell .x{visibility:hidden!important;opacity:0!important}
-@media(hover:none){.cell.has .x{visibility:visible;opacity:1}}
-.cell:not(.has) .x{display:none}
 .add{flex:none;width:30px;border-radius:12px;border:1.5px dashed var(--line2);background:transparent;color:var(--muted);display:grid;place-items:center;transition:all .2s}
 .add:hover{border-color:var(--green);color:var(--green);background:var(--lime-soft)}
 .photob{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px 0 5px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:12px;font-weight:600;white-space:nowrap;transition:background .2s,border-color .2s}
@@ -529,7 +567,6 @@ html[data-theme=dark] .szp{background:#141311}
 .prog i:nth-child(3){margin-right:4px}
 #nextp,#prog{display:none!important}
 #needMsg{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#undoBtn{margin-left:auto}
 .tbar .msg{flex:1;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:60px}
 .tbar .msg b{color:var(--ink);font-weight:700}
 .gen{background:var(--green);border-color:var(--green);color:var(--on-acc);min-height:36px;padding:0 14px}
@@ -560,7 +597,6 @@ html[data-theme=dark] .szp{background:#141311}
       <button class="ib pen" id="penBtn" aria-haspopup="dialog" aria-expanded="false" title="Pen"><i class="dot" id="penTip"></i></button>
       <span class="prog" id="prog" aria-hidden="true"></span>
       <span class="msg" id="needMsg" role="status" aria-live="polite"></span>
-      <button class="ib" id="undoBtn" aria-label="Undo" title="Undo" disabled><i data-ic="undo"></i></button><button class="ib" id="resetBtn" aria-label="Clear all letters" title="Clear all letters"><i data-ic="reset"></i></button>
       <button class="pill gen" id="goBtn" hidden disabled><i data-ic="sparkle" data-s="15"></i><span id="goLbl">Generate font</span></button>
     </div>
     <div class="menu" id="plusMenu" role="menu" hidden style="left:10px">
@@ -681,7 +717,6 @@ html[data-theme=dark] .szp{background:#141311}
     <div class="edsec"><label class="sh" for="edName">Font name</label><input id="edName" class="edin" placeholder="My Font" maxlength="40" autocomplete="off" spellcheck="false"></div>
     <div class="edsec" id="edOut"><div class="sh">Font output <span>how letters connect</span></div><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-pressed="true">Casual</button><button data-base="semi" aria-pressed="false">Semi-joined</button><button data-base="script" aria-pressed="false">Joined</button></div></div>
     <div class="edsec" id="edPenSec"><div class="sh">Pen <span>size, nib and texture</span></div><div id="edPen" class="penpop inl"></div></div>
-    <div class="edsec" id="edActs"><div class="sh">Edit</div><div class="edrow"><button class="pill" id="edUndo" disabled><i data-ic="undo"></i>Undo</button><button class="pill" id="edReset"><i data-ic="reset"></i>Clear all</button></div></div>
     <button class="edhelp" id="edHelp"><i data-ic="info" data-s="14"></i>Show the quick guide</button>
   </div>
   <div id="rGuide"></div>
@@ -946,7 +981,12 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
 #fan .cardNote span{font:500 3.6cqw var(--ui);letter-spacing:-.02em}
 #fan .cov{position:absolute;inset:0;width:auto;aspect-ratio:auto;background:var(--paper);color:var(--ink-color);
   border-radius:2cqw .9cqw .9cqw 2cqw;box-shadow:1px 1px 2px #26150052;z-index:1}
-#fan .cov::before{content:"";position:absolute;inset:0;background:url("bookcloth.svg") repeat;opacity:.78;pointer-events:none}
+/* The weave sits over the print, including the lettering and motif. */
+#fan .cov,#fan .endpaper{isolation:isolate}
+#fan .cov::before,#fan .endpaper::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:url("cover-linen.jpg") center/cover no-repeat;
+  filter:grayscale(1) brightness(1.19) contrast(2.6);mix-blend-mode:hard-light;opacity:.21}
+#fan .endpaper::before{transform:scaleX(-1)}
 #fan .cov::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(90deg,#0004,transparent 1.5%,#fff3 3%,transparent 5%,#0003 6%,#fff2 6.8%,transparent 8%,transparent 98%,#fff2);
   box-shadow:inset 0 1px 1px #fff4,inset -1px -1px 1px #0002}
@@ -998,16 +1038,11 @@ table.spec th{font-weight:600;color:var(--muted);font-size:12px}
   }
 }
 
-@media(max-height:560px){.stage .writer{--padh:220px;overflow:auto;justify-content:safe center}.writer .wmain,.writer .cells{flex-shrink:0}}
-/* Keep controls reachable when the editor runs out of vertical space. */
-.writer .cells{max-height:24dvh;overflow-y:auto;overscroll-behavior:contain}
-.writer .cell canvas{touch-action:pan-y}
 @media(max-width:1000px){
   .mobar{pointer-events:none}
   .mobar button{pointer-events:auto}
   .stage[data-mode=preview] .toolbar{margin-top:54px}
   .stage[data-mode=write] .writer{padding-top:48px;overflow:auto;justify-content:safe center}
-  .writer .pad{max-width:calc(100vw - 48px);height:auto;max-height:var(--padh);width:calc(var(--padh) * 300 / 380)}
 }
 @media(max-width:360px){.tray .tbar{gap:2px}.tray .gen{padding-inline:8px}.tray .ib{width:28px}}
 /* The home view shares its background and cards with the editor. */
@@ -1109,6 +1144,6 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 <script src="engine.js"></script>
 <script src="lockup.js?v=loose-1"></script>
 <script src="mockups.js?v=coffee-3"></script>
-<script src="app.js?v=loose-1"></script>
+<script src="app.js?v=linen-1"></script>
 </body>
 </html>
