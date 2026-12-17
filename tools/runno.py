@@ -1,4 +1,4 @@
-"""Smooth — manually plotted from the Dx Burst specimen sheets.
+"""Runno — manually plotted from the Dx Burst specimen sheets.
 Build with fonttools[woff]. Coordinates are in the supplied specimen images.
 """
 from pathlib import Path
@@ -229,7 +229,7 @@ fb.setupCharacterMap(cmap)
 fb.setupGlyf(glyphs)
 fb.setupHorizontalMetrics(metrics)
 fb.setupHorizontalHeader(ascent=950,descent=-310)
-fb.setupNameTable(dict(familyName='Smooth',styleName='Regular',fullName='Smooth Regular',psName='Smooth-Regular',version='Version 1.000',description='Hand-traced lettering study after Dx Burst, Dirtyline Studio.'))
+fb.setupNameTable(dict(familyName='Runno',styleName='Regular',fullName='Runno Regular',psName='Runno-Regular',version='Version 1.000',description='Hand-traced lettering study after Dx Burst, Dirtyline Studio.'))
 fb.setupOS2(sTypoAscender=950,sTypoDescender=-310,usWinAscent=1050,usWinDescent=360,sxHeight=431,sCapHeight=680)
 fb.setupPost()
 addOpenTypeFeaturesFromString(fb.font,'''languagesystem DFLT dflt;
@@ -250,5 +250,5 @@ pos [r f] [a e o] -35;
 pos [r t] [s t] 25;
 } kern;''')
 fb.font.flavor='woff2'
-fb.save(Path(__file__).resolve().parents[1]/'previews/smooth.woff2')
+fb.save(Path(__file__).resolve().parents[1]/'previews/runno.woff2')
 print(len(cmap),'characters')

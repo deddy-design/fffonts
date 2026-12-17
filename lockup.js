@@ -50,10 +50,10 @@ const Lockup = (() => {
       ['Loose',462,815,824,312,-7],
       ['Ink on paper',480,1100,374,70]
     ]},
-    smooth: {
+    runno: {
       lines: [
         ['Track Club',245,104,362,72], ['No. 01',777,104,235,72],
-        ['Smooth',480,423,829,304,-9], ['RUN',476,758,812,351,-9],
+        ['Runno',480,423,829,304,-9], ['RUN',476,758,812,351,-9],
         ['5 km   /   10 km   /   21 km',480,1090,785,89]
       ]
     },
@@ -148,7 +148,7 @@ const Lockup = (() => {
       return;
     }
     const angle = { 'Ballpointe': -11, Kobar: -12 }[p.name] || 0;
-    const offsets = { Smooth: [-40,45,-28], 'Ballpointe': [-18,0,35] }[p.name] || [34,-30,12];
+    const offsets = { Runno: [-40,45,-28], 'Ballpointe': [-18,0,35] }[p.name] || [34,-30,12];
     c.save();
     c.translate(480, 590);
     c.rotate(angle * Math.PI / 180);

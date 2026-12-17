@@ -25,6 +25,6 @@ def build(path):
 
 
 if __name__ == '__main__':
-    build(root / 'smooth.woff2')
+    build(root / 'runno.woff2')
     for path in (root / 'loose').glob('*.woff2'):
         build(path)

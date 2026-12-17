@@ -1,4 +1,4 @@
-"""Build contextual web specimens for Loose, Smooth and Ballpointe from their original outlines.
+"""Build contextual web specimens for Loose, Runno and Ballpointe from their original outlines.
 Requires Node.js, fontTools, brotli and Shapely 2."""
 from pathlib import Path
 from math import sin, pi, hypot
@@ -20,7 +20,7 @@ ENTRIES = [('bfhkl',269,1.35), ('cdeoq',198,.92), ('mnpr',239,1.18),
            ('ijtu',212,1.45), ('agsvwxyz',167,.8)]
 # Exit height and departure slope follow the original terminals. The two
 # drawings differ substantially, especially on descenders and brush flicks.
-SMOOTH = [(18,-.8),(107,.6),(169,.38),(5,-.6),(63,.7),(149,.25),
+RUNNO = [(18,-.8),(107,.6),(169,.38),(5,-.6),(63,.7),(149,.25),
           (0,.65),(109,.04),(37,-.55),(25,-.4),(27,-.48),(95,.8),
           (123,.47),(90,-.65),(127,.75),(140,.55),(13,-.6),(268,-.45),
           (30,.7),(158,.95),(57,-.75),(313,.55),(58,-.6),(23,-.45),
@@ -163,7 +163,7 @@ process.stdout.write(JSON.stringify({variants,strokes,lifts,motions:forms.map(f=
 
 def draw(paths, style, loose):
     # Sweep a pressure-sensitive nib along each centreline. Preserve cut
-    # corners on Loose and use a rounded brush on Smooth and Ballpointe.
+    # corners on Loose and use a rounded brush on Runno and Ballpointe.
     parts=[]
     angular=loose and 'round' not in style and 'blur' not in style
     weight=54 if loose else 58
@@ -323,7 +323,7 @@ def build(path):
                          for (u,v),_ in outline.edges if -45<=v<=495)
                 advance=round(edge+(58 if loose else 76))
             else:
-                y,slope=(LOOSE[n]-37,.74 if ch not in 'vw' else -.38) if loose else SMOOTH[n]
+                y,slope=(LOOSE[n]-37,.74 if ch not in 'vw' else -.38) if loose else RUNNO[n]
                 if body(name,i+1,None):
                     last=output['strokes'][i+1][ch][0 if ch in 'ijtx' else -1]
                     y=round(last[-1][1])
@@ -376,6 +376,6 @@ if __name__=='__main__':
     ball=ROOT.parent/'local-fonts'/'belmonte-cursive.woff2'
     if ball.exists():
         build(ball)
-    build(ROOT/'smooth.woff2')
+    build(ROOT/'runno.woff2')
     for path in sorted((ROOT/'loose').glob('*.woff2')):
         build(path)

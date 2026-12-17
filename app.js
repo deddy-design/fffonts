@@ -52,10 +52,10 @@ const CW = 342, CH = 380, GD = { top: 70, x: 171, base: 285, desc: 350 };
 const PENS = [{ id: 'fine', w: 4.5, label: 'Fine' }, { id: 'pensil', w: 7, label: 'Pencil' }, { id: 'pulpen', w: 11, label: 'Pen' }, { id: 'spidol', w: 18, label: 'Marker' }, { id: 'krayon', w: 27, label: 'Crayon' }];
 
 const PRESETS = [
-  { id:'smooth', name:'Smooth', designer:'FFFonts · after Dx Burst', external:true,
+  { id:'runno', name:'Runno', designer:'FFFonts · after Dx Burst', external:true,
     tags:['Brush script','Wide strokes'], color:'#a7dcff', ink:'#102d50', accent:'#24609b',
     line:'Move at your own speed.', words:['Make','it look','easy.'],
-    desc:'Wide brush marks lean forward, with a sweeping S, open joins and a low, fast crossbar on the t.' },
+    desc:'Wide brush marks lean forward, with a bold R, open joins and rounded counters.' },
   { name: 'Rivet', tags: ['Block print', 'Condensed'], color: '#ff6336', ink: '#ffffff', accent: '#ffb06e',
     line: 'Platform 07, North Station.', words: ['NORTH', 'BOUND', '07:45'],
     desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
@@ -119,7 +119,7 @@ async function setFace(e, otf) {
   e.face = ff; e.family = fam;
 }
 const famCSS = e => e && e.family ? `'${e.family}', var(--ui)` : 'var(--ui)';
-function presetStyle(p) { return { base:['smooth','loose'].includes(p.id)?'script':'print', ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
+function presetStyle(p) { return { base:['runno','loose'].includes(p.id)?'script':'print', ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
 async function compileEntry(e, full, weightOnly = false) {
   if (window.Worker && window.createImageBitmap && window.OffscreenCanvas && location.protocol !== 'file:') {
     let worker;
@@ -153,21 +153,21 @@ async function buildEntry(e, full) {
   e.res = res; e.otf = otf; e.full = full; if (e !== draft && e.family !== e._shown) { e._shown = e.family; setTimeout(() => { try { if (curEntry() === e) renderPreview(); renderList(); if (e.kind === 'preset') renderFan(); if (curEntry() === e && e.kind === 'mine') renderRight(); const rt = $('#rTile'); if (rt && curEntry() === e) rt.style.fontFamily = famCSS(e); } catch { } }); } e.ms = performance.now() - t0;
   return e;
 }
-async function resolveSmooth() {
-  const preset = PRESETS.find(p => p.id === 'smooth');
+async function resolveRunno() {
+  const preset = PRESETS.find(p => p.id === 'runno');
   // Keep the animated headline independent of the book's cursive specimen.
-  const headline = new FontFace('Smooth', 'url("previews/smooth.woff2")');
+  const headline = new FontFace('Runno', 'url("previews/runno.woff2")');
   headline.load().then(()=>{
     document.fonts.add(headline);
     renderHeroWord();
   }).catch(error=>console.warn('Headline unavailable',error));
-  const face = new FontFace('Smooth-Cursive', 'url("previews/cuts/joined-smooth.woff2?v=8")');
+  const face = new FontFace('Runno-Cursive', 'url("previews/cuts/joined-runno.woff2?v=8")');
   try {
     await face.load();
     document.fonts.add(face);
     Object.assign(preset, {family:face.family, styles:{Regular:face}, full:true});
   } catch (error) {
-    console.warn('Smooth preview unavailable', error);
+    console.warn('Runno preview unavailable', error);
     PRESETS.splice(PRESETS.indexOf(preset), 1);
     return;
   }
@@ -999,7 +999,7 @@ const activeEntry = e => activeCuts.get(e) || e;
 const curEntry = () => CUR === 'draft' ? draft : activeEntry(FONTS.get(CUR)) || draft;
 function hasBoth(e) {
   if (e.id==='draft') return S.both;
-  return e.kind==='preset' ? ['ballpointe','smooth','loose'].includes(e.id) : e.rec?.both===true;
+  return e.kind==='preset' ? ['ballpointe','runno','loose'].includes(e.id) : e.rec?.both===true;
 }
 const pairedExport = e => e.kind!=='preset' && hasBoth(e);
 const downloadLabel = e => pairedExport(e) ? 'Download both .zip' : 'Download .otf';
@@ -1020,7 +1020,7 @@ async function getCut(e,base) {
     const other = {...root, sourceEntry:root, st:{...root.st,base}, face:null, family:null,
       wts:null, full:false, _fullP:null, pendingWeights:null, otf:null, res:null};
     if (!root.external) return ensureFull(other);
-    if(root.id==='smooth' || root.id==='loose') {
+    if(root.id==='runno' || root.id==='loose') {
       other.styles=Object.fromEntries(Object.keys(root.styles).map(label=>{
         const suffix=root.id==='loose' ? '-'+label.toLowerCase().replaceAll(' ','-') : '';
         const key='print-'+root.id+suffix;
@@ -1179,7 +1179,7 @@ async function warmMine() { for (const r of MINE) { const e = await openMine(r.i
 let fanFirst = true;
 const series = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join('');
 const motifs = {
-  smooth: series(7, i => '<path d="M32 298 Q195 140 485 77 Q515 69 491 87 Q251 163 32 298Z" fill="currentColor" transform="translate('+ (i*8) +' '+ (i*28-72) +')"/>'),
+  runno: series(7, i => '<path d="M32 298 Q195 140 485 77 Q515 69 491 87 Q251 163 32 298Z" fill="currentColor" transform="translate('+ (i*8) +' '+ (i*28-72) +')"/>'),
   rivet: series(36, i => '<path d="M' + (20+16*i) + ' 0v' + (i%3 ? 52 : 82) + 'm0 400v-110" stroke="currentColor" stroke-width="6"/>'),
   ballpointe: '',
   // A single halftone spiral, tapered towards its outer edge.
@@ -1370,14 +1370,14 @@ const fanLoop = (() => {
 })();
 
 const cardNotes = {
-  smooth:'Painted brush', rivet:'Bold square tips',
+  runno:'Painted brush', rivet:'Bold square tips',
   ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib print', loose:'Cut-edge script'
 };
-// Fit Smooth once, using actual ink bounds so the leading stroke and dot have room.
+// Fit Runno once, using actual ink bounds so the leading stroke and dot have room.
 function renderHeroWord() {
   const host=$('#heroLetters');
   const ctx=document.createElement('canvas').getContext('2d');
-  ctx.font='100px Smooth';
+  ctx.font='100px Runno';
   const label=host.textContent, tracking=-2, dotGap=3;
   const m=ctx.measureText(label);
   const width=m.actualBoundingBoxRight+m.actualBoundingBoxLeft+tracking*(label.length-1)+dotGap;
@@ -1388,7 +1388,7 @@ function renderHeroWord() {
   svg.setAttribute('aria-hidden','true');
   const word=document.createElementNS(svg.namespaceURI,'text');
   word.setAttribute('transform','translate('+x+' 0) scale('+scale+')');
-  word.setAttribute('font-family','Smooth');
+  word.setAttribute('font-family','Runno');
   word.setAttribute('font-size','100');
   word.style.letterSpacing=tracking+'px';
   const dot=document.createElementNS(svg.namespaceURI,'tspan');
@@ -2088,7 +2088,7 @@ function closeDetail() {
 }
 function route() {
   if (location.hash === '#font-lunetta') history.replaceState(null, '', location.pathname + location.search);
-  if (location.hash === '#font-mallow') history.replaceState(history.state, '', '#font-smooth');
+  if (['#font-mallow','#font-smooth'].includes(location.hash)) history.replaceState(history.state, '', '#font-runno');
   if (location.hash === '#font-belmonte') history.replaceState(history.state, '', '#font-ballpointe');
   const h = location.hash.slice(1);
   if (h.startsWith('font-')) showDetail(h.slice(5));
@@ -2161,7 +2161,7 @@ function glyphGroups(res) {
 }
 const gName = (res, ch) => res.names.find(n => res.glyphs[n] && res.glyphs[n].ch === ch && !n.includes('.alt'));
 function styleSamples(e) {
-  if (e.id === 'smooth') return ['ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789 &?!@#$%'].map((line,i) =>
+  if (e.id === 'runno') return ['ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789 &?!@#$%'].map((line,i) =>
     `<div class="sec"><b>${['Uppercase','Lowercase','Numbers & symbols'][i]}</b><p style="font:400 clamp(30px,4vw,56px)/1.35 ${e.family};overflow-wrap:anywhere">${esc(line)}</p></div>`).join('');
 
   return Object.entries(e.styles).map(([style, face]) =>
@@ -2276,18 +2276,14 @@ function renderDetail(e) {
 function fontTerms(e) {
   const name=entryName(e);
   if (e.external) {
-    const [original,url]={
-      ballpointe:['Belmonte Ballpoint by Typeheist','https://typeheist.co/font/belmonte-ballpoint/'],
-      smooth:['Dx Burst by Dirtyline Studio','https://dirtylinestudio.com/products/dx-burst'],
-      loose:['ATP Paper Glass','https://www.behance.net/gallery/256297335/Paper-Glass-Handwritten-Script-Font']
-    }[e.id];
-    const copy=`You can try ${name} for free on FFFonts. For use in your own projects, check the license for ${original}.`;
-    return {name,copy,url,label:'Download preview terms',file:'preview-terms',
-      text:`FFFonts preview terms — ${name}\n\n${copy}\n\nThis preview does not grant a license to use or redistribute the original font files.\n${url}`};
+    const copy=`${name} is part of the FFFonts collection. Try it here for free. Use outside FFFonts requires a separate license.`;
+    return {name,copy,label:'Download preview terms',file:'preview-terms',
+      text:`FFFonts preview terms — ${name}\n\n${copy}\n\nThese terms cover the online preview only. They do not grant permission to redistribute the font files.\n\nhttps://fffonts.vercel.app/`};
   }
-  const copy=`Your FFFonts license lets you use ${name} for free in any project, personal or commercial.`;
+  const source=e.kind==='mine' || e.id==='draft' ? 'was created with FFFonts' : 'is part of the FFFonts collection';
+  const copy=`${name} ${source}. Use it for free in any project, personal or commercial.`;
   return {name,copy,label:'Download license',file:'license',
-    text:`FFFonts license — ${name}\n\n${copy}\n\nKeep the credits embedded in the font file. Generated letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards).\n\nhttps://fffonts.vercel.app/`};
+    text:`FFFonts license — ${name}\n\n${copy}\n\nKeep the credits embedded in the font file.\n\nhttps://fffonts.vercel.app/`};
 }
 
 function showAll(e, sectionsList) {
@@ -2341,7 +2337,7 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
       <div><b>Canva, Figma and phones</b><ol><li>Canva Pro: Brand Kit, then Upload a font.</li><li>Figma: install it on your computer, then use it through the Figma desktop app or font installer.</li><li>iPhone and Android: install with a font manager app, or upload it to Canva.</li></ol></div></div>
       <div class="two" style="margin-top:16px"><div><b>For t-shirts and screen printing</b><p class="muted" style="margin-top:6px">So lines don't break up in print, use at least <b style="color:var(--ink)">${mp} pt</b>. At that size the stroke is about 0.8 mm and capitals are ${(0.7 * mp * 0.3528 / 10).toFixed(1)} cm tall. Before sending to a printer or DTF shop, convert text to outlines (Create Outlines in Illustrator, Outline Stroke or Flatten in Figma) so the font can't be swapped.</p></div>
       <div><b>For websites</b><div class="codebox"><pre><code>${esc(css)}</code></pre><button class="pill" id="copyCss">Copy</button></div></div></div>`,
-    license: () => `<p class="licenseCopy">${esc(terms.copy)}${terms.url ? ` <a href="${terms.url}" target="_blank" rel="noopener">View original font${icon('upright',13)}</a>` : ''}</p>
+    license: () => `<p class="licenseCopy">${esc(terms.copy)}</p>
       <button class="pill" id="licenseDownload">${icon('download',15)}${terms.label} (.txt)</button>`,
   };
   if (e.external) H.styles = () => styleSamples(e);
@@ -2557,7 +2553,7 @@ async function makePDF(e, btn) {
     x.font = `600 26px ${ui}`; x.fillText('For t-shirts and screen printing', M, y5 + 30); x.font = `400 22px ${ui}`;
     y5 = wrapText(x, `Use at least ${minPt(st.pen)} pt so strokes are about 0.8 mm thick. Convert text to outlines before sending files to a printer or DTF shop.`, M, y5 + 70, PW - 2 * M, 32);
     x.font = `600 26px ${ui}`; x.fillText('License', M, y5 + 30); x.font = `400 22px ${ui}`;
-    wrapText(x, `Free for personal and commercial use${e.kind === 'mine' ? ' by its owner, ' + (e.designer || '') : ''}. Automatically built letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards).`, M, y5 + 70, PW - 2 * M, 32);
+    wrapText(x, fontTerms(e).copy, M, y5 + 70, PW - 2 * M, 32);
     foot(x, 4);
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     pages.forEach((c, n) => { if (n) pdf.addPage(); pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297); });
@@ -2719,7 +2715,7 @@ async function init() {
   dlCap();
   renderFan(); // Show the covers even while storage and font files are loading.
   storeP = (async () => { await store.init(); MINE = await store.list(); storeReady = true; syncDraftStatus(); renderAll(); updateCounts(); warmMine(); })();
-  await Promise.all([resolveSmooth(),resolveBallpointe(),resolveLoose()]);
+  await Promise.all([resolveRunno(),resolveBallpointe(),resolveLoose()]);
   for (const p of PRESETS) FONTS.set(p.id, { ...p, kind: 'preset', st: presetStyle(p) });
   const d = lsGet('tulisku.draft.v1');
   if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = normalizeCut(d.base); S.both=d.both===true; S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }
