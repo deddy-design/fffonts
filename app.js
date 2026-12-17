@@ -85,7 +85,7 @@ async function resolveLoose() {
   const cuts = ['Regular','Round','Blur','Textured','Round Textured','Blur Textured'];
   const styles = Object.fromEntries(cuts.map(style => {
     const slug = style.toLowerCase().replaceAll(' ', '-');
-    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=7")')];
+    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=8")')];
   }));
   try { await styles.Regular.load(); }
   catch (error) { console.warn('Loose cover unavailable', error); return; }
@@ -126,7 +126,7 @@ async function compileEntry(e, full, weightOnly = false) {
     try {
       const samples = await Promise.all((e.samples || []).map(async sample =>
         ({ ...sample, img: await createImageBitmap(sample.img) })));
-      worker = new Worker('preset-worker.js?v=flow7');
+      worker = new Worker('preset-worker.js?v=flow8');
       return await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = worker.onmessageerror = reject;
@@ -161,7 +161,7 @@ async function resolveSmooth() {
     document.fonts.add(headline);
     renderHeroWord();
   }).catch(error=>console.warn('Headline unavailable',error));
-  const face = new FontFace('Smooth-Cursive', 'url("previews/cuts/joined-smooth.woff2?v=7")');
+  const face = new FontFace('Smooth-Cursive', 'url("previews/cuts/joined-smooth.woff2?v=8")');
   try {
     await face.load();
     document.fonts.add(face);
@@ -177,7 +177,7 @@ async function resolveBallpointe() {
   const e=PRESETS.find(p=>p.id==='ballpointe');
   const styles = await Promise.all(['Cursive','Print'].map(async style => {
     const family = 'Belmonte-' + style;
-    const file = style==='Cursive' ? 'joined-belmonte-cursive.woff2?v=7' : 'belmonte-print.woff2';
+    const file = style==='Cursive' ? 'joined-belmonte-cursive.woff2?v=8' : 'belmonte-print.woff2';
     const face = new FontFace(family, 'url("local-fonts/' + file + '")');
     await face.load();
     return [style, face];
@@ -187,7 +187,7 @@ async function resolveBallpointe() {
   });
   if (!styles) return;
   Object.assign(e,{designer:'Typeheist',external:true,
-    desc:'Textured ballpoint lettering by Typeheist. Try the connected Cursive hand or the more separated Print style.'});
+    desc:'Textured ballpoint lettering by Typeheist. Cursive pairs natural pen lifts with hand-drawn ligatures.'});
   for (const [, face] of styles) document.fonts.add(face);
   e.styles = Object.fromEntries(styles);
   e.family = e.styles.Cursive.family;
@@ -2277,7 +2277,7 @@ function showAll(e, sectionsList) {
     test: () => `<div class="tester">
       <div class="cutHeading">
         <div id="detailCut" class="segc bsel cutSwitch" role="group" aria-label="Letter style"><button data-cut="print">Print</button><button data-cut="script">Cursive</button></div>
-        <span>${st.base==='script' ? 'Select a lowercase letter to compare five forms and joins.' : 'Print · Separate letters'}</span>
+        <span>${st.base==='script' ? 'Select a lowercase letter to compare five forms.' : 'Print · Separate letters'}</span>
       </div>
       <div class="tctl">${[{ k: 'Size', ic: 'type', label: 'Size', min: 14, max: 160, step: 1, f: v => v + ' px', v: 64 }, { k: 'Track', ic: 'spacing', label: 'Tracking', min: -0.1, max: 0.4, step: 0.01, f: v => (+v).toFixed(2) + ' em', v: 0 }, { k: 'Lead', ic: 'menu', label: 'Leading', min: 0.8, max: 2, step: 0.05, f: v => (+v).toFixed(2), v: 1.2 }].map(t => tuneCtl(t, t.v, 't' + t.k, 't' + t.k + 'V', t.v, false)).join('')}
         <div class="tune"><span class="tlb">${icon('sparkle', 15)}<span>Features</span></span><div class="tsw"><label class="chipt"><input type="checkbox" id="tCalt" checked><span>Alternates</span></label><label class="chipt"><input type="checkbox" id="tKern" checked><span>Kerning</span></label></div></div></div>

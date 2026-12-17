@@ -107,20 +107,20 @@ def stroke(x, y, slope, end, height, tangent, width, motion):
     return path.union(Point(x,y).buffer(width*.41)).union(Point(end,height).buffer(width*.31))
 
 
-def connected(ink, path, x, y, loose, ball):
+def connected(ink, path, x, y, loose):
     # Round the shoulders of the actual union, confined to the outgoing
     # stroke so the ink texture and the counters elsewhere are unchanged.
     shape=ink.union(path)
     area=box(x-64,y-112,x+112,y+112)
-    radius=19 if ball else 37 if loose else 46
-    soften=7 if ball else 14
+    radius=37 if loose else 46
+    soften=14
     patch=shape.intersection(area.buffer(80))
     patch=patch.buffer(radius).buffer(-radius).buffer(-soften).buffer(soften)
     shape=shape.difference(area).union(patch.intersection(area))
-    return encode(shape,loose,ball)
+    return encode(shape,loose)
 
 
-def encode(shape,loose,ball):
+def encode(shape,loose):
     pen=TTGlyphPen(None)
     for part in get_parts(shape.simplify(1.25, preserve_topology=True)):
         if part.geom_type!='Polygon' or part.area<260:
@@ -133,7 +133,7 @@ def encode(shape,loose,ball):
             # Quadratic fillets keep the shoulders tangent at display sizes.
             def toward(a,b):
                 length=hypot(a[0]-b[0],a[1]-b[1]) or 1
-                k=min(.5,(7 if ball else 10 if loose else 17)/length)
+                k=min(.5,(10 if loose else 17)/length)
                 return tuple(round(c+(d-c)*k) for c,d in zip(a,b))
             for i,v in enumerate(points):
                 start=toward(v,points[i-1])
@@ -147,26 +147,26 @@ def encode(shape,loose,ball):
 # Use the same body and movement profiles as the live generator. Batch the
 # contours so the build needs only one Node process per family.
 RESHAPE = """
-const {reshape,forms,skeleton}=require('./joins.js');
+const {reshape,forms,skeleton,penLift}=require('./joins.js');
 const {masters,h,lean,scale}=JSON.parse(require('fs').readFileSync(0,'utf8'));
 const strokes=Array.from({length:6},(_,i)=>Object.fromEntries(
   Array.from('abcdefghijklmnopqrstuvwxyz',ch=>[ch,skeleton(ch,i-1,h,lean,scale)])));
 const variants=forms.map((form,i)=>Object.fromEntries(
   Object.entries(masters).map(([name,{ch,rings}])=>{
-    const source=rings[[0,1,2,0,1][i]] || rings[0];
-    const body=reshape(source,ch,h,i,rings.length>1 ? .55 : 1);
+    const body=reshape(rings,ch,h,i);
     return [name,body.map(poly=>poly.map(([x,y])=>[+x.toFixed(2),+y.toFixed(2)]))];
   })));
-process.stdout.write(JSON.stringify({variants,strokes,motions:forms.map(f=>f.slice(6))}));
+const lifts=forms.map((_,i)=>Object.keys(masters).filter(name=>penLift(masters[name].ch,i)));
+process.stdout.write(JSON.stringify({variants,strokes,lifts,motions:forms.map(f=>f.slice(6))}));
 """
 
 
-def draw(paths, style, ball, loose):
+def draw(paths, style, loose):
     # Sweep a pressure-sensitive nib along each centreline. Preserve cut
     # corners on Loose and use a rounded brush on Smooth and Ballpointe.
     parts=[]
     angular=loose and 'round' not in style and 'blur' not in style
-    weight=31 if ball else 54 if loose else 58
+    weight=54 if loose else 58
     for points in paths:
         line=LineString(points).simplify(6 if angular else 1.6)
         coords=list(line.coords)
@@ -174,7 +174,7 @@ def draw(paths, style, ball, loose):
         for i,(x,y) in enumerate(coords):
             a,b=coords[max(i-1,0)],coords[min(i+1,len(coords)-1)]
             dy=(b[1]-a[1])/max(1,hypot(b[0]-a[0],b[1]-a[1]))
-            r=weight*(.87-(.12 if ball else .23)*dy)
+            r=weight*(.87-(.23)*dy)
             if 'textured' in style:
                 r*=1+.065*sin(.13*x+.23*y)
             radii.append(r)
@@ -187,13 +187,69 @@ def draw(paths, style, ball, loose):
     return [list(r.coords) for p in get_parts(ink) for r in [p.exterior,*p.interiors]]
 
 
+def build_ballpointe(font, path):
+    """Extend Belmonte without re-tracing it or replacing its layout tables."""
+    from copy import deepcopy
+    from string import ascii_lowercase
+    from fontTools.otlLib.builder import buildCoverage, buildLookup, buildSingleSubstSubtable
+    from fontTools.ttLib.tables import otTables as ot
+
+    glyf, metrics = font['glyf'], font['hmtx']
+    native = ['', '.ss01', '.ss02']
+    suffixes = native + ['.rise', '.sweep']
+    # Keep the original pen texture, control points and side bearings.
+    # These small optical changes are confined to the two new drawings.
+    for ch in ascii_lowercase:
+        for suffix, source, direction in [('.rise', '.ss01', 1), ('.sweep', '', -1)]:
+            name=ch+suffix
+            glyph=deepcopy(glyf[ch+source])
+            advance=metrics[ch+source][0]
+            for j,(x,y) in enumerate(glyph.coordinates):
+                v=max(0,min(1,y/375))
+                u=max(0,min(1,x/advance))
+                arch=4*v*(1-v)
+                dx=direction*(.095*(y-160)+22*arch*(1-2*u))
+                dy=direction*(.07*y+26*arch*(u-.5)-14*(1-v)*u)
+                glyph.coordinates[j]=(round(x+dx),round(y+dy))
+            glyf[name]=glyph
+            glyph.recalcBounds(glyf)
+            metrics[name]=(advance,glyph.xMin)
+
+    # Append after the designer's liga and calt lookups. A native ligature
+    # (including two- and three-letter words) always wins over a substitution.
+    table=font['GSUB'].table
+    lookups=table.LookupList.Lookup
+    ids=font.getReverseGlyphMap()
+    rules=[]
+    for i,(letters,_,_) in enumerate(ENTRIES):
+        mapping={ch+s:ch+suffixes[i] for ch in ascii_lowercase for s in native
+                 if s!=suffixes[i]}
+        action=ot.SubstLookupRecord()
+        action.SequenceIndex=0
+        action.LookupListIndex=len(lookups)
+        lookups.append(buildLookup([buildSingleSubstSubtable(mapping)]))
+        sub=ot.ChainContextSubst()
+        sub.Format=3
+        sub.BacktrackCoverage=[]
+        sub.InputCoverage=[buildCoverage(mapping.keys(),ids)]
+        sub.LookAheadCoverage=[buildCoverage([ch+s for ch in letters for s in native],ids)]
+        sub.SubstLookupRecord=[action]
+        rules.append(sub)
+    feature=next(r.Feature for r in table.FeatureList.FeatureRecord if r.FeatureTag=='calt')
+    feature.LookupListIndex.append(len(lookups))
+    feature.LookupCount=len(feature.LookupListIndex)
+    lookups.append(buildLookup(rules))
+    table.LookupList.LookupCount=len(lookups)
+    font.save(path.with_name('joined-'+path.name))
+
+
 def build(path):
     font = TTFont(path,recalcTimestamp=False)
     loose = path.stem.startswith('loose-')
-    ball = path.stem=='belmonte-cursive'
-    width = 55 if ball else 86 if loose else 98
-    height_scale=.82 if ball else 1
-    origin=64 if ball else 86 if loose else 108
+    if path.stem=='belmonte-cursive':
+        return build_ballpointe(font,path)
+    width = 86 if loose else 98
+    origin=86 if loose else 108
     groups = [[] for _ in ENTRIES]
     masters = {}
     glyf = font['glyf']
@@ -205,20 +261,17 @@ def build(path):
             continue
         idx = next(i for i,(letters,_,_) in enumerate(ENTRIES) if ch in letters)
         outline=Outline(font,name)
-        rings=[outline.rings]
-        if ball:
-            for suffix in ['.ss01','.ss02']:
-                rings.append(Outline(font,name+suffix).rings if name+suffix in glyf else None)
+        rings=outline.rings
         masters[name]=dict(ch=ch,rings=rings,index=idx)
         outlines[name]=outline
-        entry=outline.anchor(ENTRIES[idx][1]*height_scale,'entry',width*.47)
+        entry=outline.anchor(ENTRIES[idx][1],'entry',width*.47)
         dx=round(origin-entry)
         g=glyf[name]
         g.coordinates.translate((dx,0))
         g.recalcBounds(glyf)
         metrics[name]=(max(metrics[name][0]+dx,g.xMax-18),g.xMin)
         groups[idx].append(name)
-    result=subprocess.run(['node','-e',RESHAPE],input=json.dumps(dict(masters=masters,h=450*height_scale,lean=.31 if ball else .36 if loose else .53,scale=1 if ball else .97 if loose else 1.11)),
+    result=subprocess.run(['node','-e',RESHAPE],input=json.dumps(dict(masters=masters,h=450,lean=.36 if loose else .53,scale=.97 if loose else 1.11)),
                           text=True,cwd=ROOT.parent,capture_output=True,check=True)
     output=json.loads(result.stdout)
     # A final or isolated letter needs its cursive body even without calt.
@@ -226,7 +279,7 @@ def build(path):
     for i,strokes in enumerate(output['strokes']):
         for ch,paths in strokes.items():
             if paths:
-                drawings[i,ch]=draw(paths,path.stem,ball,loose)
+                drawings[i,ch]=draw(paths,path.stem,loose)
     cmap=font.getBestCmap()
     def body(name,index,original):
         ch=masters[name]['ch']
@@ -236,7 +289,7 @@ def build(path):
         if name==cmap[ord(ch)]:
             return drawing
         if ch=='a':
-            marks=[r for r in masters[name]['rings'][0] if min(y for x,y in r)>460*height_scale]
+            marks=[r for r in masters[name]['rings'] if min(y for x,y in r)>460]
             if marks:
                 return drawing+marks
         return original
@@ -246,8 +299,8 @@ def build(path):
             continue
         outline=outlines[name]
         outline.replace(rings)
-        dx=round(origin-outline.anchor(ENTRIES[master['index']][1]*height_scale,'entry',width*.47))
-        glyph=encode(outline.shape(dx),loose,ball)
+        dx=round(origin-outline.anchor(ENTRIES[master['index']][1],'entry',width*.47))
+        glyph=encode(outline.shape(dx),loose)
         glyf[name]=glyph
         glyph.recalcBounds(glyf)
         metrics[name]=(glyph.xMax+35,glyph.xMin)
@@ -261,32 +314,36 @@ def build(path):
             n=ord(ch)-97
             outline=outlines[name]
             outline.replace(body(name,i+1,output['variants'][i][name]))
-            entry=outline.anchor(ENTRIES[master['index']][1]*height_scale,'entry',width*.47)
+            entry=outline.anchor(ENTRIES[master['index']][1],'entry',width*.47)
             dx=round(origin-entry)
-            y,slope=(LOOSE[n]-37,.74 if ch not in 'vw' else -.38) if loose else SMOOTH[n]
-            if ball:
-                y,slope=125,.45
-            if body(name,i+1,None):
-                last=output['strokes'][i+1][ch][0 if ch in 'ijtx' else -1]
-                y=round(last[-1][1])
-                slope=.35
-                if ch in 'bq':
-                    y=round(145*height_scale)
-            # Select the actual right-hand terminal in a neighbourhood of
-            # the intended stroke so the join travels with the reshaped body.
-            exit_y=max(((u-(.32 if ball else .84)*abs(v-y),v) for (u,v),_ in outline.edges
-                        if -30<=v<=(245 if ball else 300)),default=(0,y))[1]
-            y=round(.12*y+.88*exit_y) if ball else round(.7*y+.3*exit_y)
-            y=max(y,round(min(v for (u,v),_ in outline.edges))+18)
-            x=outline.anchor(y,'exit',width*.65)+dx
-            edge=max(u+dx-max(0,v-130)*(.28 if loose or ball else .62)
-                     for (u,v),_ in outline.edges if 0<=v<=485)
-            gap=(155 if ball else 145 if loose else 200)+(motion[0]-.42)*340
-            # Tighten only the connecting run, protecting projecting stems.
-            advance=round(max(x+gap*.5,edge+(18 if ball else 28 if loose else 47)))
-            contour=stroke(x,y,slope,advance+origin,height*height_scale,tangent,width,motion)
             variant=f'{name}.join{i}'
-            glyph=connected(outline.shape(dx),contour,x,y,loose,ball)
+            if name in output['lifts'][i]:
+                glyph=encode(outline.shape(dx),loose)
+                edge=max(u+dx-max(0,v-150)*(.28 if loose else .53)
+                         for (u,v),_ in outline.edges if -45<=v<=495)
+                advance=round(edge+(58 if loose else 76))
+            else:
+                y,slope=(LOOSE[n]-37,.74 if ch not in 'vw' else -.38) if loose else SMOOTH[n]
+                if body(name,i+1,None):
+                    last=output['strokes'][i+1][ch][0 if ch in 'ijtx' else -1]
+                    y=round(last[-1][1])
+                    slope=.35
+                    if ch in 'bq':
+                        y=145
+                # Select the actual right-hand terminal in a neighbourhood of
+                # the intended stroke so the join travels with the reshaped body.
+                exit_y=max(((u-.84*abs(v-y),v) for (u,v),_ in outline.edges
+                            if -30<=v<=300),default=(0,y))[1]
+                y=round(.7*y+.3*exit_y)
+                y=max(y,round(min(v for (u,v),_ in outline.edges))+18)
+                x=outline.anchor(y,'exit',width*.65)+dx
+                edge=max(u+dx-max(0,v-130)*(.28 if loose else .62)
+                         for (u,v),_ in outline.edges if 0<=v<=485)
+                gap=(145 if loose else 200)+(motion[0]-.42)*340
+                # Tighten only the connecting run, protecting projecting stems.
+                advance=round(max(x+gap*.5,edge+(28 if loose else 47)))
+                contour=stroke(x,y,slope,advance+origin,height,tangent,width,motion)
+                glyph=connected(outline.shape(dx),contour,x,y,loose)
             glyf[variant]=glyph
             glyph.recalcBounds(glyf)
             metrics[variant]=(advance,glyph.xMin)
@@ -297,8 +354,21 @@ def build(path):
     for tag in ['GSUB','GPOS']:
         if tag in font:
             del font[tag]
-    addOpenTypeFeaturesFromString(font,'feature calt {\n'+'\n'.join(rules)+'\n} calt;')
-    folder=path.parent if ball else ROOT/'cuts'
+    features='feature calt {\n'+'\n'.join(rules)+'\n} calt;'
+    samples=[]
+    for cp in range(97,123):
+        for i in range(-1,5):
+            name=cmap[cp] if i<0 else f'{cmap[cp]}.join{i}'
+            samples.append(dict(id=name,ch=chr(cp),form=i,advance=metrics[name][0],
+                                polys=Outline(font,name).rings))
+    spacing="""const glyphs=JSON.parse(require('fs').readFileSync(0,'utf8'));
+    process.stdout.write(JSON.stringify(require('./joins.js').liftSpacing(glyphs,450)));"""
+    pairs=json.loads(subprocess.run(['node','-e',spacing],input=json.dumps(samples),
+                     text=True,cwd=ROOT.parent,capture_output=True,check=True).stdout)
+    if pairs:
+        features+='\nfeature kern {\n'+'\n'.join(f'pos {a} {b} {v};' for a,b,v in pairs)+'\n} kern;'
+    addOpenTypeFeaturesFromString(font,features)
+    folder=ROOT/'cuts'
     font.save(folder/('joined-'+path.name))
 
 

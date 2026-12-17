@@ -173,6 +173,48 @@ const PenJoins = (() => {
     }
     return polys.map(poly=>poly.map(point));
   }
+  // A cross stroke or a returning descender needs room to finish before
+  // a new attack. High shoulders can carry into stems more easily than
+  // closed bowls. Keep contextual shapes even when the pen lifts.
+  const liftAfter = [
+    'fqxz',          // tall stems
+    'bfijkopqrsuvwxyz', // closed or rounded entry
+    'fqsvwxz',       // arches
+    'fqtxz',         // short stems
+    'bcfgjkopqrstvwxyz' // low or diagonal entry
+  ];
+  function penLift(ch,form) {
+    return form>=0 && liftAfter[form].includes(ch.normalize('NFD')[0]);
+  }
+
+  // Measure each actual pair, including the contextual form of its second
+  // glyph. A descender or an overhanging crossbar may need extra clearance.
+  function liftSpacing(glyphs,h) {
+    const edges=glyphs.map(({id,ch,form,polys,advance})=>{
+      const left=[],right=[];
+      for(let band=-18;band<=41;band++) {
+        const xs=slice(polys,1,band*h/20);
+        left.push(xs[0] ?? Infinity);
+        right.push((xs[xs.length-1] ?? -Infinity)-advance);
+      }
+      return {id,ch,form,left,right};
+    });
+    const pairs=[];
+    for(const a of edges) {
+      if(!penLift(a.ch,a.form)) continue;
+      for(const b of edges) {
+        if(group(b.ch)!==a.form) continue;
+        let correction=0;
+        for(let k=1;k<a.right.length-1;k++) {
+          const entry=Math.min(b.left[k-1],b.left[k],b.left[k+1]);
+          correction=Math.max(correction,a.right[k]+.065*h-entry);
+        }
+        if(correction>0) pairs.push([a.id,b.id,Math.ceil(correction)]);
+      }
+    }
+    return pairs;
+  }
+
   function plan(ch,polys,adv,h,pen,form=-1) {
     const index=group(ch);
     if(index<0) return {index,adv,dx:0};
@@ -209,13 +251,21 @@ const PenJoins = (() => {
       slope=-.55;
     }
     const x=right+dx-inset;
+    if(penLift(ch,form)) {
+      // Preserve a short optical gap at the baseline and let high strokes
+      // overhang it without borrowing the neighbouring letter's ink.
+      let edge=right+dx;
+      for(const poly of polys) for(const [u,v] of poly)
+        if(v>=-.1*h && v<=1.1*h) edge=Math.max(edge,u+dx-.28*Math.max(0,v-.4*h));
+      return {index,dx,lift:true,adv:Math.round(edge+.11*h)};
+    }
     const run=form<0 ? .45 : forms[form][6];
     const gap=clamp(run*h+width*.55-y*.22,.30*h,.68*h);
     return {index,dx,h,x,y,width,slope,adv:Math.round(form<0 ? Math.max(x+gap,adv*.72) : x+Math.max(gap*.5,width))};
   }
 
   function joins(p,i) {
-    if(p.index<0 || i<0) return [];
+    if(p.lift || p.index<0 || i<0) return [];
     const {x,y,width,h,slope}=p;
     const [,height,tangent]=profiles[i];
     const end=p.adv+.05*h, target=h*height, span=end-x;
@@ -238,6 +288,6 @@ const PenJoins = (() => {
     }
     return [lower.concat(upper.reverse())];
   }
-  return {group,plan,joins,reshape,forms,skeleton};
+  return {group,plan,joins,reshape,forms,skeleton,penLift,liftSpacing};
 })();
 if(typeof module!=='undefined') module.exports=PenJoins;

@@ -1190,6 +1190,33 @@ function layoutTable(feature, lookups) {
   w.u16(1); w.u16(0); w.u16(10); w.u16(10 + scriptList.length); w.u16(10 + scriptList.length + featList.length);
   w.bytes(scriptList); w.bytes(featList); w.bytes(lookupList); return w.out();
 }
+// PairPos format 1. Only separated forms may move, so the connecting
+// contours of adjacent joined pairs still land on their measured anchors.
+function liftGPOS(samples,h) {
+  const pairs=PenJoins.liftSpacing(samples,h);
+  if(!pairs.length) return null;
+  const rows=new Map();
+  for(const [first,second,value] of pairs) {
+    if(!rows.has(first)) rows.set(first,[]);
+    rows.get(first).push([second,value]);
+  }
+  // Samples follow glyph order, as required by coverage and pair sets.
+  const cov=coverage([...rows.keys()]);
+  const w=bw(), header=10+2*rows.size;
+  for(const v of [1,header,4,0,rows.size]) w.u16(v);
+  let offset=header+cov.length;
+  for(const row of rows.values()) {
+    w.u16(offset);
+    offset+=2+4*row.length;
+  }
+  w.bytes(cov);
+  for(const row of rows.values()) {
+    w.u16(row.length);
+    for(const [second,value] of row) {w.u16(second);w.i16(value);}
+  }
+  return layoutTable('kern',[{type:2,subs:[w.out()]}]);
+}
+
 function buildGPOS(res) {
   const { kern, gid, glyphs } = res; if (!kern.length) return null;
   const firsts = [...new Set(kern.map(k => k[0]))], seconds = [...new Set(kern.map(k => k[1]))];
@@ -1252,6 +1279,7 @@ function toOTF(res, st) {
   const ot = G.opentype; const { glyphs, names } = res;
   const meta = {...res.meta, family:res.meta.family+(res.info.base==='script' ? ' Cursive' : ' Print')};
   const gl = [new ot.Glyph({ name: '.notdef', advanceWidth: 500, path: (() => { const p = new ot.Path(); p.moveTo(60, 0); p.lineTo(440, 0); p.lineTo(440, CAP); p.lineTo(60, CAP); p.close(); p.moveTo(110, 50); p.lineTo(110, CAP - 50); p.lineTo(390, CAP - 50); p.lineTo(390, 50); p.close(); return p; })() })];
+  const samples=[];
   let yMax = CAP, yMin = st.desc;
   for (const n of names) {
     if (n === 'space') { gl.push(new ot.Glyph({ name: 'space', unicode: 32, unicodes: [32, 160], advanceWidth: res.space, path: new ot.Path() })); continue; }
@@ -1268,6 +1296,8 @@ function toOTF(res, st) {
       } else polys=polys.concat(PenJoins.joins(g.plan,form));
     }
     for(const poly of polys) for(const [,y] of poly) { yMax=Math.max(yMax,y); yMin=Math.min(yMin,y); }
+    if(g.plan && /^[a-z]$/.test(g.ch))
+      samples.push({id:gl.length,ch:g.ch,form:form ?? -1,polys,advance:advanceWidth});
     const name = master ? aglName(master)+'.join'+form : aglName(n);
     const o = { name, advanceWidth, path: polysToPath(polys) };
     if (!master && g.uni.length) { o.unicode = g.uni[0]; o.unicodes = g.uni.slice(); }
@@ -1281,7 +1311,7 @@ function toOTF(res, st) {
   f.names.fullName = { en: meta.family + ' ' + W.name };
   if (!ribbi) { f.names.preferredFamily = { en: meta.family }; f.names.preferredSubfamily = { en: W.name }; }
   const raw = f.toArrayBuffer();
-  const gpos = buildGPOS(res), gsub = buildGSUB(res);
+  const gpos = samples.length ? liftGPOS(samples,st.xH) : buildGPOS(res), gsub = buildGSUB(res);
   const out = sfnt(raw, { GPOS: gpos, GSUB: gsub }, tabs => {
     const os2 = new DataView(tabs['OS/2'].buffer, tabs['OS/2'].byteOffset), hh = new DataView(tabs.hhea.buffer, tabs.hhea.byteOffset);
     os2.setUint16(4, W.cls); os2.setUint16(8, 0); // usWeightClass, fsType installable
