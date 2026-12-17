@@ -4,7 +4,8 @@ from pathlib import Path
 from math import sin, pi, hypot
 from shapely.geometry import Polygon, Point, box
 from shapely.geometry.polygon import orient
-from shapely import get_parts
+from shapely import get_parts, union_all
+from shapely.geometry import LineString
 import unicodedata
 import json
 import subprocess
@@ -111,6 +112,10 @@ def connected(ink, path, x, y, loose, ball):
     patch=shape.intersection(area.buffer(80))
     patch=patch.buffer(radius).buffer(-radius).buffer(-soften).buffer(soften)
     shape=shape.difference(area).union(patch.intersection(area))
+    return encode(shape,loose,ball)
+
+
+def encode(shape,loose,ball):
     pen=TTGlyphPen(None)
     for part in get_parts(shape.simplify(1.25, preserve_topology=True)):
         if part.geom_type!='Polygon' or part.area<260:
@@ -137,16 +142,44 @@ def connected(ink, path, x, y, loose, ball):
 # Use the same body and movement profiles as the live generator. Batch the
 # contours so the build needs only one Node process per family.
 RESHAPE = """
-const {reshape,forms}=require('./joins.js');
-const {masters,h}=JSON.parse(require('fs').readFileSync(0,'utf8'));
+const {reshape,forms,skeleton}=require('./joins.js');
+const {masters,h,lean,scale}=JSON.parse(require('fs').readFileSync(0,'utf8'));
+const strokes=Array.from({length:6},(_,i)=>Object.fromEntries(
+  Array.from('abcdefghijklmnopqrstuvwxyz',ch=>[ch,skeleton(ch,i-1,h,lean,scale)])));
 const variants=forms.map((form,i)=>Object.fromEntries(
   Object.entries(masters).map(([name,{ch,rings}])=>{
     const source=rings[[0,1,2,0,1][i]] || rings[0];
     const body=reshape(source,ch,h,i,rings.length>1 ? .55 : 1);
     return [name,body.map(poly=>poly.map(([x,y])=>[+x.toFixed(2),+y.toFixed(2)]))];
   })));
-process.stdout.write(JSON.stringify({variants,motions:forms.map(f=>f.slice(6))}));
+process.stdout.write(JSON.stringify({variants,strokes,motions:forms.map(f=>f.slice(6))}));
 """
+
+
+def draw(paths, style, ball, loose):
+    # Sweep a pressure-sensitive nib along each centreline. Preserve cut
+    # corners on Loose and use a rounded brush on Smooth and Ballpointe.
+    parts=[]
+    angular=loose and 'round' not in style and 'blur' not in style
+    weight=31 if ball else 54 if loose else 58
+    for points in paths:
+        line=LineString(points).simplify(6 if angular else 1.6)
+        coords=list(line.coords)
+        radii=[]
+        for i,(x,y) in enumerate(coords):
+            a,b=coords[max(i-1,0)],coords[min(i+1,len(coords)-1)]
+            dy=(b[1]-a[1])/max(1,hypot(b[0]-a[0],b[1]-a[1]))
+            r=weight*(.87-(.12 if ball else .23)*dy)
+            if 'textured' in style:
+                r*=1+.065*sin(.13*x+.23*y)
+            radii.append(r)
+        for i,(a,b) in enumerate(zip(coords,coords[1:])):
+            parts.append(Point(a).buffer(radii[i],quad_segs=1 if angular else 5).union(
+                Point(b).buffer(radii[i+1],quad_segs=1 if angular else 5)).convex_hull)
+    ink=union_all(parts)
+    if 'blur' in style:
+        ink=ink.buffer(16).buffer(-16)
+    return [list(r.coords) for p in get_parts(ink) for r in [p.exterior,*p.interiors]]
 
 
 def build(path):
@@ -180,9 +213,39 @@ def build(path):
         g.recalcBounds(glyf)
         metrics[name]=(max(metrics[name][0]+dx,g.xMax-18),g.xMin)
         groups[idx].append(name)
-    result=subprocess.run(['node','-e',RESHAPE],input=json.dumps(dict(masters=masters,h=450*height_scale)),
+    result=subprocess.run(['node','-e',RESHAPE],input=json.dumps(dict(masters=masters,h=450*height_scale,lean=.31 if ball else .36 if loose else .53,scale=1 if ball else .97 if loose else 1.11)),
                           text=True,cwd=ROOT.parent,capture_output=True,check=True)
     output=json.loads(result.stdout)
+    # A final or isolated letter needs its cursive body even without calt.
+    drawings={}
+    for i,strokes in enumerate(output['strokes']):
+        for ch,paths in strokes.items():
+            if paths:
+                drawings[i,ch]=draw(paths,path.stem,ball,loose)
+    cmap=font.getBestCmap()
+    def body(name,index,original):
+        ch=masters[name]['ch']
+        drawing=drawings.get((index,ch))
+        if drawing is None:
+            return original
+        if name==cmap[ord(ch)]:
+            return drawing
+        if ch=='a':
+            marks=[r for r in masters[name]['rings'][0] if min(y for x,y in r)>460*height_scale]
+            if marks:
+                return drawing+marks
+        return original
+    for name,master in masters.items():
+        rings=body(name,0,None)
+        if not rings:
+            continue
+        outline=outlines[name]
+        outline.replace(rings)
+        dx=round(origin-outline.anchor(ENTRIES[master['index']][1]*height_scale,'entry',width*.47))
+        glyph=encode(outline.shape(dx),loose,ball)
+        glyf[name]=glyph
+        glyph.recalcBounds(glyf)
+        metrics[name]=(glyph.xMax+35,glyph.xMin)
     order=list(font.getGlyphOrder())
     rules=['@letters = ['+' '.join(masters)+'];']
     for i,(_,height,tangent) in enumerate(ENTRIES):
@@ -192,12 +255,18 @@ def build(path):
             ch=master['ch']
             n=ord(ch)-97
             outline=outlines[name]
-            outline.replace(output['variants'][i][name])
+            outline.replace(body(name,i+1,output['variants'][i][name]))
             entry=outline.anchor(ENTRIES[master['index']][1]*height_scale,'entry',width*.47)
             dx=round(origin-entry)
             y,slope=(LOOSE[n]-37,.74 if ch not in 'vw' else -.38) if loose else SMOOTH[n]
             if ball:
                 y,slope=125,.45
+            if body(name,i+1,None):
+                last=output['strokes'][i+1][ch][0 if ch in 'ijtx' else -1]
+                y=round(last[-1][1])
+                slope=.35
+                if ch in 'bq':
+                    y=round(145*height_scale)
             # Select the actual right-hand terminal in a neighbourhood of
             # the intended stroke so the join travels with the reshaped body.
             exit_y=max(((u-(.32 if ball else .84)*abs(v-y),v) for (u,v),_ in outline.edges

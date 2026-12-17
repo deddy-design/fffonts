@@ -883,7 +883,24 @@ function build(samples, st, opt = {}) {
       for (let k = 0; k < seg; k++) { const a = Math.floor(k * (n - 1) / seg), b = Math.floor((k + 1) * (n - 1) / seg); out.push({ k: 'str', strokes: [path.slice(a, b + 1)], pen: Math.max(8, pen * (1.2 - 0.85 * k / (seg - 1))) }); } }
     return out;
   }
+  function cursiveRecipe(ch, form) {
+    if (!cursive || !/^[a-z]$/.test(ch)) return null;
+    const lean=clamp(st.slant+.17,.12,.65);
+    const paths=PenJoins.skeleton(ch,form,st.xH,lean,clamp(st.width,.82,1.35));
+    if (!paths) return null;
+    // Simplifying a closed pen path with coincident endpoints can
+    // collapse a whole bowl. Keep curves intact while transferring ink.
+    const hand=st.hand && {...st.hand,corner:Math.min(.48,st.hand.corner),gap:0};
+    const shaped=hand ? paths.map((path,i)=>handShape(path,hand,st.xH,i+hash(ch)%97,lean,ch)) : paths;
+    const strokes=wobble(shaped,amp*.48,hash(ch+':'+form)^seed0);
+    return [{k:'str',strokes,pen:Math.min(pen,st.xH*.245)}];
+  }
+
   function baseRecipe(ch, alt = 0, extra = {}) {
+    // Keep the writer's pen and rhythm, but never import a two-storey
+    // print a into an isolated, accented or word-final script glyph.
+    const script=cursiveRecipe(ch,-1);
+    if (script) return script;
     const r = rng(hash(ch + '|' + alt) ^ seed0);
     const varAmt = alt ? Math.max(0.45, st.wobble) : st.wobble * 0.6;
     const rot = (r() - 0.5) * 2 * varAmt * .045;
@@ -1101,7 +1118,10 @@ function build(samples, st, opt = {}) {
   }
   for (let i=0; i<5; i++) for (const base of masters) {
     const n = base+'.alt'+(i+1);
-    glyphs[n] = {master:base, form:i, uni:[], ch:glyphs[base].ch};
+    const info={master:base, form:i, uni:[], ch:glyphs[base].ch};
+    const ops=cursiveRecipe(info.ch,i);
+    if (ops) make(n,ops,info);
+    if (!glyphs[n]?.master) glyphs[n]=info;
     names.push(n);
   }
   const gid = {}; names.forEach((n, i) => gid[n] = i + 1);
@@ -1238,7 +1258,7 @@ function toOTF(res, st) {
     const {master,form} = glyphs[n], g = glyphs[master || n];
     let polys = g.polys, advanceWidth=g.adv;
     if (master) {
-      const body=PenJoins.reshape(polys,g.ch,st.xH,form);
+      const body=glyphs[n].polys || PenJoins.reshape(polys,g.ch,st.xH,form);
       // Re-measure both contacts after reshaping. Chaining must land on
       // the same entry point regardless of the next glyph's contextual form.
       const p=PenJoins.plan(g.ch,body,g.adv,st.xH,st.pen,form);

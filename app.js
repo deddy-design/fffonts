@@ -85,7 +85,7 @@ async function resolveLoose() {
   const cuts = ['Regular','Round','Blur','Textured','Round Textured','Blur Textured'];
   const styles = Object.fromEntries(cuts.map(style => {
     const slug = style.toLowerCase().replaceAll(' ', '-');
-    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=5")')];
+    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=6")')];
   }));
   try { await styles.Regular.load(); }
   catch (error) { console.warn('Loose cover unavailable', error); return; }
@@ -126,7 +126,7 @@ async function compileEntry(e, full, weightOnly = false) {
     try {
       const samples = await Promise.all((e.samples || []).map(async sample =>
         ({ ...sample, img: await createImageBitmap(sample.img) })));
-      worker = new Worker('preset-worker.js?v=flow5');
+      worker = new Worker('preset-worker.js?v=flow6');
       return await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = worker.onmessageerror = reject;
@@ -161,7 +161,7 @@ async function resolveSmooth() {
     document.fonts.add(headline);
     renderHeroWord();
   }).catch(error=>console.warn('Headline unavailable',error));
-  const face = new FontFace('Smooth-Cursive', 'url("previews/cuts/joined-smooth.woff2?v=5")');
+  const face = new FontFace('Smooth-Cursive', 'url("previews/cuts/joined-smooth.woff2?v=6")');
   try {
     await face.load();
     document.fonts.add(face);
@@ -177,7 +177,7 @@ async function resolveBallpointe() {
   const e=PRESETS.find(p=>p.id==='ballpointe');
   const styles = await Promise.all(['Cursive','Print'].map(async style => {
     const family = 'Belmonte-' + style;
-    const file = style==='Cursive' ? 'joined-belmonte-cursive.woff2?v=5' : 'belmonte-print.woff2';
+    const file = style==='Cursive' ? 'joined-belmonte-cursive.woff2?v=6' : 'belmonte-print.woff2';
     const face = new FontFace(family, 'url("local-fonts/' + file + '")');
     await face.load();
     return [style, face];

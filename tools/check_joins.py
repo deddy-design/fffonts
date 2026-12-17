@@ -21,10 +21,13 @@ def check(path):
         hb.shape(face, buf, {'calt': enabled})
         return [g.codepoint for g in buf.glyph_infos]
 
-    def path_of(gid):
+    def recording(gid):
         pen = RecordingPen()
         glyphs[f.getGlyphName(gid)].draw(pen)
-        points = [pt for _, args in pen.value for pt in args if pt is not None]
+        return pen.value
+
+    def path_of(gid):
+        points = [pt for _, args in recording(gid) for pt in args if pt is not None]
         left = min(x for x, y in points)
         advance = f['hmtx'][f.getGlyphName(gid)][0]
         # Exclude the connector and ignore any shift of the sidebearing.
@@ -44,6 +47,10 @@ def check(path):
         bodies, exits = zip(*map(path_of, forms))
         assert all(bodies) and len(set(bodies)) == 5, (path,ch,'duplicate bodies')
         assert all(exits) and len(set(exits)) == 5, (path,ch,'duplicate exits')
+        if ch == 'b':
+            # The ascender must change visibly even if the exit is masked.
+            tops = [max(pt[1] for _, args in recording(gid) for pt in args if pt) for gid in forms]
+            assert max(tops)-min(tops) > .16*max(tops), (path,ch,'similar ascenders',tops)
         assert shape(ch+' b')[0] not in forms, (path,ch,'space')
     assert shape('abc') == [shape('ab')[0],shape('bc')[0],shape('c')[0]]
     assert shape('ab',False)[0] == shape('a')[0]

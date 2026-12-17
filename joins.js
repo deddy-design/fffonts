@@ -41,6 +41,111 @@ const PenJoins = (() => {
     [.92,  .92, -.10,  .10,  .14,  .08, .38, .37, 1.01, -.065], // raised shoulder
     [1.10, 1.10, .10, -.12,  .04, -.09, .48, .14, .93, .035]  // low return
   ];
+  // Pen centre lines, y up, 100 units per x-height. Each stroke starts
+  // with a move, followed by cubic handles and endpoints. Change the
+  // ductus before applying the writer's nib, pressure and slant.
+  function skeleton(ch, form, h, lean, scale=1) {
+    const i=form<0 ? 0 : form;
+    const loop=[[-8,47, 51,83,72,183,25,177, -4,172,3,64,5,9],
+      [19,145, 4,130,0,38,6,9],
+      [-14,61, 17,87,61,171,23,189, -12,206,-37,123,7,9],
+      [-15,51, 57,112,78,158,40,159, -11,161,-2,75,5,9],
+      [37,169, -10,174,12,53,4,9]][i];
+    const oval=[78,72, 53,126,-10,78,5,27, 15,-9,64,10,78,72];
+    const foot=[78,91, 74,29,68,-11,108,20];
+    const down=[78,91,78,22,94,-85,45,-72,9,-63,64,-9,105,14];
+    let paths;
+    if(ch==='b') {
+      const bowls=[
+        [5,9, 20,96,83,115,75,57, 69,11,28,-5,5,9],
+        [6,9, 36,100,116,99,99,47, 90,18,53,4,27,17, 8,27,37,46,61,22, 77,6,98,8,119,25],
+        [7,9, 35,112,101,118,87,68, 76,22,27,2,7,9, 35,6,65,7,102,22],
+        [5,9, 28,-6,81,24,78,67, 76,110,38,98,43,67, 49,37,80,29,105,46],
+        [4,9, 14,65,38,106,74,95, 116,82,79,-8,5,10]
+      ];
+      paths=[loop,bowls[i]];
+    } else if(ch==='a') {
+      paths=[
+        [oval,foot],
+        [[91,66, 77,107,-6,86,4,31, 14,-18,84,17,94,88, 91,45,77,-6,122,18]],
+        [[69,81, 53,126,1,83,3,30, 5,-20,68,31,78,104],[76,92, 72,24,86,-8,116,23]],
+        [[67,75, 32,124,-7,60,6,21, 17,-8,61,31,73,78, 85,128,52,102,60,39, 65,4,80,1,96,15]],
+        [[88,83, 45,105,-9,50,8,13, 27,-20,77,51,88,83, 67,12,94,-10,125,30]]
+      ][i];
+    } else {
+      // Keep the source hand in two contexts. Contrast it with a looped,
+      // a forward-running and a compact cursive construction.
+      if(form<0 || i===1 || i===4) return null;
+      const high=i===0, narrow=i===3;
+      const arch=[5,10, 15,82,76,126,78,66, 79,24,67,-6,103,19];
+      const start=[-9,54, 13,109,12,104,5,10];
+      const stem=[-7,54, 25,118,17,87,11,45, 4,1,24,1,48,23];
+      const dot=[15,132, 17,134,18,136,19,139];
+      const hook=[6,87, 4,35,-8,8,18,9, 42,10,69,53,78,91];
+      switch(ch) {
+        case 'c': paths=[[65,66, 83,122,6,94,4,37, 3,2,37,-4,82,31]]; break;
+        case 'd': paths=[oval,loop.map((n,k)=>k%2 ? n : n+72),[77,9,82,5,91,6,103,19]]; break;
+        case 'e': paths=[[-5,35, 67,51,82,99,46,94, 3,88,-14,6,32,7, 49,7,68,17,84,31]]; break;
+        case 'f': paths=[loop,[5,9,13,-104,75,-66,31,-12,9,14,15,24,64,32]]; break;
+        case 'g': paths=[oval,down]; break;
+        case 'h': paths=[loop,arch]; break;
+        case 'i': paths=[stem,dot]; break;
+        case 'j': paths=[[-8,54,18,94,22,107,20,68,17,-18,21,-91,-19,-70,-46,-53,-9,-8,48,18],dot]; break;
+        case 'k': paths=[loop,[5,29,68,164,108,52,21,47,55,48,50,-17,90,22]]; break;
+        case 'l': paths=[loop,[5,9,10,4,27,4,49,28]]; break;
+        case 'm': paths=[start,[5,10,26,113,76,123,66,13,85,108,140,124,130,52,125,18,131,0,155,19]]; break;
+        case 'n': paths=[start,arch]; break;
+        case 'o': paths=[oval,[78,72,80,24,32,59,57,70,67,74,87,48,105,54]]; break;
+        case 'p': paths=[[0,85,14,42,6,-30,0,-70],[6,37,45,138,108,87,66,28,37,-12,-2,24,35,24,60,23,66,1,95,21]]; break;
+        case 'q': paths=[oval,[78,91,75,39,71,-25,95,-70,117,-44,93,-4,77,7]]; break;
+        case 'r': paths=[[-9,38,47,102,6,124,8,86,10,66,72,97,58,65,39,24,44,2,83,20]]; break;
+        case 's': paths=[[-6,35,15,63,38,114,39,89,40,69,84,22,39,9,14,1,-4,26,19,26,43,26,49,1,81,19]]; break;
+        case 't': paths=[[18,148,12,51,-6,-26,56,22],[-13,89,14,93,38,95,58,99]]; break;
+        case 'u': paths=[hook,foot]; break;
+        case 'v': paths=[[-9,57,17,129,12,64,28,10,56,17,94,112,65,89,51,76,72,49,94,57]]; break;
+        case 'w': paths=[hook,[78,91,61,-40,133,6,141,84,143,109,103,61,165,51]]; break;
+        case 'x': paths=[[-5,69,51,138,29,-21,90,19],[78,95,48,72,28,26,0,5]]; break;
+        case 'y': paths=[hook,down]; break;
+        case 'z': paths=[[-6,56,19,110,85,112,21,35,99,94,79,-68,18,-69,-26,-70,60,3,95,16]]; break;
+        default: return null;
+      }
+      if(narrow) {
+        // Low entry and a turning foot instead of a straight stem.
+        if('imnruvwxy'.includes(ch)) paths[0]=[-26,28,-4,31,-3,93,...paths[0]];
+        if(ch==='i'||ch==='j') paths[paths.length-1]=[2,120,6,128,18,139,30,146];
+        if(ch==='t') paths[1]=[-22,73,0,64,42,90,82,87];
+        if(ch==='c') paths[0]=[57,64,29,49,33,109,63,88,82,74,-6,99,6,27,11,-6,65,7,87,32];
+        if(ch==='e') paths[0]=[-8,26,119,81,51,125,15,76,-24,20,41,-17,93,28];
+        if(ch==='o') paths=[oval,[71,84,55,52,98,9,107,51]];
+      } else if(!high) {
+        if('gjy'.includes(ch)) paths[ch==='j'?0:1]=ch==='j'
+          ? [-7,34,45,132,10,111,20,6,24,-65,0,-95,-38,-60]
+          : [78,91,63,-5,110,-120,11,-54];
+        if('mnhr'.includes(ch)) paths[0]=ch==='h' ? loop : [-19,37,3,66,30,149,8,11];
+        if(ch==='r') paths.push([8,28,44,146,75,87,67,54]);
+        if(ch==='o') paths=[oval,[47,91,69,100,88,43,108,68]];
+        if(ch==='v'||ch==='w') paths[paths.length-1]=[6,91,22,2,62,-32,99,95].map((n,k)=>n+(ch==='w' && k%2===0 ? 72 : 0));
+      }
+      scale*=high ? .93 : narrow ? .85 : 1.12;
+    }
+    const shear=lean+[-.15,.02,.28,-.07,.09][i];
+    const crown=[1.07,.94,.99,.92,1.04][i];
+    return paths.map(path=>{
+      const points=[];
+      for(let k=2;k<path.length;k+=6) {
+        for(let step=k===2?0:1;step<=16;step++) {
+          const t=step/16,u=1-t;
+          const at=j=>u**3*path[j-2]+3*t*u*u*path[j]+3*t*t*u*path[j+2]+t**3*path[j+4];
+          const x=at(k), y=at(k+1);
+          const arc=Math.sin(Math.PI*clamp(y/100,0,1));
+          const X=x*scale+shear*y+arc*[-3,3,6,-7,1][i];
+          const Y=y*crown+arc*(x-40)*[.04,-.06,.08,.14,-.1][i];
+          points.push([X*h/100,Y*h/100]);
+        }
+      }
+      return points;
+    });
+  }
   function reshape(polys, ch, h, form, strength=1) {
     const [width,crown,lean,waist,shoulder,bounce] = forms[form];
     let left=Infinity,right=-Infinity;
@@ -132,6 +237,6 @@ const PenJoins = (() => {
     }
     return [lower.concat(upper.reverse())];
   }
-  return {group,plan,joins,reshape,forms};
+  return {group,plan,joins,reshape,forms,skeleton};
 })();
 if(typeof module!=='undefined') module.exports=PenJoins;
