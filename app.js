@@ -610,68 +610,39 @@ $('#goBtn').addEventListener('click', async () => {
   generating = true; $('#goBtn').disabled = true; closePanels();
   try {
     const prepare = async () => { if (!draft.family && !draftJob) dirty = true; if (!await flushDraft()) throw new Error('Incomplete preview'); };
-    if (!SEEN && (dirty || draftJob || !draft.family)) await generateWith(draft, prepare);
-    else await prepare();
-    select('draft');
+    if (!SEEN) await generateWith(prepare);
+    else { await prepare(); await select('draft'); }
   } catch { toast('Could not build the preview. Check your letters and try again.'); }
   finally { generating = false; updateCounts(); }
 });
 /* generating sequence */
-/* generating: the same orange ASCII tiles as the home hover, sweeping across the grid with the progress */
 const gridCell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--grid-cell'));
-const genFX = (() => {
-  const S = gridCell, POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;.,_-#@[]><\/=+*?!';
-  let raf = 0, tick = 0, get = () => 0, cv, ctx, W, H, cols, rows, ox, oy, exp, gl, nxt, act = [], on, done = false;
-  function setup() {
-    cv = $('#gfx'); const g = $('#genx'), r = g.getBoundingClientRect(), fr = $('#frame').getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-    W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ox = -(((r.left - fr.left) % S) + S) % S; oy = -(((r.top - fr.top) % S) + S) % S; g.style.setProperty('--gx', ox + 'px'); g.style.setProperty('--gy', oy + 'px');
-    cols = Math.ceil((W - ox) / S) + 1; rows = Math.ceil((H - oy) / S) + 1; const n = cols * rows;
-    exp = new Float64Array(n); nxt = new Float64Array(n); gl = new Uint8Array(n); on = new Uint8Array(n); act = [];
+async function generateWith(prepare) {
+  const host = $('#genx'), label = $('#gTitle'), frame = $('#frame');
+  const motion = !calm();
+  let stop;
+  frame.inert = true;
+  host.hidden = false;
+  host.classList.add('on');
+  label.textContent = 'Your handwriting is taking shape…';
+  const timer = setTimeout(() => {
+    label.textContent = 'Giving the rest of the alphabet your touch…';
+  }, 2700);
+  try {
+    if (motion && typeof generationTunnel === 'function') {
+      const samples = Object.keys(S.samples).filter(hasInk).slice(0,6).map(ch => sampleImg(S.samples[ch])).filter(Boolean);
+      stop = generationTunnel(host, samples, gridCell);
+    }
+    await Promise.all([prepare(), motion && sleep(1100)]);
+    await select('draft');
+    if (motion) await host.animate([{opacity:1},{opacity:0}],260).finished;
+  } finally {
+    clearTimeout(timer);
+    stop?.();
+    host.classList.remove('on');
+    host.hidden = true;
+    frame.inert = false;
   }
-  function lite(k, now, lo, hi) { if (k < 0 || k >= on.length) return; if (!on[k]) { on[k] = 1; act.push(k); gl[k] = Math.random() * POOL.length | 0; nxt[k] = now + 60 + Math.random() * 60; } exp[k] = Math.max(exp[k], now + lo + Math.random() * (hi - lo)); }
-  function frame(now) {
-    raf = requestAnimationFrame(frame);
-    const p = Math.min(1, get() / 100), front = p * (cols + 6) - 3;
-    if (!done) {
-      for (let r = 0; r < rows; r++) { // a ragged scan line that runs across with the progress
-        const fx = front + Math.sin(r * .7 + now / 260) * 1.6 + (Math.random() - .5) * 2;
-        for (let d = -2; d <= 1; d++) if (Math.random() < (d === 0 ? .55 : .22)) lite(r * cols + Math.round(fx + d), now, 140, 520);
-      }
-      for (let s = 0; s < 3; s++) if (Math.random() < .5) { const c = Math.random() * Math.max(1, front) | 0, r = Math.random() * rows | 0; lite(r * cols + c, now, 90, 260); } // stray sparks behind it
-    } else if (tick++ < 26) { for (let s = 0; s < 40; s++) lite(Math.random() * on.length | 0, now, 60, 220); }
-    ctx.clearRect(0, 0, W, H);
-    const keep = []; ctx.fillStyle = '#ff5a1f';
-    for (const k of act) { if (exp[k] <= now) { on[k] = 0; continue; } keep.push(k); ctx.fillRect(ox + (k % cols) * S, oy + (k / cols | 0) * S, S, S); }
-    act = keep; ctx.fillStyle = '#fff'; ctx.font = '500 9.6px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const k of act) { if (now >= nxt[k]) { gl[k] = Math.random() * POOL.length | 0; nxt[k] = now + 60 + Math.random() * 60; } ctx.fillText(POOL[gl[k]], ox + (k % cols) * S + S / 2, oy + (k / cols | 0) * S + S / 2 + 1); }
-    $$('#gGlyphs i').forEach(t => { if (Math.random() < (done ? 0 : .18)) { t.classList.toggle('lit', Math.random() < .45); t.firstChild.textContent = POOL[Math.random() * POOL.length | 0]; } });
-    if (done && !act.length && tick > 26) stop();
-  }
-  function start(g) { stop(); get = g; done = false; tick = 0; setup(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) raf = requestAnimationFrame(frame); }
-  function finish() { done = true; $$('#gGlyphs i').forEach(t => t.classList.remove('lit')); }
-  function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; if (ctx) ctx.clearRect(0, 0, W, H); }
-  return { start, finish, stop };
-})();
-async function generateWith(e, fn, title) {
-  const g = $('#genx'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  $('#gGlyphs').innerHTML = [...'ABCDEFGHIJKLMNabcdefghijklmn'].map((c, k) => `<i style="--k:${k}"><s>#</s><b>${c}</b></i>`).join('');
-  $('#gTitle').textContent = title || 'Turning your handwriting into a font'; $('#gBadge').textContent = 'Generating';
-  g.classList.remove('done'); g.classList.add('on'); g.setAttribute('aria-hidden', 'false');
-  $('#gBar').style.width = '35%';
-  $('#gStep').textContent = 'Building your preview…';
-  const { up, low, dig } = counts();
-  $('#gCount').textContent = (up + low + dig) + ' samples';
-  const start = performance.now();
-  if (!calm) genFX.start(() => Math.min(95, (performance.now() - start) / 12));
-  let err; try { await fn(); } catch (x) { err = x; }
-  if (err) { genFX.stop(); g.classList.remove('on'); g.setAttribute('aria-hidden', 'true'); throw err; }
-  $$('#gGlyphs b').forEach(b => b.style.fontFamily = famCSS(e));
-  const n = e.res ? e.res.info.glyphCount : 0;
-  $('#gBar').style.width = '100%'; $('#gCount').textContent = num(n) + ' glyphs'; $('#gStep').textContent = `Done. ${num(n)} glyphs, ${num(e.res ? e.res.info.kernPairs : 0)} kerning pairs`; $('#gBadge').textContent = 'Ready';
-  g.classList.add('done'); genFX.finish();
-  await sleep(calm ? 0 : 280);
-  g.classList.remove('on'); g.setAttribute('aria-hidden', 'true'); genFX.stop();
 }
 /* menus */
 function toggleMenu(m, btn) { const open = m.hidden; $$('.menu').forEach(x => x.hidden = true); m.hidden = !open; btn.setAttribute('aria-expanded', open); }
@@ -902,7 +873,7 @@ function renderList() {
   }
   if (h.includes('lcov')) fitCovers();
 }
-$('#fontList').addEventListener('click', e => { const lc = e.target.closest('[data-cov]'); if (lc) { MORPH = { el: lc.querySelector('.cov'), id: lc.dataset.cov }; openDetail(lc.dataset.cov); return; } const dd = e.target.closest('[data-det]'); if (dd) { e.stopPropagation(); openDetail(dd.dataset.det); return; } const d = e.target.closest('[data-more]'); if (d) { e.stopPropagation(); openCtx(d.dataset.more, d); return; } const b = e.target.closest('[data-f]'); if (b) select(b.dataset.f); });
+$('#fontList').addEventListener('click', e => { const lc = e.target.closest('[data-cov]'); if (lc) { openingBookId = lc.dataset.cov; openDetail(lc.dataset.cov); return; } const dd = e.target.closest('[data-det]'); if (dd) { e.stopPropagation(); openDetail(dd.dataset.det); return; } const d = e.target.closest('[data-more]'); if (d) { e.stopPropagation(); openCtx(d.dataset.more, d); return; } const b = e.target.closest('[data-f]'); if (b) select(b.dataset.f); });
 async function warmMine() { for (const r of MINE) { const e = await openMine(r.id); if (!e) continue; if (!e.family && !e._fullP) { try { await buildEntry(e, false); } catch { continue; } } renderList(); await sleep(20); } }
 let fanFirst = true;
 const series = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join('');
@@ -1195,7 +1166,7 @@ function renderFan() {
   fitCovers();
   if (fanFirst && cards.some(c => c.e.family)) { fanFirst = false; setTimeout(() => fan.classList.remove('anim'), 1600); }
 }
-$('#fan').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; MORPH = { el: b.querySelector('.book'), id: b.dataset.f }; openDetail(b.dataset.f); });
+$('#fan').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; openingBookId = b.dataset.f; openDetail(b.dataset.f); });
 let SIZE = 64;
 let lastFam = '';
 function renderPreview() {
@@ -1769,53 +1740,32 @@ $('#svGo').addEventListener('click', async () => {
 /* ================= detail (full-screen view) ================= */
 const LANGS = ['Indonesian', 'Malay', 'Javanese and Sundanese (Latin)', 'English', 'Dutch', 'German', 'French', 'Spanish', 'Portuguese', 'Italian', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Polish', 'Czech', 'Slovak', 'Hungarian', 'Romanian', 'Turkish', 'Croatian', 'Slovenian', 'Latvian', 'Lithuanian', 'Esperanto'];
 const TABS = [['test', 'Test'], ['weights', 'Weights'], ['lockup', 'Lockup'], ['mockups', 'Mockups'], ['custom', 'Customize'], ['glyphs', 'Glyphs'], ['metrics', 'Metrics'], ['features', 'Features'], ['languages', 'Languages'], ['specs', 'Specs'], ['use', 'How to use'], ['license', 'License']];
-let DET = null, disposeCustom, flight;
+let DET = null, disposeCustom;
 const detailObservers = [];
 function releaseDetail() {
-  flight?.stop(); flight=null;
   for (const observer of detailObservers.splice(0)) observer.disconnect();
   disposeCustom?.(); disposeCustom = null;
 }
-let MORPH = null;
+let openingBookId = null;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-function coverRect(id) {
-  if ($('#stage').dataset.mode !== 'home') return null;
-  const matches = $$(`#fan .fcard[data-f="${id}"] .book`);
-  return matches.map(el=>el.getBoundingClientRect()).find(r=>r.width && r.right>0 && r.left<innerWidth);
-}
-function morphOpen(D, from) {
+function morphOpen(D) {
   $('#dScrim').hidden = false;
   if (calm()) return;
-  if (!from || !from.el.isConnected || !from.el.offsetWidth) { $('#dScrim').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return; }
-  const r = from.el.getBoundingClientRect(), d = D.getBoundingClientRect(), C = COVER[from.id];
-  const ghost = document.createElement('div'); ghost.className = 'dghostw';
-  ghost.style.cssText = `left:${d.left}px;top:${d.top}px;width:${d.width}px;height:${d.height}px`;
-  const gi = document.createElement('div'); gi.className = 'cov dghost'; gi.style.cssText = `background:${C.bg};color:${C.ink};position:absolute;left:0;top:0;width:${r.width}px;height:${r.height}px;transform-origin:0 0;transform:scale(${d.width / r.width},${d.height / r.height})`; gi.innerHTML = C.html(famCSS(from.id === 'draft' ? draft : FONTS.get(from.id)));
-  ghost.append(gi); document.body.append(ghost);
-  const T = `translate(${r.left - d.left}px,${r.top - d.top}px) scale(${r.width / d.width},${r.height / d.height})`;
-  const ease = 'cubic-bezier(.22,.9,.24,1)', opt = { duration: 360, easing: ease };
-  D.animate([{ transform: T, borderRadius: '60px' }, { transform: 'none', borderRadius: '28px' }], opt);
-  ghost.animate([{ transform: T, borderRadius: '60px' }, { transform: 'none', borderRadius: '28px' }], opt);
-  ghost.animate([{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 360, easing: 'ease-out', fill: 'forwards' }).onfinish = () => ghost.remove();
-  $('#dScrim').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+  $('#dScrim').animate([{opacity:0},{opacity:1}],200);
+  D.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],
+    {duration:220,easing:'ease-out'});
 }
-function morphClose(D, id, done) {
-  const r = id && coverRect(id), C = COVER[id];
-  if (calm()) { done(); return; }
-  const sc = $('#dScrim').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
-  if (calm() || !r || !C) { const a = D.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }], { duration: calm() ? 1 : 220, fill: 'forwards' }); a.onfinish = () => { a.cancel(); sc.cancel(); done(); }; return; }
-  const d = D.getBoundingClientRect();
-  const ghost = document.createElement('div'); ghost.className = 'cov dghost'; ghost.style.cssText = `background:${C.bg};color:${C.ink}`; ghost.innerHTML = C.html(famCSS(id === 'draft' ? draft : FONTS.get(id))); D.append(ghost);
-  ghost.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards', easing: 'ease-in' });
-  const a = D.animate([{ transform: 'none', borderRadius: '28px' }, { transform: `translate(${r.left - d.left}px,${r.top - d.top}px) scale(${r.width / d.width},${r.height / d.height})`, borderRadius: '60px' }], { duration: 260, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
-  a.onfinish = () => { a.cancel(); sc.cancel(); ghost.remove(); done(); };
+function morphClose(D, done) {
+  if (calm()) return done();
+  $('#dScrim').animate([{opacity:1},{opacity:0}],170);
+  D.animate([{opacity:1},{opacity:0,transform:'translateY(8px)'}],170).onfinish = done;
 }
 let requestedSection;
 function openDetail(id, section) { requestedSection = section && { id, section }; closePanels(); if (location.hash !== '#font-' + id) location.hash = 'font-' + id; else route(); }
 function closeDetail() {
-  const D = $('#detail'); if (D.hidden || D._closing) return; D._closing = true; releaseDetail(); const id = DET ? DET.id : null;
+  const D = $('#detail'); if (D.hidden || D._closing) return; D._closing = true; releaseDetail();
   if (location.hash.startsWith('#font-')) history.replaceState(null, '', location.pathname + location.search);
-  morphClose(D, id, () => { D.hidden = true; D._closing = false; $('#dScrim').hidden = true; DET = null; D.replaceChildren(); if (location.hash.startsWith('#font-')) route(); });
+  morphClose(D, () => { D.hidden = true; D._closing = false; $('#dScrim').hidden = true; DET = null; D.replaceChildren(); if (location.hash.startsWith('#font-')) route(); });
 }
 function route() {
   if (location.hash === '#font-lunetta') history.replaceState(null, '', location.pathname + location.search);
@@ -1841,21 +1791,19 @@ async function showDetail(id) {
   D.innerHTML='<button class="dclose" id="dBack" aria-label="Close details">'+icon('x',17)+'</button>';
   D.append(pending);
   $('#dBack').addEventListener('click',closeDetail);
-  const source=MORPH?.id===id ? MORPH : null;
-  if(wasHidden && source && FONTS.has(id) && !calm() && typeof bookTunnel==='function') {
-    const scrim=$('#dScrim');
-    scrim.hidden=false;
-    flight=bookTunnel(D,scrim,FONTS.get(id),gridCell);
-  }
-  if(wasHidden && !flight) morphOpen(D,source);
-  MORPH=null;
-  let e=FONTS.get(id);
-  const timer=setTimeout(()=>{
-    if(!current()) return;
-    const pixels=document.createElement('i');
-    pixels.setAttribute('aria-hidden','true');
-    pending.append(pixels, 'Loading '+(e?.name || 'font')+'…');
-  },300);
+  const fromBook = openingBookId === id;
+  openingBookId = null;
+  if (wasHidden) morphOpen(D);
+  const earliest = performance.now() + (fromBook && !calm() ? 1000 : 0);
+  let e = FONTS.get(id);
+  pending.style.setProperty('--cover', e?.color || 'var(--acc)');
+  pending.innerHTML = `<div class="pageTurn" aria-hidden="true"><i></i><i></i><i></i></div>
+    <strong>Opening ${esc(e?.name || 'your font')}…</strong>
+    <span>In a moment, you can try it in your own words.</span>`;
+  $('#dBack').focus({preventScroll:true});
+  const timer = setTimeout(() => {
+    if (current()) pending.lastElementChild.textContent = 'Still getting the pages ready. Thanks for waiting.';
+  }, 3200);
   try {
     if(id==='draft') {
       await flushDraft();
@@ -1867,11 +1815,14 @@ async function showDetail(id) {
     if(!current()) return;
     if(e) await ensureFull(e);
     if(e?.id === 'loose') await Promise.all(Object.values(e.styles).map(face=>face.load()));
-  } catch (err) { if (!current()) return; flight?.stop(); console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e.external ? esc(e.name) + ' is unavailable on this device' : 'This font could not be built'}</h2>${e.external ? '' : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
-  finally { clearTimeout(timer); if(current()) flight?.finish(); }
+    const remaining = earliest - performance.now();
+    if (current() && remaining > 0) await sleep(remaining);
+  } catch (err) { if (!current()) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e?.external ? esc(e.name) + ' is unavailable on this device' : 'This font could not be built'}</h2>${e?.external ? '' : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
+  finally { clearTimeout(timer); }
   if(!current()) return;
   if (!e) { D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>Font not found</h2><p class="muted">It may have been deleted, or saved in another browser.</p></div>`; $('#dBack').addEventListener('click', closeDetail); return; }
   DET = e; renderDetail(e); $('#dBack').focus({ preventScroll: true });
+  if (!calm()) D.querySelector('.dscroll')?.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
 }
 function headBg(e) { return { bg: PAT[e.id] || e.color || '#ffdbcb', ink: INK[e.id] || '#141414' }; }
 function makeMyVersion(e) {

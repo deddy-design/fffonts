@@ -1,47 +1,35 @@
 // Project a flat sheet of cells onto the four walls of a perspective tunnel.
-function bookTunnel(dialog, scrim, preset, cell) {
+function generationTunnel(host, samples, cell) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   canvas.setAttribute('aria-hidden','true');
-  canvas.className = 'bookTunnel';
-  const label = document.createElement('span');
-  label.className = 'tunnelStatus';
-  label.textContent = 'Loading…';
-  label.setAttribute('aria-hidden','true');
-  scrim.append(canvas,label);
+  canvas.className = 'generationTunnel';
+  host.prepend(canvas);
   const theme = getComputedStyle(document.documentElement);
   const surface = theme.getPropertyValue('--frame').trim();
   const line = theme.getPropertyValue('--muted').trim();
   const accent = theme.getPropertyValue('--acc').trim();
   const darkMode = document.documentElement.dataset.theme === 'dark';
-  scrim.classList.add('travelling');
-  dialog.classList.add('travelling');
-
   const mix = (a,b,t) => a+(b-a)*t;
   const clamp = t => Math.min(1, Math.max(0,t));
   const ease = t => clamp(t)**2*(3-2*clamp(t));
-  const colors = [preset.color, accent, preset.accent, preset.ink, accent, preset.color];
-  // Rasterise lettering once so no text measurement or font work runs per frame.
-  const artwork = ['Aa', 'R', '09', 'ff', 'G', '&'].map((text,i) => {
+  const colors = [accent, '#a7dcff', '#173b34', '#eef4aa', accent, '#223991'];
+  // Render the user's own ink just once, before projecting the tiles.
+  const artwork = samples.map((img,i) => {
     const tile = document.createElement('canvas');
     tile.width = tile.height = 192;
     const pen = tile.getContext('2d');
-    pen.fillStyle = i%2 ? preset.ink : preset.color;
+    const scale = 144/Math.max(img.width,img.height,1);
+    const w = img.width*scale, h = img.height*scale;
+    pen.drawImage(img,96-w/2,96-h/2,w,h);
+    pen.globalCompositeOperation = 'source-in';
+    pen.fillStyle = i===1 || i===3 ? '#152032' : '#fff';
     pen.fillRect(0,0,192,192);
-    pen.fillStyle = i%2 ? preset.color : preset.ink;
-    pen.font = '150px "' + preset.family + '", sans-serif';
-    const m = pen.measureText(text);
-    const k = 166/Math.max(m.actualBoundingBoxLeft+m.actualBoundingBoxRight,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,1);
-    pen.translate(96,96); pen.scale(k,k);
-    pen.fillText(text,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
+    pen.globalCompositeOperation = 'destination-over';
+    pen.fillStyle = colors[i];
+    pen.fillRect(0,0,192,192);
     return tile;
-  });
-  const photos = ['ambre','basement','shirt'].map(name => {
-    const img = new Image();
-    img.decoding = 'async'; img.fetchPriority = 'low';
-    img.src = 'mockups/'+name+'.jpg';
-    return img;
   });
   let width, height, cx, cy, cols, rows, count;
   function resize() {
@@ -61,11 +49,10 @@ function bookTunnel(dialog, scrim, preset, cell) {
     ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1);
     ctx.lineTo(x2,y2); ctx.lineTo(x3,y3); ctx.closePath();
     const index=(seed>>>16)%6;
-    if (seed%3===0) {
+    if (!artwork.length || seed%3===0) {
       ctx.fillStyle=colors[index]; ctx.fill(); return;
     }
-    const photo=photos[index%3];
-    const img=seed%3===1 && photo.naturalWidth ? photo : artwork[index];
+    const img=artwork[index%artwork.length];
     const x=Math.min(x0,x1,x2,x3),y=Math.min(y0,y1,y2,y3);
     const w=Math.max(x0,x1,x2,x3)-x,h=Math.max(y0,y1,y2,y3)-y;
     const scale=Math.max(w/img.width,h/img.height);
@@ -160,41 +147,17 @@ function bookTunnel(dialog, scrim, preset, cell) {
     ctx.globalAlpha=1;
   }
 
-  let frame, reveal, started, ready=false, stopped=false;
-  function stop(){
-    if(stopped) return;
-    stopped=true;
-    cancelAnimationFrame(frame);
-    reveal?.cancel();
-    removeEventListener('resize',resize);
-    canvas.remove(); label.remove();
-    artwork.length=photos.length=0;
-    dialog.classList.remove('travelling');
-    scrim.classList.remove('travelling');
-  }
+  let frame, started;
   function tick(now){
-    if(stopped) return;
     started ??= now;
-    const elapsed=now-started;
-    paint(elapsed);
-    // Hold the moving grid for the remainder of a one-second minimum.
-    const revealMs=340;
-    if(ready && !reveal && elapsed>=1000-revealMs){
-      label.remove();
-      dialog.classList.remove('travelling');
-      const timing={duration:revealMs,easing:'cubic-bezier(.24,.76,.22,1)'};
-      reveal=dialog.animate([
-        {opacity:0,transform:'scale(.12)',transformOrigin:'center'},
-        {opacity:1,transform:'scale(.38)',transformOrigin:'center',offset:.3},
-        {opacity:1,transform:'scale(1)',transformOrigin:'center'}
-      ],timing);
-      canvas.animate([{opacity:1,offset:.46},{opacity:0}],{duration:revealMs,fill:'forwards'});
-      scrim.classList.remove('travelling');
-      reveal.onfinish=stop;
-    }
+    paint(now-started);
     frame=requestAnimationFrame(tick);
   }
   addEventListener('resize',resize);
   frame=requestAnimationFrame(tick);
-  return {stop,finish(){ready=true}};
+  return () => {
+    cancelAnimationFrame(frame);
+    removeEventListener('resize',resize);
+    canvas.remove();
+  };
 }
