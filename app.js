@@ -682,16 +682,16 @@ function photoError(message='') {
 function photoStep(step) {
   const review = step === 2, busy = step === 0;
   $('#phStep').textContent = review ? 'Step 2 of 2' : 'Step 1 of 2';
-  $('#phTitle').textContent = review ? 'Match your letters' : 'Add your handwriting';
+  $('#phTitle').textContent = review ? 'Check your letters' : 'Add your handwriting';
   $('#phHint').textContent = review
-    ? 'Type each letter as shown, matching the case. Leave a box blank to skip it.'
+    ? (PH.unavailable ? 'Auto-detection is unavailable. Enter the letters below or try another photo.' : 'Check the letters and their case. Tap to correct or clear to skip.')
     : 'Write 3 capitals and 3 lowercase letters, spaced apart.';
   $('#phStart').hidden = review || busy;
   photoDialog.dataset.step = step;
   $('#phReview').hidden = !review;
   $('#phActions').hidden = !review || !PH?.boxes.length;
   $('#phBusy').hidden = !busy;
-  $('#phBusy').textContent = busy ? 'Finding the ink on your page…' : '';
+  $('#phBusy').textContent = busy ? 'Reading your handwriting…' : '';
   $('.phBody').scrollTop = 0;
 }
 function showPhotoTips(open) {
@@ -780,7 +780,7 @@ async function loadPhoto(file) {
     const sens = (44-sensitivity)/100;
     let result;
     try {
-      scanWorker = new Worker('photo-scan.js?v=1');
+      scanWorker = new Worker('photo-scan.js?v=3');
       result = await new Promise((resolve,reject)=>{
         scanWorker.onmessage = event => resolve(event.data);
         scanWorker.onerror = scanWorker.onmessageerror = reject;
@@ -789,24 +789,24 @@ async function loadPhoto(file) {
       });
     } catch {
       if (!current()) return;
-      result = scanInk({W,H,d:pixels(),sens});
+      result = await readPhoto({W,H,d:pixels(),sens});
     }
     if (!current()) return;
     if (result.crowded) throw new Error('crowded');
-    const labels = result.boxes.map(()=>''), used = new Set();
+    const labels = result.boxes.map(b=>b.suggestion || ''), used = new Set();
     if (!file) old.boxes.forEach((a,i)=>{
-      if (!old.labels[i]) return;
+      if (!a.edited) return;
       const index = result.boxes.findIndex((b,j)=>{
         const intersection = Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)+1) *
           Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)+1);
         const area = r => (r.x1-r.x0+1)*(r.y1-r.y0+1);
         return !used.has(j) && intersection > .75*Math.max(area(a),area(b));
       });
-      if (index>=0) { labels[index] = old.labels[i]; used.add(index); }
+      if (index>=0) { result.boxes[index].edited=true; labels[index] = old.labels[i]; used.add(index); }
     });
     PH = {...result,W,H,src,labels,sensitivity,id:file?'ph'+Date.now().toString(36):old.id};
-    $('#phRescan').textContent = !file && old.labels.filter(Boolean).length > used.size
-      ? 'Some shapes changed. Check the blank boxes before adding samples.' : '';
+    $('#phRescan').textContent = !file && old.boxes.filter(b=>b.edited).length > used.size
+      ? 'Some shapes changed. Check the updated letters.' : '';
     showPhoto(!file);
   } catch (error) {
     if (!current()) return;
@@ -868,6 +868,7 @@ function showPhoto(rescan) {
     input.oninput=()=>{
       PH.beforeFill=null;
       paintPhotoShortcut();
+      b.edited=true;
       labels[i]=input.value;
       updatePhoto(true);
       if (/^[A-Za-z0-9]$/.test(input.value)) tile.nextElementSibling?.querySelector('input').focus();
@@ -891,7 +892,7 @@ function showPhoto(rescan) {
   });
   $('#phQuick').hidden=!count;
   $('#phFound').textContent=count+' '+(count===1?'sample':'samples')+' found';
-  $('#phSheet').hidden=count>SHEET.length;
+  $('#phSheet').hidden=!PH.unavailable || count>SHEET.length;
   paintPhotoShortcut();
   if (!count) {
     $('#phTitle').textContent='No letters found';
@@ -902,7 +903,7 @@ function showPhoto(rescan) {
 }
 function fillPhoto(text,start=0) {
   const inputs=$$('#phTiles input');
-  [...text].forEach((ch,j)=>inputs[start+j].value=PH.labels[start+j]=ch);
+  [...text].forEach((ch,j)=>{ PH.boxes[start+j].edited=true; inputs[start+j].value=PH.labels[start+j]=ch; });
   updatePhoto(true);
 }
 function paintPhotoShortcut() {
@@ -924,7 +925,16 @@ function updatePhoto(resetConsent) {
   const existing=[...new Set(active.filter(hasInk))];
   const duplicates=active.filter((v,i)=>active.indexOf(v)!==i);
   const invalid=ch=>ch && !/^[a-zA-Z0-9]$/.test(ch);
-  $$('#phTiles input').forEach((el,i)=>el.setAttribute('aria-invalid',String(!!invalid(labs[i]) || duplicates.includes(labs[i]))));
+  let flagged=0;
+  $$('#phTiles input').forEach((el,i)=>{
+    const check=PH.boxes[i].uncertain && !PH.boxes[i].edited;
+    if(check) flagged++;
+    el.parentElement.classList.toggle('check',check);
+    el.parentElement.firstElementChild.textContent=check?'Check':i+1;
+    el.setAttribute('aria-label','Sample '+(i+1)+(check?', check this letter':''));
+    el.setAttribute('aria-invalid',String(!!invalid(labs[i]) || duplicates.includes(labs[i])));
+  });
+  if(labs.length && !PH.unavailable) $('#phFound').textContent=flagged ? flagged+' to double-check' : labs.length+' detected';
   const issue = active.some(invalid) ? 'Use A–Z, a–z or 0–9. Leave other boxes blank.'
     : duplicates.length ? 'Keep only one “'+duplicates[0]+'”. Clear the extra box to skip it.' : '';
   photoError(issue);
@@ -938,10 +948,10 @@ function updatePhoto(resetConsent) {
   const count=$('#phCount');
   count.textContent=issue?'Check highlighted boxes':n+' of '+labs.length+' selected';
   const status=document.createElement('small');
-  status.textContent=need.length ? 'Still needed · '+need.join(' and ') : 'Ready to generate after import';
+  status.textContent=issue ? 'Correct or clear the marked samples' : need.length ? 'Still needed · '+need.join(' and ') : 'Ready to generate';
   count.append(status);
   $('#phUse').disabled=!n || !!issue || (!!existing.length && !consent.checked);
-  $('#phUse').textContent=n?'Add '+n+' sample'+(n===1?'':'s'):'Add samples';
+  $('#phUse').textContent=n && !need.length && !issue ? 'Generate font' : n?'Add '+n+' sample'+(n===1?'':'s'):'Add samples';
 }
 $('#phUse').onclick=()=>{
   const use=PH.labels.map((ch,i)=>[ch,PH.boxes[i].img]).filter(([ch])=>ch);
@@ -959,8 +969,8 @@ $('#phUse').onclick=()=>{
   changed();
   const c=counts(), next=c.up<3?S.rows.up:c.low<3?S.rows.low:[];
   enterWrite(next.find(ch=>!hasInk(ch)) || samples[0][0]);
-  if(isReady()) $('#goBtn').focus({preventScroll:true});
-  toast(samples.length+' sample'+(samples.length===1?'':'s')+' added. '+(isReady()?'Ready to generate.':'Keep writing or add another photo.'));
+  if(isReady()) return $('#goBtn').click();
+  toast(samples.length+' sample'+(samples.length===1?'':'s')+' added. Keep writing or add another photo.');
 };
 
 /* ================= preview & panels ================= */

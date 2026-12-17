@@ -22,3 +22,9 @@ Prioritas tinggi berarti pengguna dapat terhenti, salah memasangkan huruf, atau 
 Pengujian Chrome menggunakan gambar sintetis di ukuran 320 × 568, 390 × 844 dan 1360 × 844. Pemeriksaan meliputi file rusak, kertas kosong, enam karakter, label ganda, pengisian cepat dan pembatalannya, penyesuaian tinta, tempel label, drag-and-drop, konfirmasi penimpaan, Undo, impor bertahap dari dua foto, navigasi Escape, dan pembuatan pratinjau font. Tombol kamera diuji dengan file simulasi. Kualitas pemotretan kamera fisik dan akurasi pada beragam tulisan tangan belum diukur.
 
 Deteksi memisahkan bentuk tinta. Pengguna menentukan identitas huruf. Huruf yang bersentuhan dapat terbaca sebagai satu bentuk. Untuk kasus itu, pilih foto dengan spasi lebih lebar atau tambahkan sampel secara manual di editor.
+
+## Pengenalan otomatis
+
+Browser memuat ocr.bin saat menemukan tinta. Model dilatih dengan EMNIST ByClass melalui tools/train_ocr.py. Pengenalan berlaku untuk huruf Latin dan angka yang ditulis terpisah. Setiap hasil bisa dikoreksi sebelum pengguna memilih Generate font. Check menandai prediksi yang berdekatan atau bentuk bulat yang sulit dibedakan dari angka nol. Jika model gagal dimuat, pengguna tetap dapat mengisi label sendiri.
+
+Uji Chrome pada lebar 320, 390 dan 1360 piksel mencakup contoh tulisan tangan dari dialog, urutan ABCxyz, foto kosong, tiga huruf kapital, penggantian foto, dan pembuatan pratinjau dari enam sampel.

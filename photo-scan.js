@@ -1,4 +1,3 @@
-// Segment ink only. The person importing the photo identifies each crop.
 function scanInk({W,H,d,sens}) {
   const g = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) g[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0;
@@ -39,9 +38,113 @@ function scanInk({W,H,d,sens}) {
   const boxes = lines.flatMap(l => l.items.sort((p, q2) => p.x0 - q2.x0));
   return boxes.length>120 ? {crowded:true} : {boxes,lab};
 }
+
+// EMNIST ByClass. Load weights only when a photo has ink to read.
+let photoModel;
+async function loadPhotoModel() {
+  if (photoModel) return photoModel;
+  const response = await fetch('ocr.bin?v=1',{signal:AbortSignal.timeout?.(10000)});
+  if (!response.ok) throw Error('OCR unavailable');
+  const weights = new Float32Array(await response.arrayBuffer());
+  let offset = 0;
+  function layer(inputs, outputs) {
+    const start = offset;
+    offset += inputs * outputs + outputs;
+    return {w:weights.subarray(start,offset-outputs), bias:weights.subarray(offset-outputs,offset)};
+  }
+  const layers = [layer(9,12),layer(108,24),layer(216,32),layer(800,62)];
+  if (offset !== weights.length) throw Error('Incomplete OCR weights');
+  return photoModel = layers;
+}
+
+// Center each isolated ink mask in the same 18px square as the training data.
+function photoMask(b,lab,W) {
+  const ids = new Set(b.ids), mask = new Float32Array(400);
+  const step = Math.max(b.x1-b.x0+1,b.y1-b.y0+1)/18;
+  const samples = Math.min(8, Math.max(2,Math.ceil(step)));
+  for(let y=0;y<20;y++) for(let x=0;x<20;x++) {
+    let ink=0;
+    for(let j=0;j<samples;j++) for(let i=0;i<samples;i++) {
+      const px=Math.floor((b.x0+b.x1+1)/2+(x-10+(i+.5)/samples)*step);
+      const py=Math.floor((b.y0+b.y1+1)/2+(y-10+(j+.5)/samples)*step);
+      if(px>=b.x0 && px<=b.x1 && py>=b.y0 && py<=b.y1 && ids.has(lab[py*W+px])) ink++;
+    }
+    mask[y*20+x]=ink/(samples*samples);
+  }
+  return mask;
+}
+
+// 3x3 convolution with zero padding, ReLU and optional 2x2 max pooling.
+function photoConv(input,size,{w,bias},pool) {
+  const area=size*size, channels=input.length/area, width=pool?size/2:size;
+  const output=new Float32Array(width*width*bias.length);
+  const sums=new Float32Array(area);
+  for(let out=0;out<bias.length;out++) {
+    sums.fill(bias[out]);
+    for(let c=0;c<channels;c++) for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+      const value=input[c*area+y*size+x];
+      if(!value) continue;
+      const center=(out*channels+c)*9+4;
+      for(let dy=Math.max(-1,-y);dy<=1 && y+dy<size;dy++)
+        for(let dx=Math.max(-1,-x);dx<=1 && x+dx<size;dx++)
+          sums[(y+dy)*size+x+dx]+=value*w[center-dy*3-dx];
+    }
+    for(let i=0;i<area;i++) {
+      const idx=out*width*width+(pool?Math.floor(i/(size*2))*width+((i%size)>>1):i);
+      if(sums[i]>output[idx]) output[idx]=sums[i];
+    }
+  }
+  return output;
+}
+
+function readGlyph(mask,model) {
+  const a=photoConv(mask,20,model[0],true);
+  const b=photoConv(a,10,model[1],true);
+  const features=photoConv(b,5,model[2],false);
+  const {w,bias}=model[3], scores={};
+  [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'].forEach((ch,i)=>{
+    let sum=bias[i];
+    for(let j=0;j<features.length;j++) sum+=features[j]*w[i*features.length+j];
+    scores[ch]=sum;
+  });
+  return scores;
+}
+
+async function readPhoto(data) {
+  const result=scanInk(data);
+  if(!result.boxes?.length) return result;
+  try {
+    const model=await loadPhotoModel();
+    const heights=result.boxes.map(b=>b.y1-b.y0+1).sort((a,b)=>b-a);
+    const tall=heights[Math.floor(heights.length*.2)];
+    const mixed=heights[Math.floor(heights.length*.75)]<tall*.86;
+    const predictions=result.boxes.map(b=>readGlyph(photoMask(b,result.lab,data.W),model));
+    const winners=predictions.map(s=>Object.keys(s).reduce((a,b)=>s[a]>s[b]?a:b));
+    const letters=winners.filter(ch=>/[a-z]/i.test(ch)).length;
+    const capitals=winners.filter(ch=>/[A-Z]/.test(ch)).length;
+    result.boxes.forEach((b,i)=>{
+      const scores=predictions[i];
+      const roundLetter=letters>predictions.length/2 && scores[0]===Math.max(...Object.values(scores))
+        && Math.max(scores.O,scores.o)>scores[0]-5;
+      if(roundLetter) scores[!mixed && capitals<letters/2?'o':'O']=scores[0]+.5;
+      // Normalization removes the height cue for similarly shaped case pairs.
+      if(mixed) for(const upper of 'COSVWXZ') {
+        const lower=upper.toLowerCase(), small=(b.y1-b.y0+1)<tall*.86;
+        scores[small?lower:upper]=Math.max(scores[upper],scores[lower])+.9;
+      }
+      const order=Object.keys(scores).sort((a,b)=>scores[b]-scores[a]);
+      const best=order[0];
+      b.suggestion=best;
+      b.uncertain=roundLetter || scores[best]-scores[order[1]]<1.4;
+    });
+  } catch {
+    result.unavailable=true;
+  }
+  return result;
+}
 if (typeof document === 'undefined') {
-  self.onmessage = ({data})=>{
-    const result = scanInk(data);
+  self.onmessage = async ({data})=>{
+    const result = await readPhoto(data);
     self.postMessage(result,result.lab?[result.lab.buffer]:[]);
   };
 }
