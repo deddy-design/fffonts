@@ -47,7 +47,8 @@ function hydrateIcons(root = document) { root.querySelectorAll('i[data-ic]').for
 const ICON_ARROW = icon('arrow', 15), ICON_DL = icon('download', 15);
 const UP = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], LOW = [...'abcdefghijklmnopqrstuvwxyz'], DIG = [...'0123456789'];
 const rowOf = c => UP.includes(c) ? 'up' : LOW.includes(c) ? 'low' : 'dig';
-const CW = 300, CH = 380, GD = { top: 70, x: 170, base: 280, desc: 350 };
+// 18 × 20 square cells at 19 units each. Keep drawing and export at the same scale.
+const CW = 342, CH = 380, GD = { top: 70, x: 171, base: 285, desc: 350 };
 const PENS = [{ id: 'fine', w: 4.5, label: 'Fine' }, { id: 'pensil', w: 7, label: 'Pencil' }, { id: 'pulpen', w: 11, label: 'Pen' }, { id: 'spidol', w: 18, label: 'Marker' }, { id: 'krayon', w: 27, label: 'Crayon' }];
 
 const PRESETS = [
@@ -373,13 +374,13 @@ function drawCellInto(el, ch) {
   const guide = (y, dash, a) => { x.save(); x.strokeStyle = ink; x.globalAlpha = a; x.lineWidth = Math.max(1, dpr); x.setLineDash(dash.map(v => v * dpr)); x.beginPath(); x.moveTo(0, y * ky); x.lineTo(w, y * ky); x.stroke(); x.restore(); };
   const pad = el.id === 'pad', s = S.samples[ch];
   if (pad) {
-    guide(GD.base - (/[acegmnopqrsuvwxyz]/.test(ch) ? 108 : 147), [5, 5], .24);
+    guide(/[acegmnopqrsuvwxyz]/.test(ch) ? GD.x : 133, [5, 5], .24);
     guide(GD.base, [], .48);
   }
   if (!hasInk(ch)) {
     x.save(); x.fillStyle = ink; x.globalAlpha = pad ? .27 : .95;
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    x.font = `${pad ? 400 : 500} ${Math.round(205 * ky)}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    x.font = `${pad ? 400 : 500} ${Math.round((pad ? 212 : 205) * ky)}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
     const m = x.measureText(ch);
     x.fillText(ch, w / 2, pad ? GD.base * ky : (h + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
     x.restore();
