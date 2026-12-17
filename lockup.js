@@ -59,13 +59,11 @@ const Lockup = (() => {
         ['Via della Luna, 8',480,1080,468,72]
       ]
     },
-    mallow: {
+    smooth: {
       lines: [
-        ['Fresh daily',213,112,296,62], ['7am - 3pm',751,112,289,62],
-        ['Mallow',480,375,829,242],
-        ['bread',480,617,710,213],
-        ['club',480,851,511,197],
-        ['Sourdough & butter',480,1090,540,68]
+        ['Track Club',245,104,362,72], ['No. 02',777,104,235,72],
+        ['Smooth',480,423,829,304,-9], ['RUN',476,758,812,351,-9],
+        ['5 km   /   10 km   /   21 km',480,1090,785,89]
       ]
     },
     rivet: {
@@ -159,7 +157,7 @@ const Lockup = (() => {
       return;
     }
     const angle = { Lunetta: -6, 'Ballpointe': -11, Kobar: -12 }[p.name] || 0;
-    const offsets = { Mallow: [-40,45,-28], 'Ballpointe': [-18,0,35] }[p.name] || [34,-30,12];
+    const offsets = { Smooth: [-40,45,-28], 'Ballpointe': [-18,0,35] }[p.name] || [34,-30,12];
     c.save();
     c.translate(480, 590);
     c.rotate(angle * Math.PI / 180);
@@ -182,7 +180,7 @@ const Lockup = (() => {
         return;
       }
       if (Object.keys(e.styles).length===1) {
-        ['Mallow', 'Aa  Bb  Cc', 'Moonlit', '0123456789', 'Letters & flourishes'].forEach((line,i)=>
+        [p.name, 'Aa  Bb  Cc', 'Fast lane', '0123456789', 'Start & finish'].forEach((line,i)=>
           type(line,480,150+i*225,820,192,p.ink));
         return;
       }

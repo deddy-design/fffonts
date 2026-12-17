@@ -56,10 +56,10 @@ const PRESETS = [
     line: 'Letters in the moonlight.', words: ['Under', 'a velvet', 'moon.'],
     desc: 'A connected evening hand. Fine upstrokes give way to dark downstrokes and a sweeping capital L.',
     st: { base: 'script', pen: 68, maxPen: 142, xH: 418, asc: 768, desc: -278, slant: .16, width: 1.14, wobble: .22, texture: .08, spacing: 1, nib: 'pointed' } },
-  { name: 'Mallow', tags: ['Script', 'Spiral caps'], color: '#e0ef83', ink: '#162f26', accent: '#aec84b',
-    line: 'Slow mornings, warm bread.', words: ['A little', 'more', 'butter.'],
-    desc: 'An ornamental script with coiled capitals, quick joins and a fine, irregular edge.',
-    st: { base: 'script', pen: 62, maxPen: 108, xH: 365, asc: 735, desc: -262, slant: .34, width: 1.05, wobble: .36, texture: .23, spacing: .93, nib: 'pointed' } },
+  { id:'smooth', name:'Smooth', designer:'FFFonts · after Dx Burst', external:true,
+    tags:['Brush','Painted script'], color:'#ff5900', ink:'#232221', accent:'#282726',
+    line:'Move at your own speed.', words:['Make','it look','easy.'],
+    desc:'Wide brush marks lean forward, with a sweeping S, open joins and a low, fast crossbar on the t.' },
   { name: 'Rivet', tags: ['Condensed', 'Square tip'], color: '#ff6336', ink: '#ffffff', accent: '#ffb06e',
     line: 'Platform 07, North Station.', words: ['NORTH', 'BOUND', '07:45'],
     desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
@@ -149,15 +149,17 @@ async function buildEntry(e, full) {
   e.res = res; e.otf = otf; e.full = full; if (e !== draft && e.family !== e._shown) { e._shown = e.family; setTimeout(() => { try { if (curEntry() === e) renderPreview(); renderList(); if (e.kind === 'preset') renderFan(); if (curEntry() === e && e.kind === 'mine') renderRight(); const rt = $('#rTile'); if (rt && curEntry() === e) rt.style.fontFamily = famCSS(e); } catch { } }); } e.ms = performance.now() - t0;
   return e;
 }
-// Keep the local face private. The alias only changes the display name.
-async function resolveMallow() {
-  const face = new FontFace('Mallow', 'local("ED Fable Whisper Regular"), local("ED Fable Whisper"), local("EDFableWhisper-Regular"), local("EDFableWhisper")');
-  try { await face.load(); } catch { return; }
-  document.fonts.add(face);
-  Object.assign(PRESETS.find(p=>p.id==='mallow'), {
-    external:true, designer:'Emyself Design', family:face.family, styles:{Regular:face}, full:true,
-    desc:'ED Fable Whisper by Emyself Design. Spiralling capitals flow into finely connected lowercase letters.'
-  });
+async function resolveSmooth() {
+  const preset = PRESETS.find(p => p.id === 'smooth');
+  const face = new FontFace('Smooth', 'url("previews/smooth.woff2")');
+  try {
+    await face.load();
+    document.fonts.add(face);
+    Object.assign(preset, {family:face.family, styles:{Regular:face}, full:true});
+  } catch (error) {
+    console.warn('Smooth preview unavailable', error);
+    PRESETS.splice(PRESETS.indexOf(preset), 1);
+  }
 }
 async function resolveBallpointe() {
   // Resolve the same face files on every host, including Vercel.
@@ -901,7 +903,7 @@ let fanFirst = true;
 const series = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join('');
 const motifs = {
   lunetta: series(10, i => '<ellipse cx="300" cy="200" rx="340" ry="' + (102+i*9) + '" transform="rotate(' + (-28+i*2) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="2"/>'),
-  mallow: series(6, i => '<ellipse cx="300" cy="200" rx="175" ry="380" transform="rotate(' + (i*30) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="45"/>'),
+  smooth: series(7, i => '<path d="M32 298 Q195 140 485 77 Q515 69 491 87 Q251 163 32 298Z" fill="currentColor" transform="translate('+ (i*8) +' '+ (i*28-72) +')"/>'),
   rivet: series(36, i => '<path d="M' + (20+16*i) + ' 0v' + (i%3 ? 52 : 82) + 'm0 400v-110" stroke="currentColor" stroke-width="6"/>'),
   ballpointe: '',
   // A single halftone spiral, tapered towards its outer edge.
@@ -1092,7 +1094,7 @@ const fanLoop = (() => {
 })();
 
 const cardNotes = {
-  lunetta:'Fine pen script', mallow:'Spiral capitals', rivet:'Bold square tips',
+  lunetta:'Fine pen script', smooth:'Painted brush', rivet:'Bold square tips',
   ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib script', loose:'Cut-edge script'
 };
 // Use the ink bounds of each face, so the baseline and surrounding copy stay fixed.
@@ -1811,6 +1813,7 @@ function closeDetail() {
   morphClose(D, id, () => { D.hidden = true; D._closing = false; $('#dScrim').hidden = true; DET = null; D.replaceChildren(); if (location.hash.startsWith('#font-')) route(); });
 }
 function route() {
+  if (location.hash === '#font-mallow') history.replaceState(history.state, '', '#font-smooth');
   if (location.hash === '#font-belmonte') history.replaceState(history.state, '', '#font-ballpointe');
   const h = location.hash.slice(1);
   if (h.startsWith('font-')) showDetail(h.slice(5));
@@ -1877,6 +1880,9 @@ function glyphGroups(res) {
 }
 const gName = (res, ch) => res.names.find(n => res.glyphs[n] && res.glyphs[n].ch === ch && !n.includes('.alt'));
 function styleSamples(e) {
+  if (e.id === 'smooth') return ['ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789 &?!@#$%'].map((line,i) =>
+    `<div class="sec"><b>${['Uppercase','Lowercase','Numbers & symbols'][i]}</b><p style="font:400 clamp(30px,4vw,56px)/1.35 Smooth;overflow-wrap:anywhere">${esc(line)}</p></div>`).join('');
+
   return Object.entries(e.styles).map(([style, face]) =>
     `<div class="sec"><b>${style}</b><p style="font-family:${face.family};font-size:clamp(28px,4vw,56px);overflow-wrap:anywhere">${esc(e.name)}<br>Letters from home, 0123456789</p></div>`).join('');
 }
@@ -2005,8 +2011,9 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
     H.styles = () => styleSamples(e);
     H.license = () => e.id === 'loose'
       ? '<p>Loose is a manual lettering study based on the ATP Paper Glass specimens. The six cuts were drawn for FFFonts. This preview contains no original ATP font files.</p>'
-      : '<p>' + esc(e.name) + ' is the display name for ' +
-      (e.id === 'mallow' ? 'ED Fable Whisper' : 'Belmonte Ballpoint') + ' by ' + esc(e.designer) +
+      : e.id === 'smooth'
+      ? '<p>Smooth is a hand-traced lettering study based on the <a href="https://www.behance.net/gallery/245318903/Dx-Burst-Free-to-Try-Font" target="_blank" rel="noopener">Dx Burst specimens</a> by Dirtyline Studio. For the original typeface and licensing, see the project page.</p>'
+      : '<p>' + esc(e.name) + ' is the display name for Belmonte Ballpoint by ' + esc(e.designer) +
       '. This preview does not include a license to redistribute the font files.</p>';
   }
   P.innerHTML = sectionsList.map(([k, l]) => `<section class="dsec" id="ds-${k}" data-sec="${k}"><h2 class="dsh">${l}</h2><div>${H[k]()}</div></section>`).join('');
@@ -2377,7 +2384,7 @@ async function init() {
   dlCap();
   renderFan(); // Show the covers even while storage and font files are loading.
   storeP = (async () => { await store.init(); MINE = await store.list(); storeReady = true; syncDraftStatus(); renderAll(); updateCounts(); warmMine(); })();
-  await Promise.all([resolveMallow(),resolveBallpointe(),resolveLoose()]);
+  await Promise.all([resolveSmooth(),resolveBallpointe(),resolveLoose()]);
   for (const p of PRESETS) FONTS.set(p.id, { ...p, kind: 'preset', st: presetStyle(p) });
   const d = lsGet('tulisku.draft.v1');
   if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = d.base || 'print'; S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }
