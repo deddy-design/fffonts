@@ -993,7 +993,7 @@ const activeEntry = e => activeCuts.get(e) || e;
 const curEntry = () => CUR === 'draft' ? draft : activeEntry(FONTS.get(CUR)) || draft;
 function hasBoth(e) {
   if (e.id==='draft') return S.both;
-  return e.kind==='preset' ? e.id==='ballpointe' : e.rec?.both===true;
+  return e.kind==='preset' ? ['ballpointe','smooth','loose'].includes(e.id) : e.rec?.both===true;
 }
 const pairedExport = e => e.kind!=='preset' && hasBoth(e);
 const downloadLabel = e => pairedExport(e) ? 'Download both .zip' : 'Download .otf';
@@ -1014,12 +1014,16 @@ async function getCut(e,base) {
     const other = {...root, sourceEntry:root, st:{...root.st,base}, face:null, family:null,
       wts:null, full:false, _fullP:null, pendingWeights:null, otf:null, res:null};
     if (!root.external) return ensureFull(other);
-    if(root.id==='smooth') {
-      const face=new FontFace('Smooth-print','url("previews/cuts/print-smooth.woff2")');
-      await face.load();
-      document.fonts.add(face);
-      other.styles={Regular:face};
-      other.family=face.family;
+    if(root.id==='smooth' || root.id==='loose') {
+      const prefix=base==='script'?'joined':'print';
+      other.styles=Object.fromEntries(Object.keys(root.styles).map(label=>{
+        const suffix=root.id==='loose' ? '-'+label.toLowerCase().replaceAll(' ','-') : '';
+        const key=prefix+'-'+root.id+suffix;
+        return [label,new FontFace('fff-'+key,'url("previews/cuts/'+key+'.woff2?v=2")')];
+      }));
+      await other.styles.Regular.load();
+      Object.values(other.styles).forEach(face=>document.fonts.add(face));
+      other.family=other.styles.Regular.family;
       other.full=true;
       return other;
     }
@@ -1443,7 +1447,7 @@ function renderPreview() {
   pv.style.fontFamily = famCSS(e);
   paintCut($('#previewCut'),e);
   const joined = e.st?.base === 'script';
-  $('#tbCalt').hidden = $('#tbKern').hidden = joined || (e.external && !hasBoth(e));
+  $('#tbCalt').hidden = $('#tbKern').hidden = joined || (e.external && e.id!=='ballpointe');
   pv.style.fontFeatureSettings = joined || $('#tbCalt').getAttribute('aria-pressed')==='true' ? '"calt" 1' : '"calt" 0';
   if (e.family && e.family !== lastFam && !(isD && lastFam.includes('draft'))) { pv.classList.remove('swap'); void pv.offsetWidth; pv.classList.add('swap'); }
   lastFam = e.family || '';
@@ -2183,7 +2187,7 @@ function renderDetail(e) {
   showAll(e, sectionsList);
   paintCut($('#detailCut'),e);
   const test = $('#tArea'), custom = $('#cuArea');
-  if (e.st.base==='script' && !e.external) {
+  if (e.st.base==='script' && e.id!=='ballpointe') {
     const example = $('.joinSample');
     const compare = () => {
       const cp = test.value.codePointAt(test.selectionStart);
@@ -2199,7 +2203,7 @@ function renderDetail(e) {
   }
   if (e.external) {
     if (e.st.base==='script') $('#tTrack').closest('.tune').hidden=true;
-    else if (!hasBoth(e)) $('#tCalt').closest('.tune').hidden=true;
+    else if (e.id!=='ballpointe') $('#tCalt').closest('.tune').hidden=true;
   }
   if (!e.external && e.st.base==='script') {
     $('#fKern').closest('.demo').hidden = true;
@@ -2213,7 +2217,8 @@ function renderDetail(e) {
   if (custom) {
     test.addEventListener('input', () => { if (!customEdited) custom.value = test.value; });
     custom.addEventListener('input', () => { customEdited = true; });
-  } else if (e.external && Object.keys(e.styles).length>1) {
+  }
+  if (e.external && Object.keys(e.styles).length>1) {
     const chooser = document.createElement('div');
     chooser.className = 'segc';
     chooser.setAttribute('role', 'group');
@@ -2267,11 +2272,11 @@ function showAll(e, sectionsList) {
     test: () => `<div class="tester">
       <div class="cutHeading">
         <div id="detailCut" class="segc bsel cutSwitch" role="group" aria-label="Letter style"><button data-cut="print">Print</button><button data-cut="script">Cursive</button></div>
-        <span>${st.base==='script' ? (e.external ? 'Original ballpoint script' : 'Select a lowercase letter to compare five joins.') : 'Print · Separate letters'}</span>
+        <span>${st.base==='script' ? (e.id==='ballpointe' ? 'Original ballpoint script' : 'Select a lowercase letter to compare five joins.') : 'Print · Separate letters'}</span>
       </div>
       <div class="tctl">${[{ k: 'Size', ic: 'type', label: 'Size', min: 14, max: 160, step: 1, f: v => v + ' px', v: 64 }, { k: 'Track', ic: 'spacing', label: 'Tracking', min: -0.1, max: 0.4, step: 0.01, f: v => (+v).toFixed(2) + ' em', v: 0 }, { k: 'Lead', ic: 'menu', label: 'Leading', min: 0.8, max: 2, step: 0.05, f: v => (+v).toFixed(2), v: 1.2 }].map(t => tuneCtl(t, t.v, 't' + t.k, 't' + t.k + 'V', t.v, false)).join('')}
         <div class="tune"><span class="tlb">${icon('sparkle', 15)}<span>Features</span></span><div class="tsw"><label class="chipt"><input type="checkbox" id="tCalt" checked><span>Alternates</span></label><label class="chipt"><input type="checkbox" id="tKern" checked><span>Kerning</span></label></div></div></div>
-      ${!e.external && st.base==='script' ? `<div class="joinSample" style="font-family:${fam}">ab ac an ai av</div>` : ''}
+      ${e.id!=='ballpointe' && st.base==='script' ? `<div class="joinSample" style="font-family:${fam}">ab ac an ai av</div>` : ''}
       <textarea class="tarea" id="tArea" spellcheck="false" aria-label="Test text" style="font-family:${fam}">${esc(e.desc && isMine ? e.name + '\n' + e.desc : e.name + '\n' + (preset ? preset.line : 'I love writing letters to Grandma.'))}</textarea>
       <div class="water">${[14, 18, 24, 32, 48, 72].map(s => `<div><span>${s} px</span><p style="font-family:${fam};font-size:${s}px">A short sentence to see ${esc(e.name)} at this size.</p></div>`).join('')}</div></div>`,
     weights: () => `<p class="lede">Six weights from the same hand, Thin to Black. Each is its own .otf, so apps group them as one family.</p>
