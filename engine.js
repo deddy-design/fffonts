@@ -89,7 +89,18 @@ function letterPath(ch, st) {
 function skelStrokes(ch, st, opt = {}) {
   const m = SKM[st.base], raw = skel()[st.base][ch];
   if (!raw) return null;
-  let strokes = raw;
+  // Keep the upstroke root. The contextual curve supplies its last sweep.
+  let strokes = st.base==='script' && isLow(ch) ? raw.map(s=>{
+    const tip=s[s.length-1];
+    if(s.length<3 || tip[1]!==17 || tip[0]<=s[s.length-2][0]) return s;
+    return s.slice(0,-1);
+  }) : raw;
+  // Leave daylight between the dot and the ascender even for broad nibs.
+  if (st.base==='script' && (ch==='i' || ch==='j') && !opt.dotless) {
+    const dotHeight=Math.max(st.asc-st.xH,st.pen*2.7);
+    strokes=strokes.map(s=>s.every(p=>p[1]<m.x-.5)
+      ? s.map(([x,y])=>[x,m.x-(m.x-y)*dotHeight/Math.max(1,st.asc-st.xH)]) : s);
+  }
   if (opt.dotless) strokes = strokes.filter(s => !s.every(p => p[1] < m.x - 0.5));
   const lower = LOWMAP.has(ch);
   const skX = m.base - m.x, skA = m.base - m.cap, skD = m.desc - m.base;
@@ -833,9 +844,8 @@ const markShape = {
 
 /* ---------- build ---------- */
 function build(samples, st, opt = {}) {
-  // Use the same handwritten masters for both cuts, including sampled lowercase.
   const cursive = st.base === 'script';
-  if (cursive) st = {...st, base:'print'};
+
   const t0 = Date.now();
   const SMP = {}; for (const s of samples || []) if (s.img && sampleStats(s)) SMP[s.ch] = s;
   const DER = opt.derive === false ? {} : deriveSamples(SMP, st); for (const [ch, s] of Object.entries(DER)) if (sampleStats(s)) SMP[ch] = s;
@@ -1078,9 +1088,12 @@ function build(samples, st, opt = {}) {
   const order = ['space', ...ASCII, ...Object.keys(glyphs).filter(n => !ASCII.includes(n) && !n.includes('.alt')).sort((p, q) => (glyphs[p].uni[0] || 1e6) - (glyphs[q].uni[0] || 1e6))];
   for (let a = 1; a <= altN; a++) for (const ch of 'abcdefghijklmnopqrstuvwxyz') if (glyphs[ch + '.alt' + a]) order.push(ch + '.alt' + a);
   const names = order.filter(n => n === 'space' || glyphs[n]);
-  const masters = cursive ? names.filter(n => glyphs[n]?.uni.length) : [];
-  for (const n of masters) {
+  const masters = [];
+  if (cursive) for (const n of names) {
+    if (!glyphs[n]?.uni.length) continue;
     const g = glyphs[n], plan = PenJoins.plan(g.ch,g.polys,g.adv,st.xH,pen);
+    if (plan.index<0) continue;
+    masters.push(n);
     g.plan = plan;
     g.adv = plan.adv;
     g.polys = g.polys.map(poly => poly.map(([x,y]) => [x+plan.dx,y]));
@@ -1224,7 +1237,6 @@ function toOTF(res, st) {
     if (n === 'space') { gl.push(new ot.Glyph({ name: 'space', unicode: 32, unicodes: [32, 160], advanceWidth: res.space, path: new ot.Path() })); continue; }
     const {master,form} = glyphs[n], g = glyphs[master || n];
     let polys = g.polys;
-    if (master) polys = polys.map(poly => poly.map(([x,y]) => PenJoins.bend(g.plan,form,x,y)));
     if (g.plan) polys = polys.concat(PenJoins.joins(g.plan,form ?? -1));
     for(const poly of polys) for(const [,y] of poly) { yMax=Math.max(yMax,y); yMin=Math.min(yMin,y); }
     const name = master ? aglName(master)+'.join'+form : aglName(n);

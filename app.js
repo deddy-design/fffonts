@@ -78,14 +78,14 @@ const LOOSE = {
   id:'loose', name:'Loose', designer:'FFFonts', external:true,
   color:'#191918', ink:'#fffaf0', accent:'#ece4d4', tags:['Script','Cut edges'],
   line:'Efficiency Is Not the Same as Beauty', words:['Letters','gone','Loose'],
-  desc:'Connected brush lettering with heavy downstrokes, angular turns and an uneven baseline.'
+  desc:'Brush lettering with heavy downstrokes, angular turns and an uneven baseline.'
 };
 // Preload only the hand-drawn Regular cover. The other cuts load with the specimen.
 async function resolveLoose() {
   const cuts = ['Regular','Round','Blur','Textured','Round Textured','Blur Textured'];
   const styles = Object.fromEntries(cuts.map(style => {
     const slug = style.toLowerCase().replaceAll(' ', '-');
-    return [style, new FontFace('Loose-'+style.replaceAll(' ', ''), 'url("previews/loose/loose-'+slug+'.woff2")')];
+    return [style, new FontFace('Loose-'+style.replaceAll(' ', ''), 'url("previews/cuts/print-loose-'+slug+'.woff2")')];
   }));
   try { await styles.Regular.load(); }
   catch (error) { console.warn('Loose cover unavailable', error); return; }
@@ -119,14 +119,14 @@ async function setFace(e, otf) {
   e.face = ff; e.family = fam;
 }
 const famCSS = e => e && e.family ? `'${e.family}', var(--ui)` : 'var(--ui)';
-function presetStyle(p) { return { base:p.external ? 'script' : 'print', ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
+function presetStyle(p) { return { base:'print', ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
 async function compileEntry(e, full, weightOnly = false) {
   if (window.Worker && window.createImageBitmap && window.OffscreenCanvas && location.protocol !== 'file:') {
     let worker;
     try {
       const samples = await Promise.all((e.samples || []).map(async sample =>
         ({ ...sample, img: await createImageBitmap(sample.img) })));
-      worker = new Worker('preset-worker.js?v=joins1');
+      worker = new Worker('preset-worker.js?v=flow2');
       return await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = worker.onmessageerror = reject;
@@ -193,7 +193,7 @@ async function ensureFull(e) {
   if (!e.full) { if (!e._fullP) e._fullP = buildEntry(e, true).finally(() => e._fullP = null); await e._fullP; } return e; }
 
 /* ================= samples ================= */
-const S = { samples: {}, rows: { up: ['H', 'O', 'A'], low: ['n', 'o', 'a'], dig: [] }, pen: 'pulpen', nib: 'round', ink: 'smooth', base: 'print', over: {}, alts: true, editingId: null, ver: 0 };
+const S = { samples: {}, rows: { up: ['H', 'O', 'A'], low: ['n', 'o', 'a'], dig: [] }, pen: 'pulpen', nib: 'round', ink: 'smooth', base: 'print', both:false, over: {}, alts: true, editingId: null, ver: 0 };
 const INKC = { rough: '1', grain: 'g', dry: 'd', blot: 'b', ball: 'p', chalk: 'c', dots: 't', bristle: 's', spray: 'y' }, INKD = Object.fromEntries(Object.entries(INKC).map(([k, v]) => [v, k]));
 const encStroke = s => s.w + (s.n && s.n !== 'round' || s.r ? ',' + (s.n || 'round') + ',' + (INKC[s.r] || '0') : '') + '|' + s.pts.map(p => Math.round(p[0]) + ',' + Math.round(p[1]) + (p[2]==null?'':','+p[2].toFixed(3))).join(' ');
 const decStroke = t => { const [h, d] = t.split('|'), [w, n, r] = h.split(','); return { w: +w, n: n || 'round', r: INKD[r] || '', pts: (d || '').split(' ').filter(Boolean).map(q => q.split(',').map(Number)) }; };
@@ -264,7 +264,7 @@ function syncDraftStatus() {
     comparedRecord = rec;
     comparedVersion = S.ver;
   }
-  const style = r => JSON.stringify([r.base || 'print', r.nib || 'round', r.ink || 'smooth', r.alts !== false, r.over || {}]);
+  const style = r => JSON.stringify([r.both ? 'both' : r.base || 'print', r.nib || 'round', r.ink || 'smooth', r.alts !== false, r.over || {}]);
   pendingUpdate = differentLetters || S.dname !== rec.name || style(S) !== style(rec);
 }
 function saveDraftSoon() {
@@ -280,7 +280,7 @@ function saveDraftSoon() {
 function flushStorage() {
   if (!draftT) return;
   clearTimeout(draftT); draftT = 0;
-  if (!lsSet('tulisku.draft.v1', { samples: serSamples(S.samples), rows: S.rows, pen: S.pen, nib: S.nib, ink: S.ink, base: S.base, over: S.over, alts: S.alts, editingId: S.editingId, dname: S.dname })) toast('Unable to save this draft in your browser. Download your font before leaving.');
+  if (!lsSet('tulisku.draft.v1', { samples: serSamples(S.samples), rows: S.rows, pen: S.pen, nib: S.nib, ink: S.ink, base: S.base, both: S.both, over: S.over, alts: S.alts, editingId: S.editingId, dname: S.dname })) toast('Unable to save this draft in your browser. Download your font before leaving.');
 }
 addEventListener('pagehide', flushStorage);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushStorage(); });
@@ -493,7 +493,7 @@ const QG = [
   { sel: ['#pad'], t: 'Draw here', p: 'Write one letter at a time and sit it on the line. Use the arrows or the strip below to move between letters.' },
   { sel: ['#edPenSec', '#penBtn'], t: 'Pick your pen', p: 'Size sets the stroke, Nib shapes the tip, Ink adds texture. Choose before you write and keep the same pen for every letter.' },
   { sel: ['#padActions'], t: 'Undo or start over', p: 'Clear removes the current letter. Reset all removes every sample. Undo reverses the last change.' },
-  { sel: ['#edOut', '.wstyle'], t: 'Choose the output', p: 'Print keeps letters separate. Cursive changes the connecting stroke to suit the next letter. Name your font right above it.' },
+  { sel: ['#edOut', '.wstyle'], t: 'Choose the output', p: 'Print keeps letters separate. Cursive links lowercase strokes. Choose Both to download the two fonts together.' },
 ];
 function quickGuide() {
   const steps = QG.map(s => ({ ...s, el: s.sel.map(q => $(q)).find(x => x && x.getBoundingClientRect().width > 0) })).filter(s => s.el);
@@ -585,7 +585,7 @@ function newFont(message = 'Start a new font and discard the current draft? Font
   SEEN = false; ACTIVE = null;
   S.dname = ''; S.samples = {}; S.over = {}; S.editingId = null;
   S.rows = { up: ['H', 'O', 'A'], low: ['n', 'o', 'a'], dig: [] };
-  S.base = 'print'; S.pen = 'pulpen'; S.nib = 'round'; S.ink = 'smooth'; S.alts = true;
+  S.both=false; S.base = 'print'; S.pen = 'pulpen'; S.nib = 'round'; S.ink = 'smooth'; S.alts = true;
   undo.length = 0; $('#undoBtn').disabled = true;
   renderPens(); renderRows(); changed();
   return true;
@@ -611,7 +611,11 @@ $('#goBtn').addEventListener('click', async () => {
   if (generating || !isReady()) return;
   generating = true; $('#goBtn').disabled = true; closePanels();
   try {
-    const prepare = async () => { if (!draft.family && !draftJob) dirty = true; if (!await flushDraft()) throw new Error('Incomplete preview'); };
+    const prepare = async () => {
+      if (!draft.family && !draftJob) dirty=true;
+      if (!await flushDraft()) throw new Error('Incomplete preview');
+      if (S.both) await companion(draft);
+    };
     if (!SEEN) await generateWith(prepare);
     else { await prepare(); await select('draft'); }
   } catch { toast('Could not build the preview. Check your letters and try again.'); }
@@ -806,7 +810,7 @@ async function loadPhoto(file) {
       });
       if (index>=0) { result.boxes[index].edited=true; labels[index] = old.labels[i]; used.add(index); }
     });
-    PH = {...result,W,H,src,labels,sensitivity,id:file?'ph'+Date.now().toString(36):old.id};
+    PH = {...result,W,H,src,labels,sensitivity,output:old?.output || (S.both?'both':S.base),id:file?'ph'+Date.now().toString(36):old.id};
     $('#phRescan').textContent = !file && old.boxes.filter(b=>b.edited).length > used.size
       ? 'Some shapes changed. Check the updated letters.' : '';
     showPhoto(!file);
@@ -842,6 +846,7 @@ function inkCrop(b,scale) {
 function showPhoto(rescan) {
   const {W,H,boxes,labels}=PH, count=boxes.length;
   photoStep(2);
+  paintBase();
   adjustPhoto(rescan || !count);
   $('#phSens').value = PH.sensitivity;
   paintSlider($('#phSens'));
@@ -956,6 +961,7 @@ function updatePhoto(resetConsent) {
   $('#phUse').textContent=n && !need.length && !issue ? 'Generate font' : n?'Add '+n+' sample'+(n===1?'':'s'):'Add samples';
 }
 $('#phUse').onclick=()=>{
+  setOutput(PH.output);
   const use=PH.labels.map((ch,i)=>[ch,PH.boxes[i].img]).filter(([ch])=>ch);
   const samples=use.map(([ch,img])=>[ch,{kind:'p',png:img.toDataURL('image/png'),src:PH.id,img}]);
   undo.push({all:{...S.samples},rows:structuredClone(S.rows)});
@@ -985,35 +991,42 @@ const cutFile = st => fileBase(cutName(st));
 const activeCuts = new WeakMap();
 const activeEntry = e => activeCuts.get(e) || e;
 const curEntry = () => CUR === 'draft' ? draft : activeEntry(FONTS.get(CUR)) || draft;
+function hasBoth(e) {
+  if (e.id==='draft') return S.both;
+  return e.kind==='preset' ? e.id==='ballpointe' : e.rec?.both===true;
+}
+const pairedExport = e => e.kind!=='preset' && hasBoth(e);
+const downloadLabel = e => pairedExport(e) ? 'Download both .zip' : 'Download .otf';
 const cutCache = new WeakMap();
 async function getCut(e,base) {
   const root = e.sourceEntry || e;
+  if (!hasBoth(root)) base=root===draft ? S.base : root.st.base;
   if (root === draft) {
     if (S.base !== base) { S.base = base; paintBase(); changed(); }
     await ensureFull(draft);
     if (CUR==='draft') renderPreview();
     return draft;
   }
-  if (root.st.base === base && !root.external) return ensureFull(root);
+  if (root.st.base === base && (!root.external || root.id==='loose')) return ensureFull(root);
   const cache = cutCache.get(root) || new Map();
   cutCache.set(root,cache);
   if (!cache.has(base)) cache.set(base,(async () => {
     const other = {...root, sourceEntry:root, st:{...root.st,base}, face:null, family:null,
       wts:null, full:false, _fullP:null, pendingWeights:null, otf:null, res:null};
     if (!root.external) return ensureFull(other);
-    const cursive = base === 'script';
-    const labels = root.id === 'loose' ? Object.keys(root.styles) : ['Regular'];
-    const faces = labels.map(label => {
-      if (root.id === 'ballpointe' && !cursive) return root.styles.Print;
-      const suffix = root.id === 'loose' ? '-'+label.toLowerCase().replaceAll(' ','-') : '';
-      const url = root.id === 'ballpointe' ? 'local-fonts/joined-belmonte-cursive.woff2'
-        : 'previews/cuts/'+(cursive?'joined-':'print-')+root.id+suffix+'.woff2';
-      return new FontFace('fff-'+root.id+suffix+'-'+base,'url("'+url+'")');
-    });
-    await faces[0].load();
-    for(const face of faces) document.fonts.add(face);
-    other.styles = Object.fromEntries(labels.map((label,i)=>[label,faces[i]]));
-    other.family = faces[0].family;
+    if(root.id==='smooth') {
+      const face=new FontFace('Smooth-print','url("previews/cuts/print-smooth.woff2")');
+      await face.load();
+      document.fonts.add(face);
+      other.styles={Regular:face};
+      other.family=face.family;
+      other.full=true;
+      return other;
+    }
+    // Ballpointe already has a matched pair with native spacing and joins.
+    const face=root.styles[cutLabel(other.st)];
+    other.styles={Regular:face};
+    other.family=face.family;
     other.full = true;
     return other;
   })().catch(error=>{cache.delete(base); throw error;}));
@@ -1047,7 +1060,8 @@ async function switchCut(e,base,control) {
   finally { control.removeAttribute('aria-busy'); }
 }
 function paintCut(control,e) {
-  if (!e?.st) return;
+  control.hidden=!e?.st || !hasBoth(e);
+  if (control.hidden) return;
   for (const b of $$('[data-cut]',control)) {
     b.setAttribute('aria-pressed',b.dataset.cut===e.st.base);
     b.onclick = () => {
@@ -1101,7 +1115,7 @@ function renderSteps() {
   const c = counts(), dl = saved && lsGet('fffonts.dl.' + S.editingId);
   const st = [
     ['up', 'pen', 'Write 3 capitals', `${Math.min(3, c.up)} of 3 written`, c.up >= 3], ['low', 'type', 'Write 3 lowercase', `${Math.min(3, c.low)} of 3 written`, c.low >= 3],
-    ['see', 'sparkle', 'Generate your font', 'Build and preview it', (SEEN || !!S.editingId) && isReady()], ['save', 'save', pendingUpdate ? 'Update saved font' : 'Save it', pendingUpdate ? 'Changes in draft' : 'Name it, keep it', saved], ['dl', 'download', 'Download .otf', 'Install anywhere', dl && !!S.editingId],
+    ['see', 'sparkle', 'Generate your font', 'Build and preview it', (SEEN || !!S.editingId) && isReady()], ['save', 'save', pendingUpdate ? 'Update saved font' : 'Save it', pendingUpdate ? 'Changes in draft' : 'Name it, keep it', saved], ['dl', 'download', downloadLabel(draft), S.both?'Two OTF files':'Install anywhere', dl && !!S.editingId],
   ];
   const done = st.filter(x => x[4]).length, now = st.findIndex(x => !x[4]);
   $('#stepsCard').innerHTML = `<div class="top"><b>${done === st.length ? 'Your font is done' : 'Make your font'}</b><span>${done}/${st.length}</span></div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${st.length}" aria-valuenow="${done}" aria-label="Progress"><i style="width:${done / st.length * 100}%"></i></div>
@@ -1110,7 +1124,7 @@ function renderSteps() {
 $('#stepsCard').addEventListener('click', e => {
   const b = e.target.closest('[data-step]'); if (!b) return; const k = b.dataset.step;
   if (k === 'up' || k === 'low') enterWrite(S.rows[k].find(c => !hasInk(c)) || S.rows[k][0]);
-  if (k === 'see') $('#goBtn').click(); if (k === 'save') openSave(); if (k === 'dl') downloadOTF(S.editingId || 'draft', null);
+  if (k === 'see') $('#goBtn').click(); if (k === 'save') openSave(); if (k === 'dl') downloadOTF('draft', null);
 });
 const SHEET = [...'HOAnoa', ...'BCDEFGIJKLMNPQRSTUVWXYZ', ...'bcdefghijklmpqrstuvwxyz', ...'0123456789'].slice(0, 63);
 $('#qaSheet').addEventListener('click', async () => {
@@ -1429,7 +1443,7 @@ function renderPreview() {
   pv.style.fontFamily = famCSS(e);
   paintCut($('#previewCut'),e);
   const joined = e.st?.base === 'script';
-  $('#tbCalt').hidden = $('#tbKern').hidden = joined;
+  $('#tbCalt').hidden = $('#tbKern').hidden = joined || (e.external && !hasBoth(e));
   pv.style.fontFeatureSettings = joined || $('#tbCalt').getAttribute('aria-pressed')==='true' ? '"calt" 1' : '"calt" 0';
   if (e.family && e.family !== lastFam && !(isD && lastFam.includes('draft'))) { pv.classList.remove('swap'); void pv.offsetWidth; pv.classList.add('swap'); }
   lastFam = e.family || '';
@@ -1497,7 +1511,7 @@ function renderGuide() {
   const g = (ic, t, s) => `<div><i>${icon(ic, 14)}</i><span>${t}<small>${s}</small></span></div>`;
   $('#rGuide').innerHTML = `<div class="gd">
     <div><h3>${ready ? (SEEN_SAFE() ? 'Your font is ready' : 'Ready to generate') : c.up + c.low ? 'Nice, keep going' : 'Start with six letters'}</h3>
-    <p class="pdesc">${ready ? 'Preview your handwriting. Download the full character set as an .otf file.' : 'Draw 3 capitals and 3 lowercase letters, one at a time. FFFonts builds the rest from your strokes.'}</p></div>
+    <p class="pdesc">${ready ? (S.both ? 'Preview both styles and download two OTF files in one ZIP.' : 'Preview your handwriting and download your font as an OTF.') : 'Draw 3 capitals and 3 lowercase letters, one at a time. FFFonts builds the rest from your strokes.'}</p></div>
     <div class="lets" aria-label="Letters written">${lets.map(ch => `<span class="${hasInk(ch) ? 'on' : ch === next ? 'nx' : ''}">${hasInk(ch) ? icon('check', 14) : esc(ch)}</span>`).join('')}</div>
     <div><div class="sh" style="margin-bottom:10px">What you get</div><div class="gl">
       ${g('grid', 'A full character set', 'Letters, numbers, punctuation and accents')}
@@ -1520,6 +1534,7 @@ function renderRight() {
   $('#rKind').textContent = CUR === 'draft' ? (draft.family ? (pendingUpdate ? 'Draft · Update to save' : '') : 'Your font · not started') : e.kind === 'mine' ? 'Saved font' : 'Ready-made font';
   $('#saveBtn').hidden = CUR !== 'draft'; $('#saveBtn').innerHTML = icon('save', 15) + (S.editingId ? 'Update' : 'Save'); $('#saveBtn').disabled = !draft.family || !isReady();
   $('#exportBtn').hidden = !!e.external;
+  $('#exportBtn').lastChild.textContent=pairedExport(e)?' Both .zip':' Download .otf';
   $('#rtW').lastChild.textContent = e.external ? 'Styles' : 'Weights';
   $('#exportBtn').disabled = !e.family && !e.external; $('#rDet').disabled = !e.family;
   paintBase(); $('#altsBtn').setAttribute('aria-checked', S.alts);
@@ -1545,7 +1560,7 @@ function renderRight() {
     ${i.fromSamples ? `<div class="sec"><div class="sh">Written by hand <span>${i.fromSamples} letters</span></div><div class="handchips">${[...i.sampleChars].map(c => `<span>${esc(c)}</span>`).join('')}</div></div>` : ''}
     ${i.hand ? `<div class="sec"><div class="sh">How you write <span>used for every other letter</span></div><div class="htraits">${[['Stroke contrast', i.hand.weights && i.hand.variable ? 'varies by direction' : 'even'], ...(i.hand.force ? [['Pressure','from stylus']] : []), ['Vertical lines', i.hand.bowV ? `bowed ${i.hand.bowV > 0 ? 'right' : 'left'} ${Math.round(Math.abs(i.hand.bowV) * 100)}%` : 'straight'], ['Horizontal lines', i.hand.tilt ? `${i.hand.tilt > 0 ? 'rising' : 'falling'} ${Math.abs(i.hand.tilt)}°` : 'level'], ['Curves', i.hand.corner > .5 ? 'angular, with corners' : i.hand.corner < .2 ? 'very smooth' : 'smooth'], ['Loops', i.hand.ring ? 'from your sample' : i.hand.gap > .02 ? 'left slightly open' : 'closed'], ['Line jitter', i.hand.jitter > .006 ? 'shaky' : i.hand.jitter > .002 ? 'a little' : 'steady']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></div>` : ''}
     ${i.derivedChars ? `<div class="sec"><div class="sh">Rebuilt from your strokes <span>${i.derivedChars.length} letters</span></div><p class="pdesc" style="margin-bottom:8px">Cut and reassembled from your own stems, bowls and arches, so they share your anatomy.</p><div class="handchips">${[...i.derivedChars].map(c => `<span>${esc(c)}</span>`).join('')}</div></div>` : ''}
-    <div class="sec"><div class="stack">${CUR === 'draft' ? `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details page</button><button class="pill" data-act="save">${icon('save', 15)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details</button><button class="pill" data-act="pdf">${icon('book', 15)}PDF guide</button>`}<button class="pill" data-act="otf">${icon('download', 15)}Download .otf</button></div>${CUR === 'draft' ? `<p class="muted" style="font-size:11.5px">The preview holds the basic set. Saving or exporting builds the full font with accents.</p>` : ''}</div>` : `<div class="sec"><div class="locked">Preparing font…</div></div>`;
+    <div class="sec"><div class="stack">${CUR === 'draft' ? `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details page</button><button class="pill" data-act="save">${icon('save', 15)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details</button><button class="pill" data-act="pdf">${icon('book', 15)}PDF guide</button>`}<button class="pill" data-act="otf">${icon('download', 15)}${downloadLabel(e)}</button></div>${CUR === 'draft' ? `<p class="muted" style="font-size:11.5px">The preview holds the basic set. Saving or exporting builds the full font with accents.</p>` : ''}</div>` : `<div class="sec"><div class="locked">Preparing font…</div></div>`;
 }
 $('#rInfo').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; if (a === 'save') openSave(); if (a === 'det') openDetail(CUR); if (a === 'pdf') makePDF(curEntry(), b); if (a === 'otf') downloadOTF(CUR, b); });
 const panelTabs = [$('#rtStyle'), $('#rtW'), $('#rtInfo')];
@@ -1579,8 +1594,28 @@ addEventListener('pointerup', endSlide);
 addEventListener('pointercancel', endSlide);
 addEventListener('blur', endSlide);
 $('#tgrid').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; S.over[k] = +e.target.value; $('#tv-' + k).textContent = TUNE.find(x => x.k === k).f(+e.target.value); livePreview(); saveDraftSoon(); scheduleRebuild(SLIDING ? 450 : 180); });
-function paintBase() { $$('.bsel [data-base]').forEach(b => b.setAttribute('aria-pressed', b.dataset.base === S.base)); }
-$$('.bsel').forEach(g => g.addEventListener('click', ev => { const b = ev.target.closest('[data-base]'); if (!b || b.disabled || S.base === b.dataset.base) return; S.base = b.dataset.base; paintBase(); changed(); renderRight(); }));
+function paintBase() {
+  for (const b of $$('[data-base]')) {
+    const output=b.closest('#phOutput') && PH ? PH.output : S.both ? 'both' : S.base;
+    b.setAttribute('aria-pressed', b.dataset.base===output);
+  }
+}
+function setOutput(value) {
+  S.both=value==='both';
+  if(!S.both) S.base=value;
+}
+$$('.bsel').forEach(g=>g.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-base]');
+  if(!b || b.disabled || b.getAttribute('aria-pressed')==='true') return;
+  if(g.id==='phOutput') {
+    PH.output=b.dataset.base;
+    paintBase();
+    return;
+  }
+  setOutput(b.dataset.base);
+  if($('#stage').dataset.mode==='write') SEEN=false;
+  paintBase(); changed(); renderRight();
+}));
 $('#altsBtn').addEventListener('click', () => { S.alts = !S.alts; changed(); renderRight(); });
 $('#resetTune').addEventListener('click', () => { S.over = {}; changed(); });
 /* mobile panels */
@@ -1677,11 +1712,29 @@ function markDownloaded(e) {
 async function saveFontFile(e, name, data, ext) {
   if (await saveFile(name, data, ext) && (e === draft || e.kind === 'mine')) markDownloaded(e);
 }
+// Cache against the style object, which is replaced on every draft rebuild.
+const companions=new WeakMap();
+function companion(e) {
+  const key=e.st;
+  if(!companions.has(key)) {
+    const st={...key,base:key.base==='print'?'script':'print'};
+    companions.set(key,compileEntry({samples:e.samples,st},true,true)
+      .then(({otf})=>({st,otf})).catch(error=>{companions.delete(key); throw error;}));
+  }
+  return companions.get(key);
+}
 async function downloadOTF(id, btn, selected) {
   const e = selected || (id === 'draft' ? draft : activeEntry(FONTS.get(id) || await openMine(id)));
   if (e?.external) return;
   if (!e) return; const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.textContent = 'Building…'; }
-  try { await ensureFull(e); await saveFontFile(e, cutFile(e.st) + '-Regular.otf', e.otf.slice(0), 'otf'); }
+  try {
+    await ensureFull(e);
+    if (pairedExport(e)) {
+      const pair=[e,await companion(e)];
+      const zip=makeZip(pair.map(f=>({name:cutFile(f.st)+'-Regular.otf',data:new Uint8Array(f.otf)})));
+      await saveFontFile(e,fileBase(e.st.family)+'-Print-Cursive.zip',zip.buffer,'zip');
+    } else await saveFontFile(e,cutFile(e.st)+'-Regular.otf',e.otf.slice(0),'otf');
+  }
   catch { toast('Font export failed. Check your letters and try again.'); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
 }
@@ -1740,7 +1793,7 @@ async function editFont(id) {
   for (const ch of [...UP, ...LOW, ...DIG]) if (S.samples[ch]) S.rows[rowOf(ch)].push(ch);
   for (const c of ['H', 'O', 'A']) if (S.rows.up.length < 3 && !S.rows.up.includes(c)) S.rows.up.push(c);
   for (const c of ['n', 'o', 'a']) if (S.rows.low.length < 3 && !S.rows.low.includes(c)) S.rows.low.push(c);
-  S.base = normalizeCut(rec.base); S.over = { ...(rec.over || {}) }; S.alts = rec.alts !== false; S.nib = rec.nib || 'round'; S.ink = rec.ink || 'smooth'; renderPens(); S.editingId = id; undo.length = 0; $('#undoBtn').disabled = true;
+  S.base = normalizeCut(rec.base); S.both=rec.both===true; S.over = { ...(rec.over || {}) }; S.alts = rec.alts !== false; S.nib = rec.nib || 'round'; S.ink = rec.ink || 'smooth'; renderPens(); S.editingId = id; undo.length = 0; $('#undoBtn').disabled = true;
   draft.family = null; closeAll(); enterWrite(); changed(); return true;
 }
 
@@ -1748,7 +1801,7 @@ async function editFont(id) {
 /* ================= font actions (⋯ menu) ================= */
 function openCtx(id, anchor) {
   const m = $('#ctx'), isD = id === 'draft', rec = MINE.find(r => r.id === id), mi = (act, ic, l, cls = '') => `<button role="menuitem" data-a="${act}" class="${cls}">${icon(ic, 17)}<span>${l}</span></button>`;
-  m.innerHTML = mi('preview', 'eye', 'Preview') + mi('details', 'upright', 'Open details page') + (FONTS.get(id)?.external ? '' : mi('otf', 'download', 'Download .otf') + mi('weights', 'weight', 'Weights & zip')) +
+  m.innerHTML = mi('preview', 'eye', 'Preview') + mi('details', 'upright', 'Open details page') + (FONTS.get(id)?.external ? '' : mi('otf', 'download', (isD ? S.both : rec?.both) ? 'Download both .zip' : 'Download .otf') + mi('weights', 'weight', 'Weights & zip')) +
     (isD ? '<hr>' + mi('rename', 'edit', 'Rename') + mi('save', 'save', S.editingId ? 'Update saved font' : 'Save font') + mi('restart', 'trash', 'Start over', 'danger') :
       mi('share', 'link', rec ? 'Copy link for this browser' : 'Copy link') + (rec ? '<hr>' + mi('rename', 'edit', 'Rename') + mi('edit', 'pen', 'Edit letters') + mi('delete', 'trash', 'Delete', 'danger') : ''));
   m.trigger = anchor; m.dataset.id = id; $$('.menu').forEach(x => x.hidden = true); m.hidden = false;
@@ -1979,7 +2032,7 @@ $('#svGo').addEventListener('click', async () => {
   try {
     const old = MINE.find(r => r.id === S.editingId);
     const id = old ? old.id : 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), now = Date.now();
-    const rec = { id, name, designer, desc, created: old ? old.created : now, updated: now, base: S.base, over: { ...S.over }, alts: S.alts, nib: S.nib, ink: S.ink, color: old ? old.color : PALETTE[MINE.length % PALETTE.length], samples: serSamples(S.samples), v: 1 };
+    const rec = { id, name, designer, desc, created: old ? old.created : now, updated: now, base: S.base, both: S.both, over: { ...S.over }, alts: S.alts, nib: S.nib, ink: S.ink, color: old ? old.color : PALETTE[MINE.length % PALETTE.length], samples: serSamples(S.samples), v: 1 };
     if (store.db && JSON.stringify(rec).length > 250000) { toast('These samples are too large to store. Use fewer photo letters.'); return; }
     const where = await store.save(rec); if (!where) { toast('Could not save. Check available browser storage or download the .otf to keep a copy.', 6000); return; }
     MINE = MINE.filter(r => r.id !== id).concat([rec]);
@@ -2084,7 +2137,7 @@ function headBg(e) { return { bg: PAT[e.id] || e.color || '#ffdbcb', ink: INK[e.
 function makeMyVersion(e) {
   if (!newFont('Start a new draft inspired by ' + e.name + '? This replaces your current draft. Saved fonts will stay available.')) return;
   closeDetail();
-  S.base = e.st.base;
+  S.both=false; S.base = e.st.base;
   S.over = { wobble: e.st.wobble, texture: e.st.texture, width: e.st.width };
   S.nib = e.st.nib || 'round'; S.ink = 'smooth'; S.alts = true;
   S.pen = e.st.pen > 95 ? 'spidol' : e.st.pen < 45 ? 'pensil' : 'pulpen';
@@ -2111,7 +2164,7 @@ function renderDetail(e) {
   $('#detail').innerHTML = `<button class="dclose" id="dBack" aria-label="Close details" title="Close">${icon('x', 17)}</button><div class="dscroll" id="dscroll">
   <div class="dhead${headBg(e).ink.startsWith('#f') ? ' dk' : ''}" style="background:${headBg(e).bg};color:${headBg(e).ink};--hk:${headBg(e).ink}">
     <div><h1 class="dname" style="font-family:${famCSS(e)}">${esc(e.name)}</h1><p class="dmeta">${cutLabel(e.st)} · by ${esc(e.designer || 'FFFonts')} · ${isMine ? 'made ' + fdate(e.created || Date.now()) + ' · ' : ''}${e.external ? (Object.keys(e.styles).length>2 ? Object.keys(e.styles).length+' styles' : Object.keys(e.styles).join(' & ')) : `version 1.000 · 6 weights · ${num(i.glyphCount)} glyphs`}</p></div>
-    <div class="dact"><button class="pill acc" id="dTryIt">${icon('type', 14)}Try it</button>${e.external ? '' : `<button class="pill" id="dCust">${icon('sliders', 14)}Customize</button>${isMine ? `<button class="pill" id="dEdit">${icon('pen', 14)}Edit letters</button>` : e.id === 'draft' ? `<button class="pill" id="dTry">${icon('save', 14)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill" id="dMine">${icon('pen', 14)}Start a similar font</button>`}<span class="dsep"></span><button class="pill ghost" id="dDl">${icon('download', 14)}Download .otf</button><button class="pill ghost" id="dPdf">${icon('file', 14)}PDF guide</button>${isMine ? `<button class="pill ghost" id="dDel">${icon('trash', 14)}Delete</button>` : ''}`}</div>
+    <div class="dact"><button class="pill acc" id="dTryIt">${icon('type', 14)}Try it</button>${e.external ? '' : `<button class="pill" id="dCust">${icon('sliders', 14)}Customize</button>${isMine ? `<button class="pill" id="dEdit">${icon('pen', 14)}Edit letters</button>` : e.id === 'draft' ? `<button class="pill" id="dTry">${icon('save', 14)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill" id="dMine">${icon('pen', 14)}Start a similar font</button>`}<span class="dsep"></span><button class="pill ghost" id="dDl">${icon('download', 14)}${downloadLabel(e)}</button><button class="pill ghost" id="dPdf">${icon('file', 14)}PDF guide</button>${isMine ? `<button class="pill ghost" id="dDel">${icon('trash', 14)}Delete</button>` : ''}`}</div>
   </div>
   <div class="dbody"><nav class="dnav" aria-label="Font sections">${sectionsList.map(([k, l], n) => `<button data-tab="${k}" aria-current="${n === 0}"><i>${String(n + 1).padStart(2, '0')}</i>${l}</button>`).join('')}</nav>
   <div class="dpanel" id="dpanel"></div></div></div>`;
@@ -2130,16 +2183,23 @@ function renderDetail(e) {
   showAll(e, sectionsList);
   paintCut($('#detailCut'),e);
   const test = $('#tArea'), custom = $('#cuArea');
-  if (e.st.base==='script') {
+  if (e.st.base==='script' && !e.external) {
     const example = $('.joinSample');
     const compare = () => {
       const cp = test.value.codePointAt(test.selectionStart);
       const ch = cp == null ? Array.from(test.value).pop() : String.fromCodePoint(cp);
-      if (/^\p{L}$/u.test(ch || '')) example.textContent = Array.from('bcniv',next=>ch+next).join(' ');
+      if (ch) {
+        const letter=ch.toLowerCase();
+        if (/^[a-z]$/.test(letter)) example.textContent=Array.from('bcniv',next=>letter+next).join(' ');
+      }
     };
     for (const event of ['select','click','keyup','input']) test.addEventListener(event, compare);
     $('#tCalt').closest('.tune').hidden = true;
     $('#tTrack').closest('.tune').hidden = true;
+  }
+  if (e.external) {
+    if (e.st.base==='script') $('#tTrack').closest('.tune').hidden=true;
+    else if (!hasBoth(e)) $('#tCalt').closest('.tune').hidden=true;
   }
   if (!e.external && e.st.base==='script') {
     $('#fKern').closest('.demo').hidden = true;
@@ -2207,11 +2267,11 @@ function showAll(e, sectionsList) {
     test: () => `<div class="tester">
       <div class="cutHeading">
         <div id="detailCut" class="segc bsel cutSwitch" role="group" aria-label="Letter style"><button data-cut="print">Print</button><button data-cut="script">Cursive</button></div>
-        <span>${st.base==='script' ? 'Select a letter to compare its five joins.' : 'Letters stay separate.'}</span>
+        <span>${st.base==='script' ? (e.external ? 'Original ballpoint script' : 'Select a lowercase letter to compare five joins.') : 'Print · Separate letters'}</span>
       </div>
       <div class="tctl">${[{ k: 'Size', ic: 'type', label: 'Size', min: 14, max: 160, step: 1, f: v => v + ' px', v: 64 }, { k: 'Track', ic: 'spacing', label: 'Tracking', min: -0.1, max: 0.4, step: 0.01, f: v => (+v).toFixed(2) + ' em', v: 0 }, { k: 'Lead', ic: 'menu', label: 'Leading', min: 0.8, max: 2, step: 0.05, f: v => (+v).toFixed(2), v: 1.2 }].map(t => tuneCtl(t, t.v, 't' + t.k, 't' + t.k + 'V', t.v, false)).join('')}
         <div class="tune"><span class="tlb">${icon('sparkle', 15)}<span>Features</span></span><div class="tsw"><label class="chipt"><input type="checkbox" id="tCalt" checked><span>Alternates</span></label><label class="chipt"><input type="checkbox" id="tKern" checked><span>Kerning</span></label></div></div></div>
-      ${st.base==='script' ? `<div class="joinSample" style="font-family:${fam}">ab ac an ai av</div>` : ''}
+      ${!e.external && st.base==='script' ? `<div class="joinSample" style="font-family:${fam}">ab ac an ai av</div>` : ''}
       <textarea class="tarea" id="tArea" spellcheck="false" aria-label="Test text" style="font-family:${fam}">${esc(e.desc && isMine ? e.name + '\n' + e.desc : e.name + '\n' + (preset ? preset.line : 'I love writing letters to Grandma.'))}</textarea>
       <div class="water">${[14, 18, 24, 32, 48, 72].map(s => `<div><span>${s} px</span><p style="font-family:${fam};font-size:${s}px">A short sentence to see ${esc(e.name)} at this size.</p></div>`).join('')}</div></div>`,
     weights: () => `<p class="lede">Six weights from the same hand, Thin to Black. Each is its own .otf, so apps group them as one family.</p>
@@ -2487,7 +2547,7 @@ function renderRail() {
   } else {
     const e = curEntry();
     h += `<button class="rb" data-r="open" data-tip="${esc(entryName(e))}" aria-label="${esc(entryName(e))}"><span class="rtile" style="background:${patOf(e.id, e.color)};color:${INK[e.id] || 'var(--ink)'};font-family:${famCSS(e)}">Aa</span></button>`;
-    h += btn('style', 'sliders', 'Style', RTAB === 'style') + btn('w', 'weight', e.external ? 'Styles' : 'Weights', RTAB === 'w') + btn('info', 'info', 'Info', RTAB === 'info') + '<span class="rsep"></span>' + (e.external ? '' : btn('otf','download','Download .otf')) + btn('det', 'upright', 'Details page');
+    h += btn('style', 'sliders', 'Style', RTAB === 'style') + btn('w', 'weight', e.external ? 'Styles' : 'Weights', RTAB === 'w') + btn('info', 'info', 'Info', RTAB === 'info') + '<span class="rsep"></span>' + (e.external ? '' : btn('otf','download',downloadLabel(e))) + btn('det', 'upright', 'Details page');
   }
   R.innerHTML = h;
 }
@@ -2628,7 +2688,7 @@ async function init() {
   await Promise.all([resolveSmooth(),resolveBallpointe(),resolveLoose()]);
   for (const p of PRESETS) FONTS.set(p.id, { ...p, kind: 'preset', st: presetStyle(p) });
   const d = lsGet('tulisku.draft.v1');
-  if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = normalizeCut(d.base); S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }
+  if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = normalizeCut(d.base); S.both=d.both===true; S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }
   storeP.then(() => {
     if (S.editingId && !MINE.some(r => r.id === S.editingId)) S.editingId = null;
     syncDraftStatus(); renderSteps();

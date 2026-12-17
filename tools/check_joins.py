@@ -1,5 +1,4 @@
-"""Validate contextual forms in web cuts and exported Cursive OTFs (fontTools, uharfbuzz)."""
-from pathlib import Path
+"""Validate contextual forms in exported Cursive OTFs (fontTools, uharfbuzz)."""
 from io import BytesIO
 import sys
 import uharfbuzz as hb
@@ -29,7 +28,10 @@ def check(path):
 
     for cp in f.getBestCmap():
         ch = chr(cp)
-        if ch.isspace():
+        if not ch.islower():
+            assert shape(ch+"b")[0] == shape(ch)[0], (path,ch,"pen lift")
+            continue
+        if not ch.isascii():
             continue
         forms = [shape(ch+after)[0] for after in 'bcniv']
         assert len(set(forms)) == 5, (path, ch, forms)
@@ -41,5 +43,7 @@ def check(path):
 
 
 if __name__ == '__main__':
-    for p in sys.argv[1:] or [*Path('previews/cuts').glob('joined-*'),*Path('local-fonts').glob('joined-*')]:
+    if not sys.argv[1:]:
+        sys.exit('Pass one or more exported Cursive OTF paths.')
+    for p in sys.argv[1:]:
         check(p)
