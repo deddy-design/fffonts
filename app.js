@@ -636,7 +636,7 @@ const genFX = (() => {
     ctx.clearRect(0, 0, W, H);
     const keep = []; ctx.fillStyle = '#ff5a1f';
     for (const k of act) { if (exp[k] <= now) { on[k] = 0; continue; } keep.push(k); ctx.fillRect(ox + (k % cols) * S, oy + (k / cols | 0) * S, S, S); }
-    act = keep; ctx.fillStyle = '#fff'; ctx.font = '600 9.6px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    act = keep; ctx.fillStyle = '#fff'; ctx.font = '500 9.6px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const k of act) { if (now >= nxt[k]) { gl[k] = Math.random() * POOL.length | 0; nxt[k] = now + 60 + Math.random() * 60; } ctx.fillText(POOL[gl[k]], ox + (k % cols) * S + S / 2, oy + (k / cols | 0) * S + S / 2 + 1); }
     $$('#gGlyphs i').forEach(t => { if (Math.random() < (done ? 0 : .18)) { t.classList.toggle('lit', Math.random() < .45); t.firstChild.textContent = POOL[Math.random() * POOL.length | 0]; } });
     if (done && !act.length && tick > 26) stop();
@@ -751,7 +751,7 @@ function drawPhoto() {
   const cv = $('#phCanvas'), { W, H } = PH; cv.width = W; cv.height = H; const x = cv.getContext('2d');
   x.drawImage(PH.src, 0, 0);
   const labs = phLabels(), lw = Math.max(2, W / 400), fs = Math.max(14, W / 45);
-  x.font = `700 ${fs}px sans-serif`;
+  x.font = `500 ${fs}px system-ui`;
   PH.boxes.forEach((b, i) => {
     const c = labs[i]; x.strokeStyle = c ? '#1f3fd1' : 'rgba(120,120,120,.8)'; x.lineWidth = lw; x.setLineDash(c ? [] : [6, 6]);
     x.strokeRect(b.x0 - 4, b.y0 - 4, b.x1 - b.x0 + 8, b.y1 - b.y0 + 8);
@@ -2249,7 +2249,7 @@ function renderRail() {
 /* ================= home hover: a glitchy ASCII trail that lights the background grid ================= */
 (() => {
   const CONFIG = { cellSize: gridCell, color: '#ff5a1f', glyphColor: '#fff', radius: 1.7, radiusMax: 2.6, minLife: 180, maxLife: 650,
-    scrambleMin: 60, scrambleMax: 120, edgeProbability: 0.45, font: '600 9.6px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace' };
+    scrambleMin: 60, scrambleMax: 120, edgeProbability: 0.45, font: '500 9.6px "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace' };
   const POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;.,_-#@[]><\/=+*?!';
   const cv = $('#trail'), frame = $('#frame'); if (!cv || !frame) return;
   const ctx = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
