@@ -1,6 +1,6 @@
 // The existing font engine and Hershey tables attach their exports to window.
 self.window = self;
-importScripts('opentype.min.js', 'hershey.js', 'engine.js');
+importScripts('opentype.min.js', 'hershey.js', 'engine.js?v=sets1');
 self.onmessage = ({ data: { style, samples, full, weightOnly } }) => {
   const res = TK.build(samples, style, { preview: !full });
   const otf = TK.toOTF(res, style);

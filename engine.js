@@ -1034,10 +1034,6 @@ function build(samples, st, opt = {}) {
     P('÷', [strokeOp([[[-r * 1.2, c], [r * 1.2, c]], [[0, c + r * 0.95]], [[0, c - r * 0.95]]], pen)]);
     P('±', [strokeOp([[[-r * 1.2, c + 40], [r * 1.2, c + 40]], [[0, c - r + 40], [0, c + r + 40]], [[-r * 1.2, c - r - 40], [r * 1.2, c - r - 40]]], pen)]); }
 
-  // alternates for lowercase (contextual variety)
-  const altN = st.alts ? 2 : 0;
-  for (let a = 1; a <= altN; a++) for (const ch of 'abcdefghijklmnopqrstuvwxyz') make(ch + '.alt' + a, baseRecipe(ch, a), { uni: [], ch, alt: a });
-
   /* spacing */
   const BAND = 20, YLO = -500, NB = 90;
   function profile(polys) {
@@ -1099,8 +1095,15 @@ function build(samples, st, opt = {}) {
 
   /* assemble font */
   const order = ['space', ...ASCII, ...Object.keys(glyphs).filter(n => !ASCII.includes(n) && !n.includes('.alt')).sort((p, q) => (glyphs[p].uni[0] || 1e6) - (glyphs[q].uni[0] || 1e6))];
-  for (let a = 1; a <= altN; a++) for (const ch of 'abcdefghijklmnopqrstuvwxyz') if (glyphs[ch + '.alt' + a]) order.push(ch + '.alt' + a);
   const names = order.filter(n => n === 'space' || glyphs[n]);
+  // Keep only a reference to the master until encoding, so workers don't
+  // transfer five copies of every outline and spacing profile to the editor.
+  const masters = names.filter(n => glyphs[n]?.uni.length);
+  for (let alt = 1; alt <= 4; alt++) for (const base of masters) {
+    const name = base + '.alt' + alt;
+    glyphs[name] = { base, alt, uni: [], ch: glyphs[base].ch };
+    names.push(name);
+  }
   const gid = {}; names.forEach((n, i) => gid[n] = i + 1);
   const meta = {
     family: (st.family || 'FFFonts').replace(/[^\p{L}\p{N} \-]/gu, '').trim() || 'FFFonts',
@@ -1108,7 +1111,7 @@ function build(samples, st, opt = {}) {
   };
   const res = {
     glyphs, names, gid, kern, meta, space, time: 0,
-    info: { upm: UPM, cap: CAP, xH: st.xH, asc: st.asc, desc: st.desc, pen, slant: st.slant, width: st.width, base: st.base, glyphCount: names.length + 1, kernPairs: kern.length, alternates: altN ? 26 * altN : 0, fromSamples: Object.keys(SMP).filter(c => !SMP[c].derived).length, sampleChars: Object.keys(SMP).filter(c => !SMP[c].derived).join(''), derivedChars: Object.keys(SMP).filter(c => SMP[c].derived).join(''), hand: st.hand || null },
+    info: { upm: UPM, cap: CAP, xH: st.xH, asc: st.asc, desc: st.desc, pen, slant: st.slant, width: st.width, base: st.base, glyphCount: names.length + 1, kernPairs: kern.length, alternates: masters.length * 4, fromSamples: Object.keys(SMP).filter(c => !SMP[c].derived).length, sampleChars: Object.keys(SMP).filter(c => !SMP[c].derived).join(''), derivedChars: Object.keys(SMP).filter(c => SMP[c].derived).join(''), hand: st.hand || null },
   };
   res.time = Date.now() - t0;
   return res;
@@ -1155,11 +1158,19 @@ function classDef(map) { // gid->class (>0)
   for (const [g, c] of e) { const l = rg[rg.length - 1]; if (l && l[1] === g - 1 && l[2] === c) l[1] = g; else rg.push([g, g, c]); }
   const w = bw(); w.u16(2); w.u16(rg.length); rg.forEach(r => { w.u16(r[0]); w.u16(r[1]); w.u16(r[2]); }); return w.out();
 }
-function layoutTable(feature, lookups) {
-  // lookups: [{type, subs:[Uint8Array]}]; feature uses lookup 0
-  const w = bw();
-  const scriptList = (() => { const s = bw(); s.u16(2); s.tag('DFLT'); s.u16(14); s.tag('latn'); s.u16(26); for (let i = 0; i < 2; i++) { s.u16(4); s.u16(0); s.u16(0); s.u16(0xFFFF); s.u16(1); s.u16(0); } return s.out(); })();
-  const featList = (() => { const s = bw(); s.u16(1); s.tag(feature); s.u16(8); s.u16(0); s.u16(1); s.u16(0); return s.out(); })();
+function layoutTable(features, lookups) {
+  const w = bw(), tags = Object.keys(features).sort();
+  const scripts = bw(), feats = bw();
+  scripts.u16(2); scripts.tag('DFLT'); scripts.u16(14);
+  scripts.tag('latn'); scripts.u16(14 + 10 + 2*tags.length);
+  for (let i = 0; i < 2; i++) {
+    scripts.u16(4); scripts.u16(0); scripts.u16(0); scripts.u16(0xffff);
+    scripts.u16(tags.length); tags.forEach((_, j) => scripts.u16(j));
+  }
+  feats.u16(tags.length);
+  tags.forEach((tag, i) => { feats.tag(tag); feats.u16(2 + 6*tags.length + 6*i); });
+  for (const tag of tags) { feats.u16(0); feats.u16(1); feats.u16(features[tag]); }
+  const scriptList = scripts.out(), featList = feats.out();
   const lookupList = (() => {
     const tabs = lookups.map(L => { const s = bw(); s.u16(L.type); s.u16(0); s.u16(L.subs.length); let off = 6 + 2 * L.subs.length; L.subs.forEach(sb => { s.u16(off); off += sb.length; }); L.subs.forEach(sb => s.bytes(sb)); return s.out(); });
     const s = bw(); s.u16(tabs.length); let off = 2 + 2 * tabs.length; tabs.forEach(t => { s.u16(off); off += t.length; }); tabs.forEach(t => s.bytes(t)); return s.out();
@@ -1171,7 +1182,7 @@ function buildGPOS(res) {
   const { kern, gid, glyphs } = res; if (!kern.length) return null;
   const firsts = [...new Set(kern.map(k => k[0]))], seconds = [...new Set(kern.map(k => k[1]))];
   const c1 = {}, c2 = {}; firsts.forEach((c, i) => c1[c] = i + 1); seconds.forEach((c, i) => c2[c] = i + 1);
-  const keyOf = n => { if (n.includes('.alt')) return n.split('.')[0]; const g = glyphs[n]; if (!g || !g.ch) return n; const b = g.ch.normalize('NFD')[0]; return b; };
+  const keyOf = n => { if (glyphs[n]?.base) n = glyphs[n].base; const g = glyphs[n]; if (!g || !g.ch) return n; const b = g.ch.normalize('NFD')[0]; return b; };
   const m1 = {}, m2 = {};
   for (const n of res.names) { if (n === 'space') continue; const k = keyOf(n); if (c1[k]) m1[gid[n]] = c1[k]; if (c2[k]) m2[gid[n]] = c2[k]; }
   const n1 = firsts.length + 1, n2 = seconds.length + 1; const val = new Int16Array(n1 * n2);
@@ -1180,16 +1191,46 @@ function buildGPOS(res) {
   const w = bw(); const hdr = 16, recs = n1 * n2 * 2;
   w.u16(2); w.u16(hdr + recs); w.u16(4); w.u16(0); w.u16(hdr + recs + cov.length); w.u16(hdr + recs + cov.length + cd1.length); w.u16(n1); w.u16(n2);
   for (let i = 0; i < val.length; i++) w.i16(val[i]); w.bytes(cov); w.bytes(cd1); w.bytes(cd2);
-  return layoutTable('kern', [{ type: 2, subs: [w.out()] }]);
+  return layoutTable({kern:0}, [{ type: 2, subs: [w.out()] }]);
 }
-function buildGSUB(res) {
-  const { gid } = res; const L = [...'abcdefghijklmnopqrstuvwxyz'].filter(c => gid[c] && gid[c + '.alt1'] && gid[c + '.alt2']);
-  if (!L.length) return null;
-  const def = L.map(c => gid[c]), a1 = L.map(c => gid[c + '.alt1']), a2 = L.map(c => gid[c + '.alt2']);
-  const ord = def.map((g, i) => i).sort((p, q) => def[p] - def[q]);
-  const single = subs => { const cv = coverage(ord.map(i => def[i])); const w = bw(); w.u16(2); w.u16(6 + 2 * L.length); w.u16(L.length); ord.forEach(i => w.u16(subs[i])); w.bytes(cv); return w.out(); };
-  const chain = (backGids, lookupIndex) => { const cb = coverage([...backGids].sort((a, b) => a - b)), ci = coverage(ord.map(i => def[i])); const w = bw(); w.u16(3); w.u16(1); w.u16(18); w.u16(1); w.u16(18 + cb.length); w.u16(0); w.u16(1); w.u16(0); w.u16(lookupIndex); w.bytes(cb); w.bytes(ci); return w.out(); };
-  return layoutTable('calt', [{ type: 6, subs: [chain(a1, 2), chain(def, 1)] }, { type: 1, subs: [single(a1)] }, { type: 1, subs: [single(a2)] }]);
+function buildGSUB({gid, names, glyphs}, auto) {
+  const keys = names.filter(n => glyphs[n]?.uni.length);
+  const base = coverage(keys.map(n => gid[n]));
+  const features = {}, lookups = [], chains = [];
+  // Fixed sets run before contextual substitutions. Only original glyphs
+  // match the cycle, so choosing a set also works with calt left enabled.
+  for (let i = 0; i < 4; i++) {
+    const w = bw(), sub = keys.map(n => gid[n+'.alt'+(i+1)]);
+    w.u16(2); w.u16(6 + sub.length*2); w.u16(sub.length);
+    sub.forEach(g => w.u16(g)); w.bytes(base);
+    features['ss0'+(i+1)] = i;
+    lookups.push({type:1, subs:[w.out()]});
+    const back = i ? coverage(keys.map(n => gid[n+'.alt'+i])) : base;
+    const c = bw();
+    for (const value of [3,1,18,1,18+back.length,0,1,0,i]) c.u16(value);
+    c.bytes(back); c.bytes(base); chains.push(c.out());
+  }
+  if (auto) {
+    features.calt = lookups.length;
+    lookups.push({type:6, subs:chains});
+  }
+  return layoutTable(features, lookups);
+}
+
+// Warp the whole outline continuously, keeping counters, texture and joins.
+// Four combinations of shoulder height and lean, with a stable character phase.
+function variantContours(g, alt) {
+  const [left, bottom, right, top] = g.bbox;
+  const width = Math.max(1,right-left), height = Math.max(1,top-bottom);
+  const lean = alt%2 ? 1 : -1, lift = alt===2 || alt===3 ? 1 : -1;
+  const phase = g.ch.codePointAt(0)*2.4 + alt*1.7;
+  return g.polys.map(poly => poly.map(([x,y]) => {
+    const u = (x-left)/width, v = (y-bottom)/height;
+    const t = g.entry || g.exit ? Math.sin(Math.PI*clamp(x/Math.max(g.adv,1),0,1)) : 1;
+    const dx = lean*.083*(v-.45) + lift*.038*Math.sin(Math.PI*v) + .021*Math.sin(phase+6*v+2*u);
+    const dy = lift*.065*v + lean*.064*(u-.5) + .031*Math.sin(phase+5*u+v);
+    return [x+t*Math.min(width,height*1.4)*dx, y+t*Math.min(height,width*2)*dy];
+  }));
 }
 function checksum(u8) { let s = 0; const n = Math.ceil(u8.length / 4) * 4; for (let i = 0; i < n; i += 4) s = (s + (((u8[i] || 0) << 24) | ((u8[i + 1] || 0) << 16) | ((u8[i + 2] || 0) << 8) | (u8[i + 3] || 0))) >>> 0; return s; }
 function sfnt(buf, add, patch) {
@@ -1212,9 +1253,14 @@ function toOTF(res, st) {
   let yMax = CAP, yMin = st.desc;
   for (const n of names) {
     if (n === 'space') { gl.push(new ot.Glyph({ name: 'space', unicode: 32, unicodes: [32, 160], advanceWidth: res.space, path: new ot.Path() })); continue; }
-    const g = glyphs[n]; yMax = Math.max(yMax, g.bbox[3]); yMin = Math.min(yMin, g.bbox[1]);
-    const o = { name: aglName(n), advanceWidth: g.adv, path: polysToPath(g.polys) };
-    if (g.uni.length) { o.unicode = g.uni[0]; o.unicodes = g.uni.slice(); }
+    const {base, alt} = glyphs[n], g = glyphs[base || n];
+    const polys = base ? variantContours(g, alt) : g.polys;
+    for (const poly of polys) for (const [,y] of poly) {
+      yMax = Math.max(yMax,y); yMin = Math.min(yMin,y);
+    }
+    const name = base ? aglName(base)+'.alt'+alt : aglName(n);
+    const o = { name, advanceWidth: g.adv, path: polysToPath(polys) };
+    if (!base && g.uni.length) { o.unicode = g.uni[0]; o.unicodes = g.uni.slice(); }
     gl.push(new ot.Glyph(o));
   }
   const W = st.weight || { name: 'Regular', cls: 400 }, ribbi = W.name === 'Regular' || W.name === 'Bold';
@@ -1225,7 +1271,7 @@ function toOTF(res, st) {
   f.names.fullName = { en: meta.family + ' ' + W.name };
   if (!ribbi) { f.names.preferredFamily = { en: meta.family }; f.names.preferredSubfamily = { en: W.name }; }
   const raw = f.toArrayBuffer();
-  const gpos = buildGPOS(res), gsub = buildGSUB(res);
+  const gpos = buildGPOS(res), gsub = buildGSUB(res, st.alts !== false);
   const out = sfnt(raw, { GPOS: gpos, GSUB: gsub }, tabs => {
     const os2 = new DataView(tabs['OS/2'].buffer, tabs['OS/2'].byteOffset), hh = new DataView(tabs.hhea.buffer, tabs.hhea.byteOffset);
     os2.setUint16(4, W.cls); os2.setUint16(8, 0); // usWeightClass, fsType installable

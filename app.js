@@ -126,7 +126,7 @@ async function compileEntry(e, full, weightOnly = false) {
     try {
       const samples = await Promise.all((e.samples || []).map(async sample =>
         ({ ...sample, img: await createImageBitmap(sample.img) })));
-      worker = new Worker('preset-worker.js');
+      worker = new Worker('preset-worker.js?v=sets1');
       return await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = worker.onmessageerror = reject;
@@ -581,6 +581,7 @@ function hasDraft() { return !!(S.dname || Object.keys(S.samples).length || Obje
 function newFont(message = 'Start a new font and discard the current draft? Fonts in Saved will stay there.') {
   if (hasDraft() && !confirm(message)) return false;
   SEEN = false; ACTIVE = null;
+  draft.previewSet = 0;
   S.dname = ''; S.samples = {}; S.over = {}; S.editingId = null;
   S.rows = { up: ['H', 'O', 'A'], low: ['n', 'o', 'a'], dig: [] };
   S.base = 'print'; S.pen = 'pulpen'; S.nib = 'round'; S.ink = 'smooth'; S.alts = true;
@@ -1167,11 +1168,70 @@ function renderFan() {
   if (fanFirst && cards.some(c => c.e.family)) { fanFirst = false; setTimeout(() => fan.classList.remove('anim'), 1600); }
 }
 $('#fan').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; openingBookId = b.dataset.f; openDetail(b.dataset.f); });
+// Book covers keep their small original fonts. Load the expanded specimen
+// only when the tester or editor actually needs that cut.
+const setFaces = new Map();
+function setFamily(e, style = Object.keys(e.styles || {})[0]) {
+  if (!e.external) return famCSS(e);
+  const family = e.styles[style].family;
+  if (!setFaces.has(family)) {
+    const cut = style.toLowerCase().replaceAll(' ', '-');
+    const file = e.id === 'smooth' ? 'previews/sets/smooth.woff2'
+      : e.id === 'loose' ? 'previews/loose/sets/loose-'+cut+'.woff2'
+      : 'local-fonts/sets/belmonte-'+cut+'.woff2';
+    const face = new FontFace(family+'-Sets', 'url("'+file+'")');
+    document.fonts.add(face);
+    setFaces.set(family,face);
+    face.load().catch(() => {
+      document.fonts.delete(face);
+      setFaces.delete(family);
+      toast('Character sets could not load. Reopen this font to retry.');
+    });
+  }
+  return '"'+setFaces.get(family).family+'", "'+family+'", var(--ui)';
+}
+function setFeatures(n) {
+  if (!n) return '"calt" 1';
+  return n === 1 ? '"calt" 0' : '"calt" 0, "ss0'+(n-1)+'" 1';
+}
+function currentSet(e) {
+  return e.previewSet || (e.st?.alts === false ? 1 : 0);
+}
+function mountSets(e) {
+  const group = $('#sets'), test = $('#tArea');
+  const buttons = $$('[data-set]',group);
+  function apply(n) {
+    e.previewSet = n;
+    for (const b of buttons) b.setAttribute('aria-pressed', +b.dataset.set === n);
+    for (const el of $$('#ds-test textarea, #ds-test .water p')) el.style.fontFeatureSettings = setFeatures(n);
+    if (curEntry() === e) paintPreviewSet(e);
+  }
+  function compare() {
+    const code = test.value.codePointAt(test.selectionStart);
+    const ch = code == null ? Array.from(test.value).pop() : String.fromCodePoint(code);
+    if (!ch?.trim()) return;
+    for (const b of $$('span',group)) b.textContent = ch;
+  }
+  for (const b of buttons) {
+    b.hidden = e.st?.alts === false && b.dataset.set === '0';
+    b.onclick = () => apply(+b.dataset.set);
+  }
+  for (const event of ['click','keyup','select','input']) test.addEventListener(event,compare);
+  for (const el of $$('#ds-test textarea, #ds-test .water p, #sets span')) el.style.fontFamily = setFamily(e);
+  apply(currentSet(e));
+}
+function paintPreviewSet(e) {
+  const picker = $('#tbSet');
+  picker.options[0].disabled = e.st?.alts === false;
+  picker.value = currentSet(e);
+  $('#pvText').style.fontFeatureSettings = setFeatures(currentSet(e));
+}
 let SIZE = 64;
 let lastFam = '';
 function renderPreview() {
   const e = curEntry(), isD = CUR === 'draft', pv = $('#pvText');
-  pv.style.fontFamily = famCSS(e);
+  pv.style.fontFamily = $('#stage').dataset.mode === 'preview' ? setFamily(e) : famCSS(e);
+  paintPreviewSet(e);
   if (e.family && e.family !== lastFam && !(isD && lastFam.includes('draft'))) { pv.classList.remove('swap'); void pv.offsetWidth; pv.classList.add('swap'); }
   lastFam = e.family || '';
   $('#tbName').textContent = entryName(e);
@@ -1181,7 +1241,11 @@ function renderPreview() {
 }
 function setSize(v) { SIZE = Math.max(20, Math.min(160, v)); $('#pvText').style.setProperty('--pvs', SIZE + 'px'); $('#szVal').textContent = SIZE + ' px'; $('#szDown').disabled = SIZE === 20; $('#szUp').disabled = SIZE === 160; }
 $('#szDown').addEventListener('click', () => setSize(SIZE - 8)); $('#szUp').addEventListener('click', () => setSize(SIZE + 8));
-$('#tbCalt').addEventListener('click', e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); $('#pvText').style.fontFeatureSettings = on ? '"calt" 1' : '"calt" 0'; });
+$('#tbSet').addEventListener('change', ev => {
+  const e = curEntry();
+  e.previewSet = +ev.target.value;
+  paintPreviewSet(e);
+});
 $('#tbKern').addEventListener('click', e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); $('#pvText').style.fontKerning = on ? 'normal' : 'none'; });
 $('#tbDetail').addEventListener('click', () => openDetail(CUR));
 $('#rDet').addEventListener('click', () => openDetail(CUR));
@@ -1243,7 +1307,7 @@ function renderGuide() {
     <div><div class="sh" style="margin-bottom:10px">What you get</div><div class="gl">
       ${g('grid', 'A full character set', 'Letters, numbers, punctuation and accents')}
       ${g('kern', 'Spacing and kerning', 'Measured from your letter shapes')}
-      ${g('shuffle', 'Natural variation', 'Optional alternates for repeated letters')}
+      ${g('shuffle', 'Natural variation', 'Five forms for each character')}
       ${g('weight', 'Six weights', 'Thin to Black, one .otf each or a zip')}</div></div>
     <div class="tips"><b>Tips</b><p>Use the same pen for every letter.</p><p>Sit each letter on the line.</p><p>Letters on paper? Use a photo from the tray.</p></div>
     <p class="pdesc">Choose a cover to explore a font, or select its name in Fonts to test your own text.</p>
@@ -1321,7 +1385,7 @@ addEventListener('blur', endSlide);
 $('#tgrid').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; S.over[k] = +e.target.value; $('#tv-' + k).textContent = TUNE.find(x => x.k === k).f(+e.target.value); livePreview(); saveDraftSoon(); scheduleRebuild(SLIDING ? 450 : 180); });
 function paintBase() { $$('.bsel [data-base]').forEach(b => b.setAttribute('aria-pressed', b.dataset.base === S.base)); }
 $$('.bsel').forEach(g => g.addEventListener('click', ev => { const b = ev.target.closest('[data-base]'); if (!b || b.disabled || S.base === b.dataset.base) return; S.base = b.dataset.base; paintBase(); changed(); renderRight(); }));
-$('#altsBtn').addEventListener('click', () => { S.alts = !S.alts; changed(); renderRight(); });
+$('#altsBtn').addEventListener('click', () => { S.alts = !S.alts; draft.previewSet = 0; changed(); renderRight(); });
 $('#resetTune').addEventListener('click', () => { S.over = {}; changed(); });
 /* mobile panels */
 const isNarrow = () => matchMedia('(max-width:1000px)').matches;
@@ -1483,6 +1547,7 @@ async function editFont(id) {
   for (const ch of [...UP, ...LOW, ...DIG]) if (S.samples[ch]) S.rows[rowOf(ch)].push(ch);
   for (const c of ['H', 'O', 'A']) if (S.rows.up.length < 3 && !S.rows.up.includes(c)) S.rows.up.push(c);
   for (const c of ['n', 'o', 'a']) if (S.rows.low.length < 3 && !S.rows.low.includes(c)) S.rows.low.push(c);
+  draft.previewSet = 0;
   S.base = rec.base || 'print'; S.over = { ...(rec.over || {}) }; S.alts = rec.alts !== false; S.nib = rec.nib || 'round'; S.ink = rec.ink || 'smooth'; renderPens(); S.editingId = id; undo.length = 0; $('#undoBtn').disabled = true;
   draft.family = null; closeAll(); enterWrite(); changed(); return true;
 }
@@ -1830,6 +1895,7 @@ function makeMyVersion(e) {
   closeDetail();
   S.base = e.st.join === 'semi' ? 'semi' : e.st.base;
   S.over = { wobble: e.st.wobble, texture: e.st.texture, width: e.st.width };
+  draft.previewSet = 0;
   S.nib = e.st.nib || 'round'; S.ink = 'smooth'; S.alts = true;
   S.pen = e.st.pen > 95 ? 'spidol' : e.st.pen < 45 ? 'pensil' : 'pulpen';
   renderPens(); changed(); enterWrite();
@@ -1873,10 +1939,8 @@ function renderDetail(e) {
   $$('.dnav [data-tab]').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
   showAll(e, sectionsList);
   const test = $('#tArea'), custom = $('#cuArea');
-  if (!e.external && !i.alternates) {
-    $('#tCalt').closest('label').hidden = true;
-    $('#fCalt').closest('.demo').hidden = true;
-  }
+  mountSets(e);
+  if (!e.external && e.st.alts === false) $('#fCalt').closest('.demo').hidden = true;
   let customEdited = false;
   if (custom) {
     test.addEventListener('input', () => { if (!customEdited) custom.value = test.value; });
@@ -1893,8 +1957,8 @@ function renderDetail(e) {
       const selected = event.target.closest('button');
       if (!selected) return;
       for (const btn of chooser.children) btn.setAttribute('aria-pressed', btn === selected);
-      const family = e.styles[selected.textContent].family;
-      for (const el of $$('#ds-test textarea, #ds-test .water p')) el.style.fontFamily = family;
+      const family = setFamily(e,selected.textContent);
+      for (const el of $$('#ds-test textarea, #ds-test .water p, #sets span')) el.style.fontFamily = family;
     };
   }
   const scroll = $('#dscroll'), nav = $('.dnav'), sections = $$('.dsec'), tabs = $$('[data-tab]', nav);
@@ -1934,7 +1998,12 @@ function showAll(e, sectionsList) {
   const H = {
     test: () => `<div class="tester">
       <div class="tctl">${[{ k: 'Size', ic: 'type', label: 'Size', min: 14, max: 160, step: 1, f: v => v + ' px', v: 64 }, { k: 'Track', ic: 'spacing', label: 'Tracking', min: -0.1, max: 0.4, step: 0.01, f: v => (+v).toFixed(2) + ' em', v: 0 }, { k: 'Lead', ic: 'menu', label: 'Leading', min: 0.8, max: 2, step: 0.05, f: v => (+v).toFixed(2), v: 1.2 }].map(t => tuneCtl(t, t.v, 't' + t.k, 't' + t.k + 'V', t.v, false)).join('')}
-        <div class="tune"><span class="tlb">${icon('sparkle', 15)}<span>Features</span></span><div class="tsw"><label class="chipt"><input type="checkbox" id="tCalt" checked><span>Alternates</span></label><label class="chipt"><input type="checkbox" id="tKern" checked><span>Kerning</span></label></div></div></div>
+        <div class="tune"><span class="tlb">${icon('sparkle', 15)}<span>Features</span></span><div class="tsw"><label class="chipt"><input type="checkbox" id="tKern" checked><span>Kerning</span></label></div></div></div>
+      <div class="setHead">Character sets <small>Select a character in the text to compare its five forms.</small></div>
+      <div id="sets" role="group" aria-label="Character sets">
+        <button data-set="0" type="button">${icon('shuffle',18)}Auto</button>
+        ${[1,2,3,4,5].map(n => `<button type="button" aria-label="Set ${n}" data-set="${n}"><span aria-hidden="true" style="font-feature-settings:${esc(setFeatures(n))}">a</span>Set ${n}</button>`).join('')}
+      </div>
       <textarea class="tarea" id="tArea" spellcheck="false" aria-label="Test text" style="font-family:${fam}">${esc(e.desc && isMine ? e.name + '\n' + e.desc : e.name + '\n' + (preset ? preset.line : 'I love writing letters to Grandma.'))}</textarea>
       <div class="water">${[14, 18, 24, 32, 48, 72].map(s => `<div><span>${s} px</span><p style="font-family:${fam};font-size:${s}px">A short sentence to see ${esc(e.name)} at this size.</p></div>`).join('')}</div></div>`,
     weights: () => `<p class="lede">Six weights from the same hand, Thin to Black. Each is its own .otf, so apps group them as one family.</p>
@@ -1947,19 +2016,19 @@ The quick brown fox jumps over the lazy dog.
 AaBbCcDdEe 0123456789</textarea></div></div>`,
     lockup: Lockup.markup,
     mockups: () => `<div class="mkgrid2">${Mockups.markup()}</div>`,
-    glyphs: () => `<p class="lede">${num(i.glyphCount)} glyphs, including ${i.alternates} alternates for lowercase letters. ${i.fromSamples ? `Written by hand: <b style="color:var(--ink)">${esc(i.sampleChars)}</b>.` : ''} Pick a character to see its measurements.</p>
+    glyphs: () => `<p class="lede">${num(i.glyphCount)} glyphs, including ${i.alternates} alternates across five sets. ${i.fromSamples ? `Written by hand: <b style="color:var(--ink)">${esc(i.sampleChars)}</b>.` : ''} Pick a character to see its measurements.</p>
       <div class="gwrap"><div>${glyphGroups(r).map(([t, a]) => `<div class="gsub">${t}</div><div class="ggrid">${a.map(c => `<button data-g="${esc(c)}" tabindex="-1" aria-pressed="false" style="font-family:${fam}" aria-label="Character ${esc(c)}">${esc(c)}</button>`).join('')}</div>`).join('')}</div><aside class="insp" id="inspector"><button class="lnk" id="glyphDetails" aria-controls="insp" aria-expanded="false">Show all measurements</button><div id="insp" aria-live="polite"></div></aside></div>`,
     metrics: () => `<p class="lede">All values in font units. One em is 1,000 units, so at 100 px one unit is 0.1 px.</p><div class="metric" id="metric"></div>
       <div class="two" style="margin-top:18px"><div><div class="big-fig acc">${Math.round(st.xH / TK.CAP * 100)}%</div><p class="muted">lowercase height compared with capitals (x-height ${num(st.xH)} : cap height ${num(TK.CAP)})</p></div><div><div class="big-fig">${Math.round(st.pen)} units</div><p class="muted">average stroke weight, ${(st.pen / 10).toFixed(1)}% of the em</p></div></div>`,
     features: () => `<div class="two">
-      <div class="demo"><div class="hd"><b>Contextual alternates (calt)</b><label class="small"><input type="checkbox" id="fCalt" checked> on</label></div><div class="txt" id="fCaltT" style="font-family:${fam}">aaaa eeee nnnn</div><p class="small muted">Each lowercase letter has 3 versions. Repeated letters switch versions automatically, so writing looks natural. On by default in browsers, Word, Canva, Figma and Adobe apps.</p></div>
+      <div class="demo"><div class="hd"><b>Contextual alternates (calt)</b><label class="small"><input type="checkbox" id="fCalt" checked> on</label></div><div class="txt" id="fCaltT" style="font-family:${fam}">aaaaa BBBBB 33333</div><p class="small muted">Auto cycles through five forms. For a fixed set, disable contextual alternates. Use the original for Set 1 or enable ss01 through ss04 for Sets 2–5.</p></div>
       <div class="demo"><div class="hd"><b>Kerning (kern)</b><label class="small"><input type="checkbox" id="fKern" checked> on</label></div><div class="txt" id="fKernT" style="font-family:${fam}">AVATAR Tofu Ya</div><p class="small muted">${num(i.kernPairs)} letter pairs are tightened or loosened automatically, based on their shapes.</p></div></div>`,
     languages: () => `<div class="two"><div class="bars">${TK.charsets(r).map(s => `<div class="bar"><b><span>${s.name}</span><span>${s.n} of ${s.of}</span></b><i><s style="width:${(s.n / s.of * 100).toFixed(1)}%"></s></i></div>`).join('')}</div>
       <div><p>The character set covers these languages:</p><div class="langs">${LANGS.map(l => `<span>${l}</span>`).join('')}</div></div></div>`,
     specs: () => `<div class="scroll"><table class="spec"><thead><tr><th>Property</th><th>Value</th><th>Where it lives</th></tr></thead><tbody>
       ${[['Family name', esc(st.family), 'name IDs 1 and 16'], ['Weights', 'Thin, Regular, Medium, SemiBold, Bold, Black', 'usWeightClass 100 to 900, one .otf each'], ['PostScript name', esc(fileBase(st.family).replace(/-/g, '')) + '-Regular', 'name ID 6'], ['Version', '1.000', 'name ID 5'], ['Format', 'OpenType CFF (.otf)', 'Works on macOS, Windows, iOS, Android and the web'],
         ['Units per em', '1,000', 'head.unitsPerEm'], ['Cap height', num(TK.CAP), 'OS/2 sCapHeight'], ['x-height', num(st.xH), 'OS/2 sxHeight'], ['Ascender', num(st.asc), 'height of b, d, h, k, l'], ['Descender', num(st.desc), 'depth of g, j, p, q, y'],
-        ['Vertical metrics', `typo ${num(typoAsc)} / ${num(typoDesc)}, line gap 0`, 'hhea equals typo, USE_TYPO_METRICS on, win covers every glyph'], ['Glyph count', num(i.glyphCount), 'includes .notdef and space'], ['Kerning pairs', num(i.kernPairs), 'GPOS PairPos format 2, class-based'], ['Contextual alternates', `${i.alternates} glyphs`, 'GSUB calt, 3-step cycle'],
+        ['Vertical metrics', `typo ${num(typoAsc)} / ${num(typoDesc)}, line gap 0`, 'hhea equals typo, USE_TYPO_METRICS on, win covers every glyph'], ['Glyph count', num(i.glyphCount), 'includes .notdef and space'], ['Kerning pairs', num(i.kernPairs), 'GPOS PairPos format 2, class-based'], ['Contextual alternates', `${i.alternates} glyphs`, 'GSUB ss01–ss04 and optional calt'],
         ['Letter style', st.base === 'script' ? (st.join === 'semi' ? 'Semi-latin, partly joined' : 'Latin, fully joined') : 'Casual', ''], ['Slant', Math.round(Math.atan(st.slant) * 180 / Math.PI) + '°', ''], ['Embedding', 'Installable', 'OS/2 fsType 0'], ['Vendor', 'FFFN', 'OS/2 achVendID']].map(rw => `<tr><td>${rw[0]}</td><td>${rw[1]}</td><td class="muted">${rw[2]}</td></tr>`).join('')}
       </tbody></table></div>`,
     use: () => `<div class="guide">
@@ -2072,8 +2141,8 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
     });
   }
   if (tab === 'test') {
-    const ta = $('#tArea'); const upd = () => { ta.style.fontSize = $('#tSize').value + 'px'; $('#tSizeV').textContent = $('#tSize').value + ' px'; $('#tTrackV').textContent = (+$('#tTrack').value).toFixed(2) + ' em'; $('#tLeadV').textContent = (+$('#tLead').value).toFixed(2); ta.style.letterSpacing = $('#tTrack').value + 'em'; ta.style.lineHeight = $('#tLead').value; ta.style.fontFeatureSettings = $('#tCalt').checked ? '"calt" 1' : '"calt" 0'; ta.style.fontKerning = $('#tKern').checked ? 'normal' : 'none'; };
-    ['tSize', 'tTrack', 'tLead', 'tCalt', 'tKern'].forEach(k => $('#' + k).addEventListener('input', upd)); upd(); paintTune($('.tctl'));
+    const ta = $('#tArea'); const upd = () => { ta.style.fontSize = $('#tSize').value + 'px'; $('#tSizeV').textContent = $('#tSize').value + ' px'; $('#tTrackV').textContent = (+$('#tTrack').value).toFixed(2) + ' em'; $('#tLeadV').textContent = (+$('#tLead').value).toFixed(2); ta.style.letterSpacing = $('#tTrack').value + 'em'; ta.style.lineHeight = $('#tLead').value; ta.style.fontKerning = $('#tKern').checked ? 'normal' : 'none'; };
+    ['tSize', 'tTrack', 'tLead', 'tKern'].forEach(k => $('#' + k).addEventListener('input', upd)); upd(); paintTune($('.tctl'));
   }
   if (tab === 'glyphs') {
     const grid = $('.gwrap'), glyphs = $$('[data-g]', grid), toggle = $('#glyphDetails');
@@ -2162,7 +2231,7 @@ async function makePDF(e, btn) {
     x.font = `64px ${hf}`; x.fillText('This morning I wrote', M, 1250); x.fillText('with a brand new pencil.', M, 1340);
     x.font = `500 24px ${ui}`; x.fillText(`Version 1.000 · ${num(i.glyphCount)} glyphs · ${num(i.kernPairs)} kerning pairs${e.kind === 'mine' ? ' · ' + fdate(e.created || Date.now()) : ''}`, M, PHh - 120);
     x = page(); x.font = `400 70px ${hf}`; x.fillText('Characters', M, M + 60);
-    x.font = `400 24px ${ui}`; x.fillStyle = '#606773'; x.fillText('Every character you can type. Lowercase alternates appear automatically as you type.', M, M + 110); x.fillStyle = '#16181c';
+    x.font = `400 24px ${ui}`; x.fillStyle = '#606773'; x.fillText('Every character you can type. Five forms per character. Use ss01–ss04 for Sets 2–5.', M, M + 110); x.fillStyle = '#16181c';
     const all = glyphGroups(r).flatMap(g => g[1]), cols = 16, cw = (PW - 2 * M) / cols;
     all.forEach((c, k) => { const cx = M + (k % cols) * cw, cy = M + 170 + Math.floor(k / cols) * cw; x.fillStyle = '#f3f4f6'; x.fillRect(cx + 2, cy + 2, cw - 4, cw - 4); x.fillStyle = '#16181c'; x.font = `${cw * 0.5}px ${hf}`; const w = x.measureText(c).width; x.fillText(c, cx + (cw - w) / 2, cy + cw * 0.66); });
     foot(x, 2);
@@ -2171,7 +2240,7 @@ async function makePDF(e, btn) {
     for (const s of [18, 24, 36, 48, 72, 110]) { x.font = `500 18px ${ui}`; x.fillStyle = '#606773'; x.fillText(s + ' px', M, y3); x.fillStyle = '#16181c'; x.font = `${s}px ${hf}`; const t = ['My handwriting became a real font', 'My handwriting became a font', 'My handwriting', 'Hello'].find(v => x.measureText(v).width <= PW - 2 * M - 90) || 'Aa'; x.fillText(t, M + 90, y3); y3 += s * 1.25 + 26; }
     x.font = `40px ${hf}`; y3 = wrapText(x, 'Yesterday I went to the market with Dad. We bought mangoes, bread and a pair of blue sandals. On the way home it started to rain, so we waited under a roof and ate boiled peanuts.', M, y3 + 30, PW - 2 * M, 54);
     x.font = `600 22px ${ui}`; x.fillText('Contextual alternates: the same letter never looks stamped', M, y3 + 50);
-    x.font = `80px ${hf}`; x.fillText('aaaa eeee nnnn', M, y3 + 160);
+    x.font = `80px ${hf}`; x.fillText('aaaaa BBBBB 33333', M, y3 + 160);
     foot(x, 3);
     x = page(); x.font = `400 70px ${hf}`; x.fillText('Info and guide', M, M + 60);
     const rows = [['Family name', st.family], ['Format', 'OpenType CFF (.otf)'], ['Units per em', '1,000'], ['Cap height', num(TK.CAP)], ['x-height', num(st.xH)], ['Ascender / descender', `${num(st.asc)} / ${num(st.desc)}`], ['Glyphs', num(i.glyphCount)], ['Kerning pairs', num(i.kernPairs)], ['Alternates (calt)', i.alternates + ' glyphs'], ['Stroke weight', Math.round(st.pen) + ' units'], ['Written by hand', i.sampleChars || 'none, built from skeletons']];
