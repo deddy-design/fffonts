@@ -163,7 +163,9 @@ async function resolveSmooth() {
   } catch (error) {
     console.warn('Smooth preview unavailable', error);
     PRESETS.splice(PRESETS.indexOf(preset), 1);
+    return;
   }
+  renderHeroWord();
 }
 async function resolveBallpointe() {
   // Resolve the same face files on every host, including Vercel.
@@ -270,7 +272,7 @@ function saveDraftSoon() {
   syncDraftStatus();
   if (previous !== pendingUpdate) {
     renderSteps();
-    if (CUR === 'draft') $('#rKind').textContent = pendingUpdate ? 'Draft · Update to save' : 'Your font · live';
+    if (CUR === 'draft') $('#rKind').textContent = pendingUpdate ? 'Draft · Update to save' : '';
   }
   clearTimeout(draftT);
   draftT = setTimeout(flushStorage, 500);
@@ -1348,53 +1350,31 @@ const cardNotes = {
   smooth:'Painted brush', rivet:'Bold square tips',
   ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib script', loose:'Cut-edge script'
 };
-// Use the ink bounds of each face, so the baseline and surrounding copy stay fixed.
-const heroWord = (() => {
-  const host=$('#heroLetters'), reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const svgNS='http://www.w3.org/2000/svg';
-  const label = host.textContent;
-  let timer, index=0, words=[];
-  function sync(){
-    clearInterval(timer);
-    if(words.length<2 || reduce.matches || document.hidden || !$('#detail').hidden || $('#stage').dataset.mode!=='home') return;
-    timer=setInterval(()=>{
-      words[index].classList.remove('current');
-      index=(index+1)%words.length;
-      words[index].classList.add('current');
-    },2400);
-  }
-  const observer=new MutationObserver(sync);
-  observer.observe($('#stage'),{attributes:true,attributeFilter:['data-mode']});
-  observer.observe($('#detail'),{attributes:true,attributeFilter:['hidden']});
-  reduce.addEventListener('change',sync);
-  document.addEventListener('visibilitychange',sync);
-  return cards=>{
-    if(!cards.every(c=>c.e.family)) return;
-    const svg=document.createElementNS(svgNS,'svg');
-    // The SVG bottom edge shares the heading baseline. Keep y=0 for every hand.
-    svg.setAttribute('viewBox','0 -100 302 100');
-    svg.setAttribute('preserveAspectRatio','none');
-    svg.setAttribute('aria-hidden','true');
-    const ctx=document.createElement('canvas').getContext('2d');
-    words=cards.map(({e},i)=>{
-      ctx.font='100px "' + e.family + '"';
-      const m=ctx.measureText(label);
-      const w=m.actualBoundingBoxRight+m.actualBoundingBoxLeft;
-      const k=Math.min(302/w,82/m.actualBoundingBoxAscent);
-      const x=(302-w*k)/2+m.actualBoundingBoxLeft*k;
-      const word=document.createElementNS(svgNS,'text');
-      word.setAttribute('font-family',e.family);
-      word.setAttribute('font-size','100');
-      word.setAttribute('transform','translate('+x+' 0) scale('+k+')');
-      word.textContent=label;
-      if(i===index)word.classList.add('current');
-      svg.append(word);
-      return word;
-    });
-    host.replaceChildren(svg);
-    sync();
-  };
-})();
+// Fit Smooth once, using actual ink bounds so the leading stroke and dot have room.
+function renderHeroWord() {
+  const host=$('#heroLetters');
+  const ctx=document.createElement('canvas').getContext('2d');
+  ctx.font='100px Smooth';
+  const label=host.textContent, tracking=-2, dotGap=3;
+  const m=ctx.measureText(label);
+  const width=m.actualBoundingBoxRight+m.actualBoundingBoxLeft+tracking*(label.length-1)+dotGap;
+  const scale=Math.min(292/width,80/m.actualBoundingBoxAscent);
+  const x=(302-width*scale)/2+m.actualBoundingBoxLeft*scale;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 -100 302 100');
+  svg.setAttribute('aria-hidden','true');
+  const word=document.createElementNS(svg.namespaceURI,'text');
+  word.setAttribute('transform','translate('+x+' 0) scale('+scale+')');
+  word.setAttribute('font-family','Smooth');
+  word.setAttribute('font-size','100');
+  word.style.letterSpacing=tracking+'px';
+  const dot=document.createElementNS(svg.namespaceURI,'tspan');
+  dot.setAttribute('dx',dotGap);
+  dot.textContent=label.slice(-1);
+  word.append(label.slice(0,-1),dot);
+  svg.append(word);
+  host.replaceChildren(svg);
+}
 const specimenLines = ['The quick brown', 'fox jumps over', 'the lazy dog', '0123456789'];
 function bookCover(p, i, entry) {
   const family = famCSS(entry);
@@ -1436,7 +1416,6 @@ function renderFan() {
     return `<button class="fcard" style="--i:${n};--paper:${p.color};--ink-color:${p.ink}" data-f="${p.id}" aria-label="Preview ${p.name}, ${p.tags.join(', ')}">
       <div class="cardSheet">${bookCover(p,n,e)}</div></button>`;
   }).join('');
-  heroWord(cards);
   fanLoop();
   if (focused) fan.querySelector('[data-f="' + focused + '"]')?.focus({ preventScroll: true });
   fitCovers();
@@ -1538,7 +1517,7 @@ function renderRight() {
   const editable = CUR === 'draft' && !!draft.st, st = editable ? draft.st : (e.st || {});
   $('#rTitle').textContent = entryName(e);
   const rt = $('#rTile'); rt.style.background = patOf(e.id, e.color); rt.style.color = INK[e.id] || 'var(--ink)'; rt.style.fontFamily = famCSS(e);
-  $('#rKind').innerHTML = CUR === 'draft' ? (draft.family ? (pendingUpdate ? 'Draft · Update to save' : '<i class="live"></i>Your font · live') : 'Your font · not started') : e.kind === 'mine' ? 'Saved font' : 'Ready-made font';
+  $('#rKind').textContent = CUR === 'draft' ? (draft.family ? (pendingUpdate ? 'Draft · Update to save' : '') : 'Your font · not started') : e.kind === 'mine' ? 'Saved font' : 'Ready-made font';
   $('#saveBtn').hidden = CUR !== 'draft'; $('#saveBtn').innerHTML = icon('save', 15) + (S.editingId ? 'Update' : 'Save'); $('#saveBtn').disabled = !draft.family || !isReady();
   $('#exportBtn').hidden = !!e.external;
   $('#rtW').lastChild.textContent = e.external ? 'Styles' : 'Weights';

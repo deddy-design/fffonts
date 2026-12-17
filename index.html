@@ -475,8 +475,14 @@ html[data-theme=dark] .szp{background:var(--frame)}
 html[data-theme=dark] .hero h1>span{color:var(--ink)}
 #heroLetters{position:relative;display:inline-block;width:3.02em;height:.74em;vertical-align:baseline;font-style:normal;letter-spacing:normal;z-index:1}
 #heroLetters svg{position:absolute;width:100%;height:1em;left:0;bottom:0;overflow:visible;fill:currentColor;font-weight:400;dominant-baseline:alphabetic}
-#heroLetters text{opacity:0;transition:opacity .22s ease}
-#heroLetters text.current{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  .stage[data-mode=home] #heroLetters text{animation:inkBoil .84s steps(1,end) infinite}
+}
+@keyframes inkBoil{
+  0%,67%{filter:url(#inkA)}
+  17%,50%{filter:url(#inkB)}
+  33%,84%{filter:url(#inkC)}
+}
 @keyframes rise{from{transform:translateY(14px);opacity:0}}
 .fcard{container-type:inline-size;width:100%;min-width:0;border-radius:16px;padding:0;border:0;margin:0;overflow:hidden;position:relative;background:var(--card);display:block;transition:transform .45s cubic-bezier(.2,.8,.2,1);text-align:left;cursor:pointer;box-shadow:0 0 0 1px var(--ring)}
 .fan.anim .fcard{animation:fanIn .46s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 42ms)}
@@ -521,6 +527,20 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
   <div class="center">
     <div class="hero">
       <span class="eyebrow"><span><i data-ic="sparkle" data-s="12"></i></span>Handwriting to OpenType in seconds</span>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+          <filter id="inkA" x="-15%" y="-30%" width="130%" height="160%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".095" numOctaves="2" seed="4" result="grain"/>
+            <feDisplacementMap in="SourceGraphic" in2="grain" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+          </filter>
+          <filter id="inkB" x="-15%" y="-30%" width="130%" height="160%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".095" numOctaves="2" seed="13" result="grain"/>
+            <feDisplacementMap in="SourceGraphic" in2="grain" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+          </filter>
+          <filter id="inkC" x="-15%" y="-30%" width="130%" height="160%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".095" numOctaves="2" seed="21" result="grain"/>
+            <feDisplacementMap in="SourceGraphic" in2="grain" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+          </filter>
+      </defs></svg>
       <h1 aria-label="Write a few letters. Get a whole font.">Write a few <em id="heroLetters">letters.</em><br><span>Get a whole font.</span></h1>
       <div class="homeActions">
         <button class="pill acc" id="homeCreate"><i data-ic="pen" data-s="17"></i>Create your font</button>
@@ -640,7 +660,7 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
 .rhead .nm{flex:1;display:grid;line-height:1.25;min-width:0}
 .rhead .nm b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rhead .nm span{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
-.rhead .nm span i.live{width:6px;height:6px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 3px rgba(255,90,31,.25)}
+#rKind:empty{display:none}
 .racts{display:flex;gap:6px;padding:0 14px 12px}
 .racts .pill{flex:1;min-height:36px}
 .segc{display:flex;background:var(--soft);border-radius:999px;padding:4px;margin:0 14px 4px}
@@ -1211,11 +1231,11 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 #homeTheme{position:absolute;top:var(--inset);right:var(--inset);z-index:3;width:40px;height:40px;
   background:var(--card);box-shadow:var(--shadow);border-color:var(--ring);color:var(--ink);transition:background .2s,color .2s}
 #homeTheme:hover{color:var(--hi);background:var(--acc-soft)}
-.homeBrand{position:absolute;top:calc(var(--inset) + 20px);left:var(--inset);transform:translateY(-50%);font-size:var(--brand-size);--brand-size:20px;gap:.45em;z-index:2;pointer-events:none}
+.homeBrand{position:absolute;top:calc(var(--inset) + 20px);left:var(--inset);--dock-scale:.33333333;transform-origin:0 50%;transform:translateY(-50%) scale(var(--dock-scale));font-size:60px;width:max-content;gap:.45em;z-index:2;pointer-events:none}
 .wordmark{position:relative}
 .signature{display:none;position:absolute;width:125%;left:-9%;top:86%;fill:none;stroke:var(--green);stroke-linecap:round;stroke-linejoin:round}
 .homeBrand .brandPixels{width:1.28em;height:1.28em;padding:.16em;border-radius:.32em}
-.brandPixels{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:25.6px;height:25.6px;padding:3.2px;border-radius:6.4px;background:var(--green);box-shadow:0 1px 3px #11182712,0 0 0 1px var(--ring);flex:none}
+.brandPixels{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);width:25.6px;height:25.6px;padding:3.2px;border-radius:6.4px;background:var(--green);flex:none}
 .brandPixels i{background:#fff}
 .brandPixels i:nth-child(1){grid-area:4/1}
 .brandPixels i:nth-child(2){grid-area:3/2}
@@ -1240,7 +1260,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 @media(prefers-reduced-motion:no-preference){
   .stage[data-mode=home] .hero h1,.stage[data-mode=home] .eyebrow{animation:none}
   .arriving #homeTheme{animation:enterHome .42s 1.3s backwards}
-  .arriving .homeBrand{animation:dockBrand 1.62s cubic-bezier(.68,0,.16,1) both}
+  .arriving .homeBrand{will-change:transform;animation:dockBrand 1.8s cubic-bezier(.45,0,.18,1) both}
   .arriving .homeBrand .brandPixels{overflow:hidden;animation:stampIn .5s cubic-bezier(.19,.85,.28,1) both}
   .arriving .homeBrand i{animation:tileIn .35s cubic-bezier(.2,.8,.25,1) both;animation-delay:calc(90ms + var(--tile) * 45ms)}
   .arriving .wordmark{animation:wordIn .52s .16s cubic-bezier(.15,.82,.2,1) both}
@@ -1258,8 +1278,8 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
   #goBtn:not([hidden]){animation:enterHome .3s ease-out both}
 }
 @keyframes dockBrand{
-  0%,60%{font-size:var(--intro-size,60px);left:50%;top:50%;transform:translate(-50%,-50%)}
-  100%{font-size:var(--brand-size);left:var(--inset);top:calc(var(--inset) + 20px);transform:translate(0,-50%)}
+  0%,52%{transform:translate3d(calc(50vw - var(--gutter) - var(--inset) - 50%),calc(50dvh - var(--gutter) - var(--inset) - 20px - 50%),0) scale(1)}
+  100%{transform:translate3d(0,-50%,0) scale(var(--dock-scale))}
 }
 @keyframes stampIn{
   from{opacity:0;transform:translateY(12%) rotate(-9deg) scale(.78)}
@@ -1281,7 +1301,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 @keyframes panelIn{from{opacity:0;transform:translateX(var(--from))}to{opacity:1;transform:none}}
 @media(max-width:1000px){.stage{--gutter:10px}}
 @media(max-width:600px){
-  .homeBrand{--intro-size:40px}
+  .homeBrand{font-size:40px;--dock-scale:.5}
   .homeActions .pill{font-size:13px;min-height:44px;padding:0 clamp(10px,3.5vw,19px);gap:6px}
   .homeActions{gap:8px}
   .stage[data-mode=home] .hero h1{font-size:clamp(26px,8.9vw,46px)}
@@ -1302,6 +1322,6 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 <script src="mockups.js?v=coffee-3"></script>
 <script src="tunnel.js?v=motion-3"></script>
 <script src="photo-scan.js?v=3"></script>
-<script src="app.js?v=photo3"></script>
+<script src="app.js?v=smooth1"></script>
 </body>
 </html>
