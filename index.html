@@ -734,20 +734,29 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
 #phCancel{background:var(--soft);height:38px;width:38px;flex:none}
 .phBody{padding:0 var(--pad) 18px;overflow:auto;overscroll-behavior:contain;font-size:14px;line-height:1.5}
 .phBody p,#phDropHint,#phFound,#phPrivacy,#phCount small{color:var(--muted)}
-#phStart{display:grid;gap:14px}
-#phHint{margin-bottom:16px}
-#phPaper{background-color:var(--soft);background-image:linear-gradient(var(--ring) .5px,transparent .5px),linear-gradient(90deg,var(--ring) .5px,transparent .5px);background-size:20px 20px;border-radius:18px;padding:14px 6% 17px;box-shadow:inset 0 0 0 1px var(--ring)}
-#phPaper svg{display:block;width:100%}
-#phPaper div{display:grid;grid-template-columns:1fr 1fr;text-align:center;color:var(--muted);font-weight:500;font-size:12px}
+#phOvl[data-step="1"] .dlg{width:min(464px,100%)}
+#phOvl[data-step="1"] .phHead{padding-bottom:6px}
+#phOvl[data-step="1"] .phBody{padding-bottom:12px}
+#phHint{margin-bottom:16px;text-wrap:pretty}
+#phPaper{position:relative;display:grid;justify-items:center;gap:10px;padding:20px 10px 16px;border-radius:18px;background:var(--soft);border:1px dashed var(--line2);transition:border-color .18s}
+#phPaper:hover,#phOvl.drag #phPaper{border-color:var(--acc)}
+#phExample{display:block;width:min(212px,80%);height:auto;margin-bottom:4px}
+#phPaper .phCard{fill:var(--raised);stroke:var(--line);filter:drop-shadow(0 3px 3px var(--ring))}
 #phOvl .pill{min-height:44px;font-size:14px;flex-shrink:0}
-.phChoices{gap:8px;margin-top:3px}
-.phChoices .pill{flex:1;padding:0 10px}
-#phTake{display:none}
-#phDropHint,#phPrint{justify-self:center;font-size:13px}
-#phDropHint{margin-top:-7px}
+.phChoices{gap:8px;justify-content:center;flex-wrap:wrap}
+#phChoose{padding-inline:22px}
+#phChoose::after{content:"";position:absolute;inset:0;border-radius:18px}
+#phTake{display:none;position:relative}
+#phDropHint{font-size:12px}
+#phExtras{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:12px}
+#phPrivacy{gap:5px}
+#phTips{display:flex;align-items:center;gap:5px;background:none;border:0;padding:0;min-height:40px;font-weight:500}
+#phTips svg{transform:rotate(-90deg)}
+#phTips[aria-expanded=true] svg{transform:rotate(90deg)}
+#phHelp{font-size:13px;line-height:1.5;padding:6px 0;border-top:1px solid var(--line)}
+#phHelp p{margin-top:6px}
 #phOvl .lnk{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--hi);font-weight:500;font-size:13px;min-height:36px;padding:0}
-#phPrivacy,#phActions{padding:15px var(--pad);border-top:1px solid var(--line)}
-#phPrivacy{justify-content:center;font-size:12px;gap:6px}
+#phActions{padding:15px var(--pad);border-top:1px solid var(--line)}
 #phReview{display:grid;gap:8px}
 #phAdjustments{padding:12px;background:var(--soft);border-radius:16px;font-size:12px}
 #phCanvas{display:block;width:100%;max-height:24vh;object-fit:contain;border-radius:10px;margin-bottom:10px}
@@ -779,8 +788,8 @@ html[data-theme=dark] #phTiles canvas{filter:invert(1)}
  #phActions>div{flex-direction:column;align-items:stretch;gap:9px}
  #phOvl .phTools{gap:4px;flex-wrap:wrap}
  #phOvl .lnk{min-height:40px}
- .phChoices{flex-wrap:wrap}
- .phChoices .pill{flex-basis:126px;font-size:13px}
+ #phPaper .pill{font-size:13px;padding-inline:11px}
+ #phExtras{flex-wrap:wrap}
 }
 @media(max-height:660px){
  .phHead{padding-block:13px 8px}
@@ -793,9 +802,9 @@ html[data-theme=dark] #phTiles canvas{filter:invert(1)}
  #phTiles label{gap:1px;padding:4px}
  #phTiles canvas{height:34px}
  #phTiles input{height:38px}
- #phActions,#phPrivacy{padding-block:10px}
- #phPaper{padding:6px 12% 9px}
- #phStart{gap:10px}
+ #phActions{padding-block:10px}
+ #phPaper{padding:12px 6px}
+ #phExample{width:165px}
 }
 @media(max-height:420px){
  #phOvl{padding:4px}
@@ -805,6 +814,7 @@ html[data-theme=dark] #phTiles canvas{filter:invert(1)}
  #phStep{display:none}
  #phReplace{margin-bottom:5px}
 }
+@media(max-width:360px){#phPaper .pill{padding-inline:8px;font-size:12px}.phChoices{gap:5px}}
 @media(pointer:coarse){#phTake{display:inline-flex}#phDropHint{display:none}}
 .picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
 .picker button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:16px}
@@ -850,16 +860,31 @@ html[data-theme=dark] #phTiles canvas{filter:invert(1)}
     <div class="phBody">
       <p id="phHint"></p>
       <section id="phStart">
-        <div id="phPaper" role="img" aria-label="Example of three capital letters H, O, A and three lowercase letters n, o, a with space between them">
-          <svg viewBox="0 0 376 94" fill="none" aria-hidden="true">
+        <div id="phPaper">
+          <svg id="phExample" viewBox="0 0 252 106" fill="none" role="img" aria-label="Example with six separate letters H O A n o a">
+            <g transform="rotate(-4 126 53)">
+              <rect class="phCard" x="20" y="15" width="212" height="76" rx="7"/>
+              <path stroke="var(--line)" d="M21 37h210M21 65h210"/>
+              <g transform="translate(32 28) scale(.5)">
             <path stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M26 18Q23 40 20 73M57 17Q53 50 52 73M16 47L60 43 M108 20C87 8 70 70 97 72C121 74 129 16 107 18 M136 73Q148 43 165 16Q173 50 175 72M137 54L179 49 M207 43L204 72Q227 25 230 47C233 60 223 79 240 68 M274 41C255 37 247 73 266 72C284 71 289 40 271 43 M343 46C328 27 304 71 321 72Q332 74 344 42Q333 83 355 67"/>
+              </g>
+            </g>
+            <path d="M4 21V9Q4 4 9 4H21 M231 4H243Q248 4 248 9V21 M248 85V97Q248 102 243 102H231 M21 102H9Q4 102 4 97V85" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>
           </svg>
-          <div><span>3 capitals</span><span>3 lowercase</span></div>
+          <div class="phChoices">
+            <button id="phChoose" class="pill acc" aria-describedby="phHint"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.6"/><path d="m4 18 5-5 3 3 5-6 4 5"/></svg>Choose photo</button>
+            <button class="pill" id="phTake"><i data-ic="camera"></i>Take photo</button>
+          </div>
+          <small id="phDropHint">Drop or paste an image here</small>
         </div>
-        <p>Use dark ink on plain white paper. Leave space between letters and take the photo from directly above.</p>
-        <div class="phChoices"><button id="phChoose" class="pill acc"><i data-ic="file"></i>Choose a photo</button><button class="pill" id="phTake"><i data-ic="camera"></i>Take a photo</button></div>
-        <small id="phDropHint">You can also drop or paste an image here.</small>
-        <button class="lnk" id="phPrint"><i data-ic="download" data-s="14"></i> Download letter sheet (PDF)</button>
+        <div id="phExtras">
+          <span id="phPrivacy"><i data-ic="lock" data-s="14"></i>Photo stays on device</span>
+          <button id="phTips" aria-expanded="false" aria-controls="phHelp">Photo tips<i data-ic="left" data-s="14"></i></button>
+        </div>
+        <div id="phHelp" hidden>
+          <p>Write in dark ink on plain white paper. Space the letters apart and take the photo from above. You can add samples across multiple photos.</p>
+          <button class="lnk" id="phPrint"><i data-ic="download" data-s="14"></i> Download letter sheet (PDF)</button>
+        </div>
       </section>
       <section id="phReview" hidden>
         <div class="phTools">
@@ -881,7 +906,6 @@ html[data-theme=dark] #phTiles canvas{filter:invert(1)}
       <p id="phBusy" role="status" hidden></p>
       <p id="phError" role="alert" hidden></p>
     </div>
-    <footer id="phPrivacy"><i data-ic="lock" data-s="14"></i> Your original photo stays in this browser.</footer>
     <footer id="phActions" hidden>
       <label id="phReplace" hidden><input type="checkbox" id="phConsent"><span></span></label>
       <div><div id="phCount" role="status" aria-live="polite"></div><button class="pill acc" id="phUse" disabled>Add samples</button></div>
@@ -1276,6 +1300,6 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 <script src="mockups.js?v=coffee-3"></script>
 <script src="tunnel.js?v=motion-3"></script>
 <script src="photo-scan.js?v=1"></script>
-<script src="app.js?v=photo1"></script>
+<script src="app.js?v=photo2"></script>
 </body>
 </html>

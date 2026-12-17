@@ -685,16 +685,23 @@ function photoStep(step) {
   $('#phTitle').textContent = review ? 'Match your letters' : 'Add your handwriting';
   $('#phHint').textContent = review
     ? 'Type each letter as shown, matching the case. Leave a box blank to skip it.'
-    : 'Start with 3 capitals and 3 lowercase letters. Try these six, or use your own. You can add more later.';
+    : 'Write 3 capitals and 3 lowercase letters, spaced apart.';
   $('#phStart').hidden = review || busy;
-  $('#phPrivacy').hidden = review;
+  photoDialog.dataset.step = step;
   $('#phReview').hidden = !review;
   $('#phActions').hidden = !review || !PH?.boxes.length;
   $('#phBusy').hidden = !busy;
   $('#phBusy').textContent = busy ? 'Finding the ink on your page…' : '';
   $('.phBody').scrollTop = 0;
 }
+function showPhotoTips(open) {
+  $('#phHelp').hidden = !open;
+  $('#phTips').setAttribute('aria-expanded',String(open));
+  if (open) $('#phHelp').scrollIntoView({block:'nearest'});
+}
+$('#phTips').onclick = () => showPhotoTips($('#phHelp').hidden);
 function openPhoto() {
+  showPhotoTips(false);
   photoError();
   photoStep(1);
   photoDialog.hidden = false;
