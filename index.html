@@ -268,6 +268,11 @@ input[type=range].slider{appearance:none;-webkit-appearance:none;min-width:0;mar
 #trail{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:block}
 .fcard .cov{transition:border-radius .45s cubic-bezier(.2,.8,.2,1)}
 .fan .fcard:hover .cov,.fan .fcard:focus-visible .cov{border-radius:11px}
+.cutHeading{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-bottom:18px;font-size:13px;color:var(--muted)}
+.segc.cutSwitch{margin:0}
+.cutSwitch[aria-busy=true]{opacity:.6;cursor:progress}
+.cutSwitch[aria-busy=true] button{cursor:progress}
+.joinSample{font-size:clamp(30px,4vw,52px);line-height:1.5;word-spacing:.25em;margin:4px 0 12px;letter-spacing:0;font-feature-settings:"calt" 1}
 .tctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 14px;margin-bottom:14px}
 .tsw{display:flex;gap:6px;height:40px;padding:4px;border-radius:16px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 html[data-theme=dark] .tsw{background:var(--frame)}
@@ -509,6 +514,7 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
     <button class="ib" id="homeBtn" aria-label="Back to start"><i data-ic="left"></i></button>
     <span class="name"><i id="tbTile">Aa</i><span id="tbName">Font</span></span><span class="sep"></span>
     <button class="ib" id="szDown" aria-label="Smaller"><i data-ic="minus"></i></button><span class="val" id="szVal">64 px</span><button class="ib" id="szUp" aria-label="Larger"><i data-ic="plus"></i></button><span class="sep"></span>
+    <div id="previewCut" class="segc bsel cutSwitch" role="group" aria-label="Letter style"><button data-cut="print">Print</button><button data-cut="script">Cursive</button></div>
     <button class="tg" id="tbCalt" aria-pressed="true" title="Contextual alternates"><i data-ic="shuffle"></i>Alternates</button><button class="tg" id="tbKern" aria-pressed="true" title="Kerning"><i data-ic="kern"></i>Kerning</button><span class="sep"></span>
     <button class="pill ghost" id="tbDetail">Details page<i data-ic="upright" data-s="14"></i></button>
   </div>
@@ -524,7 +530,7 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
     </div>
     <section class="writer" id="writer" aria-label="Write your letters">
       <div class="wtop"><div><b id="wTitle" aria-live="polite">Write the capital H</b><span id="wSub" role="status"></span></div><button class="ib" id="wClose" aria-label="Close writing" title="Close"><i data-ic="x" data-s="14"></i></button></div>
-      <div class="wstyle"><span>Font output</span><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-pressed="true">Casual</button><button data-base="semi" aria-pressed="false">Semi-joined</button><button data-base="script" aria-pressed="false">Joined</button></div></div>
+      <div class="wstyle"><span>Font output</span><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-pressed="true">Print</button><button data-base="script" aria-pressed="false">Cursive</button></div></div>
       <div class="wmain"><button class="ib wnav" id="wPrev" aria-label="Previous letter"><i data-ic="left" data-s="17"></i></button>
         <div class="writeSurface">
           <div class="pad" id="pad" data-ch="H">
@@ -691,7 +697,7 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
   <div class="racts"><button class="pill" id="exportBtn"><i data-ic="download"></i>Download .otf</button><button class="pill acc" id="saveBtn"><i data-ic="save"></i>Save</button></div>
   <div class="segc" role="tablist" aria-label="Font controls"><button role="tab" id="rtStyle" aria-controls="rStyle" aria-selected="true"><i data-ic="sliders" data-s="14"></i>Style</button><button role="tab" id="rtW" aria-controls="rW" aria-selected="false"><i data-ic="weight" data-s="14"></i>Weights</button><button role="tab" id="rtInfo" aria-controls="rInfo" aria-selected="false"><i data-ic="info" data-s="14"></i>Info</button></div>
   <div class="rbody" id="rStyle" role="tabpanel" aria-labelledby="rtStyle">
-    <div class="sec" id="baseSec"><div class="sh">Letter style <span>how letters connect</span></div><div class="segc bsel" style="margin:0"><button data-base="print" aria-pressed="true">Casual</button><button data-base="semi" aria-pressed="false">Semi-joined</button><button data-base="script" aria-pressed="false">Joined</button></div></div>
+    <div class="sec" id="baseSec"><div class="sh">Letter style <span>how letters connect</span></div><div class="segc bsel" style="margin:0"><button data-base="print" aria-pressed="true">Print</button><button data-base="script" aria-pressed="false">Cursive</button></div></div>
     <div class="sec" id="tuneSec"><div class="sh" id="tuneHead">Shape <span id="tuneNote">measured from your letters</span></div><div id="tgrid" style="display:grid;gap:12px"></div>
       <div id="altsWrap"><button class="switch" role="switch" id="altsBtn" aria-checked="true"><span>Vary repeated letters<small>Each lowercase letter gets 3 versions</small></span><s></s></button></div>
       <button class="pill ghost" id="resetTune"><i data-ic="undo"></i>Back to measured values</button></div>
@@ -700,7 +706,7 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
   <div class="rbody" id="rInfo" role="tabpanel" aria-labelledby="rtInfo" hidden></div>
   <div id="rEdit" hidden>
     <div class="edsec"><label class="sh" for="edName">Font name</label><input id="edName" class="edin" placeholder="My Font" maxlength="40" autocomplete="off" spellcheck="false"></div>
-    <div class="edsec" id="edOut"><div class="sh">Font output <span>how letters connect</span></div><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-pressed="true">Casual</button><button data-base="semi" aria-pressed="false">Semi-joined</button><button data-base="script" aria-pressed="false">Joined</button></div></div>
+    <div class="edsec" id="edOut"><div class="sh">Font output <span>how letters connect</span></div><div class="segc bsel" role="group" aria-label="Font output"><button data-base="print" aria-pressed="true">Print</button><button data-base="script" aria-pressed="false">Cursive</button></div></div>
     <div class="edsec" id="edPenSec"><div class="sh">Pen <span>size, nib and texture</span></div><div id="edPen" class="penpop inl"></div></div>
     <button class="edhelp" id="edHelp"><i data-ic="info" data-s="14"></i>Show the quick guide</button>
   </div>
@@ -751,7 +757,7 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
     <div class="step"><b>Writing shortcuts</b><p>Use the left and right arrow keys to move between letters. Use Ctrl+Z or ⌘Z to undo a stroke. Escape closes the current panel.</p></div>
     <div class="step"><b>Save and download</b><p>Save keeps an editable copy in this browser. Use Update after editing. Download an .otf to install a font, or choose Weights to get multiple styles in a .zip.</p></div>
   </div>
-  <p class="muted" style="font-size:12px">Joined styles use reconstructed lowercase letters to connect strokes. Synthesized letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards).</p>
+  <p class="muted" style="font-size:12px">Cursive adapts each connecting stroke to the following letter. Synthesized letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards).</p>
 </div></div>
 
 <div class="ovl" id="phOvl" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="phTitle">
@@ -1145,10 +1151,11 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 </style>
 <script src="opentype.min.js"></script>
 <script src="hershey.js"></script>
-<script src="engine.js"></script>
-<script src="lockup.js?v=theme-2"></script>
+<script src="joins.js"></script>
+<script src="engine.js?v=joins1"></script>
+<script src="lockup.js?v=joins1"></script>
 <script src="mockups.js?v=coffee-3"></script>
 <script src="tunnel.js?v=motion-3"></script>
-<script src="app.js?v=motion-3"></script>
+<script src="app.js?v=joins1"></script>
 </body>
 </html>

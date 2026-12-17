@@ -245,7 +245,9 @@ const Lockup = (() => {
         observer.unobserve(target);
         if (e.external && target.dataset.printIndex === '3') {
           target.alt = e.name + ' in ' + Object.keys(e.styles).join(' and ');
-          render(target);
+          Promise.allSettled(Object.values(e.styles).map(face=>face.load())).then(()=>{
+            if (!closed && target.isConnected) render(target);
+          });
         } else if (target.dataset.printIndex !== '3') render(target);
         else (async () => {
           if (!cuts.every(w => e.wts[w.name])) {

@@ -64,7 +64,7 @@ const PRESETS = [
     line:'A handwritten note, tucked between the pages.', words:['Notes','from the','road.'],
     desc:'A light ballpoint hand with uneven edges, quick joins and a forward lean.',
     st:{base:'script',pen:49,maxPen:96,xH:454,asc:728,desc:-269,slant:.12,width:.94,
-      wobble:.73,texture:.37,spacing:.96,ink:'ball',join:'semi',alts:true} },
+      wobble:.73,texture:.37,spacing:.96,ink:'ball',alts:true} },
   { name: 'Kobar', tags: ['Brush', 'Forward slant'], color: '#2038be', ink: '#fff595', accent: '#5164ef',
     line: 'Fast ink, faster nights!', words: ['After', 'the last', 'train!'],
     desc: 'A loaded brush pulled forward at speed. Tapered tips, a high kick on the K and a long cross stroke on the t carry the line.',
@@ -119,14 +119,14 @@ async function setFace(e, otf) {
   e.face = ff; e.family = fam;
 }
 const famCSS = e => e && e.family ? `'${e.family}', var(--ui)` : 'var(--ui)';
-function presetStyle(p) { return { ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
+function presetStyle(p) { return { base:p.external ? 'script' : 'print', ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
 async function compileEntry(e, full, weightOnly = false) {
   if (window.Worker && window.createImageBitmap && window.OffscreenCanvas && location.protocol !== 'file:') {
     let worker;
     try {
       const samples = await Promise.all((e.samples || []).map(async sample =>
         ({ ...sample, img: await createImageBitmap(sample.img) })));
-      worker = new Worker('preset-worker.js');
+      worker = new Worker('preset-worker.js?v=joins1');
       return await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = worker.onmessageerror = reject;
@@ -491,7 +491,7 @@ const QG = [
   { sel: ['#pad'], t: 'Draw here', p: 'Write one letter at a time and sit it on the line. Use the arrows or the strip below to move between letters.' },
   { sel: ['#edPenSec', '#penBtn'], t: 'Pick your pen', p: 'Size sets the stroke, Nib shapes the tip, Ink adds texture. Choose before you write and keep the same pen for every letter.' },
   { sel: ['#padActions'], t: 'Undo or start over', p: 'Clear removes the current letter. Reset all removes every sample. Undo reverses the last change.' },
-  { sel: ['#edOut', '.wstyle'], t: 'Choose the output', p: 'Casual keeps letters apart, Semi-latin joins some, Latin joins every lowercase letter like real cursive. Name your font right above it.' },
+  { sel: ['#edOut', '.wstyle'], t: 'Choose the output', p: 'Print keeps letters separate. Cursive changes the connecting stroke to suit the next letter. Name your font right above it.' },
 ];
 function quickGuide() {
   const steps = QG.map(s => ({ ...s, el: s.sel.map(q => $(q)).find(x => x && x.getBoundingClientRect().width > 0) })).filter(s => s.el);
@@ -775,7 +775,83 @@ $('#phUse').addEventListener('click', () => {
 /* ================= preview & panels ================= */
 let CUR = PRESETS[0].id;
 const draft = { id: 'draft', kind: 'draft', name: 'Your font', color: '#ffdbcb', st: null, samples: [] };
-const curEntry = () => CUR === 'draft' ? draft : FONTS.get(CUR) || draft;
+const normalizeCut = base => base === 'script' || base === 'semi' ? 'script' : 'print';
+const cutLabel = st => st.base === 'script' ? 'Cursive' : 'Print';
+const cutName = st => st.family + ' ' + cutLabel(st);
+const cutFile = st => fileBase(cutName(st));
+const activeCuts = new WeakMap();
+const activeEntry = e => activeCuts.get(e) || e;
+const curEntry = () => CUR === 'draft' ? draft : activeEntry(FONTS.get(CUR)) || draft;
+const cutCache = new WeakMap();
+async function getCut(e,base) {
+  const root = e.sourceEntry || e;
+  if (root === draft) {
+    if (S.base !== base) { S.base = base; paintBase(); changed(); }
+    await ensureFull(draft);
+    if (CUR==='draft') renderPreview();
+    return draft;
+  }
+  if (root.st.base === base && !root.external) return ensureFull(root);
+  const cache = cutCache.get(root) || new Map();
+  cutCache.set(root,cache);
+  if (!cache.has(base)) cache.set(base,(async () => {
+    const other = {...root, sourceEntry:root, st:{...root.st,base}, face:null, family:null,
+      wts:null, full:false, _fullP:null, pendingWeights:null, otf:null, res:null};
+    if (!root.external) return ensureFull(other);
+    const cursive = base === 'script';
+    const labels = root.id === 'loose' ? Object.keys(root.styles) : ['Regular'];
+    const faces = labels.map(label => {
+      if (root.id === 'ballpointe' && !cursive) return root.styles.Print;
+      const suffix = root.id === 'loose' ? '-'+label.toLowerCase().replaceAll(' ','-') : '';
+      const url = root.id === 'ballpointe' ? 'local-fonts/joined-belmonte-cursive.woff2'
+        : 'previews/cuts/'+(cursive?'joined-':'print-')+root.id+suffix+'.woff2';
+      return new FontFace('fff-'+root.id+suffix+'-'+base,'url("'+url+'")');
+    });
+    await faces[0].load();
+    for(const face of faces) document.fonts.add(face);
+    other.styles = Object.fromEntries(labels.map((label,i)=>[label,faces[i]]));
+    other.family = faces[0].family;
+    other.full = true;
+    return other;
+  })().catch(error=>{cache.delete(base); throw error;}));
+  return cache.get(base);
+}
+async function switchCut(e,base,control) {
+  if (base === e.st.base) return;
+  const detail = control.id === 'detailCut';
+  const root = e.sourceEntry || e;
+  control.setAttribute('aria-busy','true');
+  try {
+    const result = await getCut(e,base);
+    if (!control.isConnected || (detail ? $('#detail')._closing : CUR !== e.id)) return;
+    if (root!==draft) activeCuts.set(root,result);
+    if (CUR === e.id) { renderPreview(); renderRight(); }
+    if (!detail) return;
+    const text = $('#tArea').value, scroll = $('#dscroll').scrollTop;
+    const custom = $('#cuArea')?.value;
+    const chosen = $('#ds-test .segc:not(.cutSwitch) [aria-pressed=true]')?.textContent;
+    const sizes = ['tSize','tLead'].map(id=>[id,$('#'+id).value]);
+    releaseDetail(); DET = result; renderDetail(result);
+    $('#tArea').value = text;
+    if (custom != null) $('#cuArea').value = custom;
+    if (chosen) $$('#ds-test .segc:not(.cutSwitch) button').find(b=>b.textContent===chosen)?.click();
+    for (const [id,value] of sizes) {
+      const input = $('#'+id); input.value = value; input.dispatchEvent(new Event('input'));
+    }
+    $('#dscroll').scrollTop = scroll;
+    $('#detailCut [aria-pressed=true]').focus({preventScroll:true});
+  } catch { toast('Could not load this style. Please try again.'); }
+  finally { control.removeAttribute('aria-busy'); }
+}
+function paintCut(control,e) {
+  if (!e?.st) return;
+  for (const b of $$('[data-cut]',control)) {
+    b.setAttribute('aria-pressed',b.dataset.cut===e.st.base);
+    b.onclick = () => {
+      if (!control.hasAttribute('aria-busy')) switchCut(e,b.dataset.cut,control);
+    };
+  }
+}
 const entryName = e => e.id === 'draft' ? (S.dname || (S.editingId ? editingName() : 'Your font')) : e.name;
 function setMode(m) {
   finishIntro();
@@ -794,8 +870,8 @@ function setMode(m) {
 async function select(id) {
   if (id !== 'draft' && !FONTS.has(id) && !(await openMine(id))) return;
   const selected = FONTS.get(id);
-  if (selected?.external && !selected.full) {
-    try { await ensureFull(selected); } catch { openDetail(id); return; }
+  if (selected?.external && !activeCuts.has(selected)) {
+    try { activeCuts.set(selected,await getCut(selected,selected.st.base)); } catch { openDetail(id); return; }
   }
   if (id === 'draft') {
     if (!draft.family) return;
@@ -1172,6 +1248,10 @@ let lastFam = '';
 function renderPreview() {
   const e = curEntry(), isD = CUR === 'draft', pv = $('#pvText');
   pv.style.fontFamily = famCSS(e);
+  paintCut($('#previewCut'),e);
+  const joined = e.st?.base === 'script';
+  $('#tbCalt').hidden = $('#tbKern').hidden = joined;
+  pv.style.fontFeatureSettings = joined || $('#tbCalt').getAttribute('aria-pressed')==='true' ? '"calt" 1' : '"calt" 0';
   if (e.family && e.family !== lastFam && !(isD && lastFam.includes('draft'))) { pv.classList.remove('swap'); void pv.offsetWidth; pv.classList.add('swap'); }
   lastFam = e.family || '';
   $('#tbName').textContent = entryName(e);
@@ -1266,6 +1346,7 @@ function renderRight() {
   paintBase(); $('#altsBtn').setAttribute('aria-checked', S.alts);
   $('#tuneNote').textContent = 'measured from your letters';
   for (const id of ['#baseSec', '#tuneHead', '#altsWrap', '#resetTune']) $(id).hidden = !editable;
+  if (st.base === 'script') $('#altsWrap').hidden = true;
   if (e.external) {
     $('#rKind').textContent = e.designer + ' · Preview';
     $('#tgrid').innerHTML = '<p class="pdesc">' + esc(e.desc) + '</p><button class="pill" id="seeStyles">Compare styles</button>';
@@ -1354,15 +1435,12 @@ $('#closeL').addEventListener('click', closePanels); $('#closeR').addEventListen
 // Sample canvases are replaced on each edit. Slider changes reuse their analysis.
 let analysisCache;
 function styleFor(smp, base, over, alts, meta) {
-  const semi = base === 'semi', mode = semi ? 'script' : base;
-  if (analysisCache?.mode !== mode || analysisCache.samples.length !== smp.length ||
+  if (!analysisCache || analysisCache.samples.length !== smp.length ||
       smp.some(({ch,img,src},i) => {
         const old=analysisCache.samples[i];
         return old.img!==img || old.ch!==ch || old.src!==src;
-      })) analysisCache = {mode, samples:smp, style:TK.analyze(smp,mode)};
-  const st = { ...analysisCache.style };
-  if (semi) st.join = 'semi';
-  if (!st.hand && st.base === 'script') st.slant = Math.max(st.slant || 0, semi ? 0.1 : 0.24); // joined hands lean forward, the way they're taught
+      })) analysisCache = {samples:smp, style:TK.analyze(smp,'print')};
+  const st = { ...analysisCache.style, base:normalizeCut(base) };
   for (const k of Object.keys(over || {})) if (over[k] != null && TUNE.some(t => t.k === k)) st[k] = over[k];
   st.alts = alts !== false; st.seed = 'tulisku';
   st.nib ||= meta.nib || 'round';
@@ -1420,11 +1498,11 @@ function markDownloaded(e) {
 async function saveFontFile(e, name, data, ext) {
   if (await saveFile(name, data, ext) && (e === draft || e.kind === 'mine')) markDownloaded(e);
 }
-async function downloadOTF(id, btn) {
-  const e = id === 'draft' ? draft : (FONTS.get(id) || await openMine(id));
+async function downloadOTF(id, btn, selected) {
+  const e = selected || (id === 'draft' ? draft : activeEntry(FONTS.get(id) || await openMine(id)));
   if (e?.external) return;
   if (!e) return; const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.textContent = 'Building…'; }
-  try { await ensureFull(e); await saveFontFile(e, fileBase(e.st.family) + '-Regular.otf', e.otf.slice(0), 'otf'); }
+  try { await ensureFull(e); await saveFontFile(e, cutFile(e.st) + '-Regular.otf', e.otf.slice(0), 'otf'); }
   catch { toast('Font export failed. Check your letters and try again.'); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
 }
@@ -1483,7 +1561,7 @@ async function editFont(id) {
   for (const ch of [...UP, ...LOW, ...DIG]) if (S.samples[ch]) S.rows[rowOf(ch)].push(ch);
   for (const c of ['H', 'O', 'A']) if (S.rows.up.length < 3 && !S.rows.up.includes(c)) S.rows.up.push(c);
   for (const c of ['n', 'o', 'a']) if (S.rows.low.length < 3 && !S.rows.low.includes(c)) S.rows.low.push(c);
-  S.base = rec.base || 'print'; S.over = { ...(rec.over || {}) }; S.alts = rec.alts !== false; S.nib = rec.nib || 'round'; S.ink = rec.ink || 'smooth'; renderPens(); S.editingId = id; undo.length = 0; $('#undoBtn').disabled = true;
+  S.base = normalizeCut(rec.base); S.over = { ...(rec.over || {}) }; S.alts = rec.alts !== false; S.nib = rec.nib || 'round'; S.ink = rec.ink || 'smooth'; renderPens(); S.editingId = id; undo.length = 0; $('#undoBtn').disabled = true;
   draft.family = null; closeAll(); enterWrite(); changed(); return true;
 }
 
@@ -1623,13 +1701,13 @@ $('#rW').addEventListener('click', async ev => {
     if (ev.target.closest('#wAll')) { if (WSEL.size === 6) WSEL.clear(); else WEIGHTS.forEach(W => WSEL.add(W.name)); renderWeights(); return; }
     if (ev.target.closest('#wGen')) { await buildSome(e, WEIGHTS); return; }
     const d = ev.target.closest('[data-wdl]');
-    if (d) { const W = WEIGHTS.find(x => x.name === d.dataset.wdl); await buildSome(e, [W]); await saveFontFile(e, fileBase(e.st.family) + '-' + W.name + '.otf', e.wts[W.name].otf.slice(0), 'otf'); return; }
+    if (d) { const W = WEIGHTS.find(x => x.name === d.dataset.wdl); await buildSome(e, [W]); await saveFontFile(e, cutFile(e.st) + '-' + W.name + '.otf', e.wts[W.name].otf.slice(0), 'otf'); return; }
     if (ev.target.closest('#wZip')) {
       const list = WEIGHTS.filter(W => WSEL.has(W.name)); if (!list.length) return;
       await buildSome(e, list);
-      if (list.length === 1) { await saveFontFile(e, fileBase(e.st.family) + '-' + list[0].name + '.otf', e.wts[list[0].name].otf.slice(0), 'otf'); return; }
-      const zip = makeZip(list.map(W => ({ name: fileBase(e.st.family) + '/' + fileBase(e.st.family) + '-' + W.name + '.otf', data: new Uint8Array(e.wts[W.name].otf) })));
-      await saveFontFile(e, fileBase(e.st.family) + '-' + (list.length === 6 ? 'Family' : list.length + 'Weights') + '.zip', zip.buffer, 'zip');
+      if (list.length === 1) { await saveFontFile(e, cutFile(e.st) + '-' + list[0].name + '.otf', e.wts[list[0].name].otf.slice(0), 'otf'); return; }
+      const zip = makeZip(list.map(W => ({ name: cutFile(e.st) + '/' + cutFile(e.st) + '-' + W.name + '.otf', data: new Uint8Array(e.wts[W.name].otf) })));
+      await saveFontFile(e, cutFile(e.st) + '-' + (list.length === 6 ? 'Family' : list.length + 'Weights') + '.zip', zip.buffer, 'zip');
 
     }
   } catch { toast('Could not build these weights. Try again.'); }
@@ -1813,8 +1891,7 @@ async function showDetail(id) {
       e=await openMine(id);
     }
     if(!current()) return;
-    if(e) await ensureFull(e);
-    if(e?.id === 'loose') await Promise.all(Object.values(e.styles).map(face=>face.load()));
+    if(e) e = await getCut(e,activeEntry(e).st.base);
     const remaining = earliest - performance.now();
     if (current() && remaining > 0) await sleep(remaining);
   } catch (err) { if (!current()) return; console.error(err); D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>${e?.external ? esc(e.name) + ' is unavailable on this device' : 'This font could not be built'}</h2>${e?.external ? '' : '<p>Your other fonts are still available.</p>'}<button class="pill" id="retryDetail">Try again</button></div>`; $('#dBack').addEventListener('click', closeDetail); $('#retryDetail').onclick = () => showDetail(id); return; }
@@ -1828,7 +1905,7 @@ function headBg(e) { return { bg: PAT[e.id] || e.color || '#ffdbcb', ink: INK[e.
 function makeMyVersion(e) {
   if (!newFont('Start a new draft inspired by ' + e.name + '? This replaces your current draft. Saved fonts will stay available.')) return;
   closeDetail();
-  S.base = e.st.join === 'semi' ? 'semi' : e.st.base;
+  S.base = e.st.base;
   S.over = { wobble: e.st.wobble, texture: e.st.texture, width: e.st.width };
   S.nib = e.st.nib || 'round'; S.ink = 'smooth'; S.alts = true;
   S.pen = e.st.pen > 95 ? 'spidol' : e.st.pen < 45 ? 'pensil' : 'pulpen';
@@ -1844,7 +1921,7 @@ function glyphGroups(res) {
 const gName = (res, ch) => res.names.find(n => res.glyphs[n] && res.glyphs[n].ch === ch && !n.includes('.alt'));
 function styleSamples(e) {
   if (e.id === 'smooth') return ['ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789 &?!@#$%'].map((line,i) =>
-    `<div class="sec"><b>${['Uppercase','Lowercase','Numbers & symbols'][i]}</b><p style="font:400 clamp(30px,4vw,56px)/1.35 Smooth;overflow-wrap:anywhere">${esc(line)}</p></div>`).join('');
+    `<div class="sec"><b>${['Uppercase','Lowercase','Numbers & symbols'][i]}</b><p style="font:400 clamp(30px,4vw,56px)/1.35 ${e.family};overflow-wrap:anywhere">${esc(line)}</p></div>`).join('');
 
   return Object.entries(e.styles).map(([style, face]) =>
     `<div class="sec"><b>${style}</b><p style="font-family:${face.family};font-size:clamp(28px,4vw,56px);overflow-wrap:anywhere">${esc(e.name)}<br>Letters from home, 0123456789</p></div>`).join('');
@@ -1854,7 +1931,7 @@ function renderDetail(e) {
   const i = e.res?.info, isMine = e.kind === 'mine';
   $('#detail').innerHTML = `<button class="dclose" id="dBack" aria-label="Close details" title="Close">${icon('x', 17)}</button><div class="dscroll" id="dscroll">
   <div class="dhead${headBg(e).ink.startsWith('#f') ? ' dk' : ''}" style="background:${headBg(e).bg};color:${headBg(e).ink};--hk:${headBg(e).ink}">
-    <div><h1 class="dname" style="font-family:${famCSS(e)}">${esc(e.name)}</h1><p class="dmeta">Handwritten font · by ${esc(e.designer || 'FFFonts')} · ${isMine ? 'made ' + fdate(e.created || Date.now()) + ' · ' : ''}${e.external ? (Object.keys(e.styles).length>2 ? Object.keys(e.styles).length+' styles' : Object.keys(e.styles).join(' & ')) : `version 1.000 · 6 weights · ${num(i.glyphCount)} glyphs`}</p></div>
+    <div><h1 class="dname" style="font-family:${famCSS(e)}">${esc(e.name)}</h1><p class="dmeta">${cutLabel(e.st)} · by ${esc(e.designer || 'FFFonts')} · ${isMine ? 'made ' + fdate(e.created || Date.now()) + ' · ' : ''}${e.external ? (Object.keys(e.styles).length>2 ? Object.keys(e.styles).length+' styles' : Object.keys(e.styles).join(' & ')) : `version 1.000 · 6 weights · ${num(i.glyphCount)} glyphs`}</p></div>
     <div class="dact"><button class="pill acc" id="dTryIt">${icon('type', 14)}Try it</button>${e.external ? '' : `<button class="pill" id="dCust">${icon('sliders', 14)}Customize</button>${isMine ? `<button class="pill" id="dEdit">${icon('pen', 14)}Edit letters</button>` : e.id === 'draft' ? `<button class="pill" id="dTry">${icon('save', 14)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill" id="dMine">${icon('pen', 14)}Start a similar font</button>`}<span class="dsep"></span><button class="pill ghost" id="dDl">${icon('download', 14)}Download .otf</button><button class="pill ghost" id="dPdf">${icon('file', 14)}PDF guide</button>${isMine ? `<button class="pill ghost" id="dDel">${icon('trash', 14)}Delete</button>` : ''}`}</div>
   </div>
   <div class="dbody"><nav class="dnav" aria-label="Font sections">${sectionsList.map(([k, l], n) => `<button data-tab="${k}" aria-current="${n === 0}"><i>${String(n + 1).padStart(2, '0')}</i>${l}</button>`).join('')}</nav>
@@ -1864,7 +1941,7 @@ function renderDetail(e) {
   $('#dTryIt').addEventListener('click', () => { goTab('test'); const ta = $('#tArea'); if (ta) { ta.focus({ preventScroll: true }); ta.select(); } });
   $('#dCust')?.addEventListener('click', () => goTab('custom'));
   if ($('#dMine')) $('#dMine').addEventListener('click', () => makeMyVersion(e));
-  $('#dDl')?.addEventListener('click', () => downloadOTF(e.id, $('#dDl')));
+  $('#dDl')?.addEventListener('click', () => downloadOTF(e.id, $('#dDl'), e));
   $('#dPdf')?.addEventListener('click', () => makePDF(e, $('#dPdf')));
   if (isMine) {
     $('#dEdit').addEventListener('click', () => editFont(e.id));
@@ -1872,7 +1949,23 @@ function renderDetail(e) {
   } else if ($('#dTry')) $('#dTry').addEventListener('click', () => { closeDetail(); openSave(); });
   $$('.dnav [data-tab]').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
   showAll(e, sectionsList);
+  paintCut($('#detailCut'),e);
   const test = $('#tArea'), custom = $('#cuArea');
+  if (e.st.base==='script') {
+    const example = $('.joinSample');
+    const compare = () => {
+      const cp = test.value.codePointAt(test.selectionStart);
+      const ch = cp == null ? Array.from(test.value).pop() : String.fromCodePoint(cp);
+      if (/^\p{L}$/u.test(ch || '')) example.textContent = Array.from('bcniv',next=>ch+next).join(' ');
+    };
+    for (const event of ['select','click','keyup','input']) test.addEventListener(event, compare);
+    $('#tCalt').closest('.tune').hidden = true;
+    $('#tTrack').closest('.tune').hidden = true;
+  }
+  if (!e.external && e.st.base==='script') {
+    $('#fKern').closest('.demo').hidden = true;
+    $('#fCalt').closest('.two').style.gridTemplateColumns = '1fr';
+  }
   if (!e.external && !i.alternates) {
     $('#tCalt').closest('label').hidden = true;
     $('#fCalt').closest('.demo').hidden = true;
@@ -1888,13 +1981,13 @@ function renderDetail(e) {
     chooser.setAttribute('aria-label', e.name + ' style');
     chooser.innerHTML = Object.keys(e.styles).map((style,i) =>
       `<button aria-pressed="${i===0}">${esc(style)}</button>`).join('');
-    test.before(chooser);
+    ($('.joinSample') || test).before(chooser);
     chooser.onclick = event => {
       const selected = event.target.closest('button');
       if (!selected) return;
       for (const btn of chooser.children) btn.setAttribute('aria-pressed', btn === selected);
       const family = e.styles[selected.textContent].family;
-      for (const el of $$('#ds-test textarea, #ds-test .water p')) el.style.fontFamily = family;
+      for (const el of $$('#ds-test textarea, #ds-test .water p, #ds-test .joinSample')) el.style.fontFamily = family;
     };
   }
   const scroll = $('#dscroll'), nav = $('.dnav'), sections = $$('.dsec'), tabs = $$('[data-tab]', nav);
@@ -1929,12 +2022,17 @@ function renderDetail(e) {
 function showAll(e, sectionsList) {
   const r = e.res, i = r?.info, st = e.st, fam = famCSS(e), isMine = e.kind === 'mine', P = $('#dpanel');
   const typoAsc = Math.round(Math.max(st.asc, TK.CAP) + 160), typoDesc = Math.round(st.desc - 90), mp = minPt(st.pen);
-  const css = `@font-face {\n  font-family: "${st.family}";\n  src: url("${fileBase(st.family)}-Regular.otf") format("opentype");\n  font-display: swap;\n}\n\nh1, .handwritten {\n  font-family: "${st.family}", cursive;\n  font-feature-settings: "calt" 1, "kern" 1;\n}`;
+  const css = `@font-face {\n  font-family: "${cutName(st)}";\n  src: url("${cutFile(st)}-Regular.otf") format("opentype");\n  font-display: swap;\n}\n\nh1, .handwritten {\n  font-family: "${cutName(st)}", cursive;\n  font-feature-settings: "calt" 1, "kern" 1;\n}`;
   const preset = PRESETS.find(p => p.id === e.id);
   const H = {
     test: () => `<div class="tester">
+      <div class="cutHeading">
+        <div id="detailCut" class="segc bsel cutSwitch" role="group" aria-label="Letter style"><button data-cut="print">Print</button><button data-cut="script">Cursive</button></div>
+        <span>${st.base==='script' ? 'Select a letter to compare its five joins.' : 'Letters stay separate.'}</span>
+      </div>
       <div class="tctl">${[{ k: 'Size', ic: 'type', label: 'Size', min: 14, max: 160, step: 1, f: v => v + ' px', v: 64 }, { k: 'Track', ic: 'spacing', label: 'Tracking', min: -0.1, max: 0.4, step: 0.01, f: v => (+v).toFixed(2) + ' em', v: 0 }, { k: 'Lead', ic: 'menu', label: 'Leading', min: 0.8, max: 2, step: 0.05, f: v => (+v).toFixed(2), v: 1.2 }].map(t => tuneCtl(t, t.v, 't' + t.k, 't' + t.k + 'V', t.v, false)).join('')}
         <div class="tune"><span class="tlb">${icon('sparkle', 15)}<span>Features</span></span><div class="tsw"><label class="chipt"><input type="checkbox" id="tCalt" checked><span>Alternates</span></label><label class="chipt"><input type="checkbox" id="tKern" checked><span>Kerning</span></label></div></div></div>
+      ${st.base==='script' ? `<div class="joinSample" style="font-family:${fam}">ab ac an ai av</div>` : ''}
       <textarea class="tarea" id="tArea" spellcheck="false" aria-label="Test text" style="font-family:${fam}">${esc(e.desc && isMine ? e.name + '\n' + e.desc : e.name + '\n' + (preset ? preset.line : 'I love writing letters to Grandma.'))}</textarea>
       <div class="water">${[14, 18, 24, 32, 48, 72].map(s => `<div><span>${s} px</span><p style="font-family:${fam};font-size:${s}px">A short sentence to see ${esc(e.name)} at this size.</p></div>`).join('')}</div></div>`,
     weights: () => `<p class="lede">Six weights from the same hand, Thin to Black. Each is its own .otf, so apps group them as one family.</p>
@@ -1947,23 +2045,23 @@ The quick brown fox jumps over the lazy dog.
 AaBbCcDdEe 0123456789</textarea></div></div>`,
     lockup: Lockup.markup,
     mockups: () => `<div class="mkgrid2">${Mockups.markup()}</div>`,
-    glyphs: () => `<p class="lede">${num(i.glyphCount)} glyphs, including ${i.alternates} alternates for lowercase letters. ${i.fromSamples ? `Written by hand: <b style="color:var(--ink)">${esc(i.sampleChars)}</b>.` : ''} Pick a character to see its measurements.</p>
+    glyphs: () => `<p class="lede">${num(i.glyphCount)} glyphs, including ${i.alternates} alternates ${st.base==='script'?'for contextual joins':'for lowercase letters'}. ${i.fromSamples ? `Written by hand: <b style="color:var(--ink)">${esc(i.sampleChars)}</b>.` : ''} Pick a character to see its measurements.</p>
       <div class="gwrap"><div>${glyphGroups(r).map(([t, a]) => `<div class="gsub">${t}</div><div class="ggrid">${a.map(c => `<button data-g="${esc(c)}" tabindex="-1" aria-pressed="false" style="font-family:${fam}" aria-label="Character ${esc(c)}">${esc(c)}</button>`).join('')}</div>`).join('')}</div><aside class="insp" id="inspector"><button class="lnk" id="glyphDetails" aria-controls="insp" aria-expanded="false">Show all measurements</button><div id="insp" aria-live="polite"></div></aside></div>`,
     metrics: () => `<p class="lede">All values in font units. One em is 1,000 units, so at 100 px one unit is 0.1 px.</p><div class="metric" id="metric"></div>
       <div class="two" style="margin-top:18px"><div><div class="big-fig acc">${Math.round(st.xH / TK.CAP * 100)}%</div><p class="muted">lowercase height compared with capitals (x-height ${num(st.xH)} : cap height ${num(TK.CAP)})</p></div><div><div class="big-fig">${Math.round(st.pen)} units</div><p class="muted">average stroke weight, ${(st.pen / 10).toFixed(1)}% of the em</p></div></div>`,
     features: () => `<div class="two">
-      <div class="demo"><div class="hd"><b>Contextual alternates (calt)</b><label class="small"><input type="checkbox" id="fCalt" checked> on</label></div><div class="txt" id="fCaltT" style="font-family:${fam}">aaaa eeee nnnn</div><p class="small muted">Each lowercase letter has 3 versions. Repeated letters switch versions automatically, so writing looks natural. On by default in browsers, Word, Canva, Figma and Adobe apps.</p></div>
+      <div class="demo"><div class="hd"><b>Contextual alternates (calt)</b><label class="small"><input type="checkbox" id="fCalt" checked> on</label></div><div class="txt" id="fCaltT" style="font-family:${fam}">${st.base==='script'?'ab ac an ai av':'aaaa eeee nnnn'}</div><p class="small muted">${st.base==='script'?'Five exit strokes match five different letter shapes. Enable contextual alternates and keep tracking at zero for continuous writing.':'Each lowercase letter has three forms that alternate as you type.'}</p></div>
       <div class="demo"><div class="hd"><b>Kerning (kern)</b><label class="small"><input type="checkbox" id="fKern" checked> on</label></div><div class="txt" id="fKernT" style="font-family:${fam}">AVATAR Tofu Ya</div><p class="small muted">${num(i.kernPairs)} letter pairs are tightened or loosened automatically, based on their shapes.</p></div></div>`,
     languages: () => `<div class="two"><div class="bars">${TK.charsets(r).map(s => `<div class="bar"><b><span>${s.name}</span><span>${s.n} of ${s.of}</span></b><i><s style="width:${(s.n / s.of * 100).toFixed(1)}%"></s></i></div>`).join('')}</div>
       <div><p>The character set covers these languages:</p><div class="langs">${LANGS.map(l => `<span>${l}</span>`).join('')}</div></div></div>`,
     specs: () => `<div class="scroll"><table class="spec"><thead><tr><th>Property</th><th>Value</th><th>Where it lives</th></tr></thead><tbody>
-      ${[['Family name', esc(st.family), 'name IDs 1 and 16'], ['Weights', 'Thin, Regular, Medium, SemiBold, Bold, Black', 'usWeightClass 100 to 900, one .otf each'], ['PostScript name', esc(fileBase(st.family).replace(/-/g, '')) + '-Regular', 'name ID 6'], ['Version', '1.000', 'name ID 5'], ['Format', 'OpenType CFF (.otf)', 'Works on macOS, Windows, iOS, Android and the web'],
+      ${[['Family name', esc(cutName(st)), 'name IDs 1 and 16'], ['Weights', 'Thin, Regular, Medium, SemiBold, Bold, Black', 'usWeightClass 100 to 900, one .otf each'], ['PostScript name', esc(cutFile(st).replace(/-/g, '')) + '-Regular', 'name ID 6'], ['Version', '1.000', 'name ID 5'], ['Format', 'OpenType CFF (.otf)', 'Works on macOS, Windows, iOS, Android and the web'],
         ['Units per em', '1,000', 'head.unitsPerEm'], ['Cap height', num(TK.CAP), 'OS/2 sCapHeight'], ['x-height', num(st.xH), 'OS/2 sxHeight'], ['Ascender', num(st.asc), 'height of b, d, h, k, l'], ['Descender', num(st.desc), 'depth of g, j, p, q, y'],
-        ['Vertical metrics', `typo ${num(typoAsc)} / ${num(typoDesc)}, line gap 0`, 'hhea equals typo, USE_TYPO_METRICS on, win covers every glyph'], ['Glyph count', num(i.glyphCount), 'includes .notdef and space'], ['Kerning pairs', num(i.kernPairs), 'GPOS PairPos format 2, class-based'], ['Contextual alternates', `${i.alternates} glyphs`, 'GSUB calt, 3-step cycle'],
-        ['Letter style', st.base === 'script' ? (st.join === 'semi' ? 'Semi-latin, partly joined' : 'Latin, fully joined') : 'Casual', ''], ['Slant', Math.round(Math.atan(st.slant) * 180 / Math.PI) + '°', ''], ['Embedding', 'Installable', 'OS/2 fsType 0'], ['Vendor', 'FFFN', 'OS/2 achVendID']].map(rw => `<tr><td>${rw[0]}</td><td>${rw[1]}</td><td class="muted">${rw[2]}</td></tr>`).join('')}
+        ['Vertical metrics', `typo ${num(typoAsc)} / ${num(typoDesc)}, line gap 0`, 'hhea equals typo, USE_TYPO_METRICS on, win covers every glyph'], ['Glyph count', num(i.glyphCount), 'includes .notdef and space'], ['Kerning pairs', num(i.kernPairs), 'GPOS PairPos format 2, class-based'], ['Contextual alternates', `${i.alternates} glyphs`, st.base==='script'?'GSUB calt, five contextual forms':'GSUB calt, 3-step cycle'],
+        ['Letter style', cutLabel(st), ''], ['Slant', Math.round(Math.atan(st.slant) * 180 / Math.PI) + '°', ''], ['Embedding', 'Installable', 'OS/2 fsType 0'], ['Vendor', 'FFFN', 'OS/2 achVendID']].map(rw => `<tr><td>${rw[0]}</td><td>${rw[1]}</td><td class="muted">${rw[2]}</td></tr>`).join('')}
       </tbody></table></div>`,
     use: () => `<div class="guide">
-      <div><b>Mac</b><ol><li>Download the .otf file.</li><li>Double-click it.</li><li>Click Install in Font Book.</li><li>Reopen your design app and look for "${esc(st.family)}".</li></ol></div>
+      <div><b>Mac</b><ol><li>Download the .otf file.</li><li>Double-click it.</li><li>Click Install in Font Book.</li><li>Reopen your design app and look for "${esc(cutName(st))}".</li></ol></div>
       <div><b>Windows</b><ol><li>Download the .otf file.</li><li>Right-click it and choose Install for all users.</li><li>Reopen Word, PowerPoint or Photoshop.</li></ol></div>
       <div><b>Canva, Figma and phones</b><ol><li>Canva Pro: Brand Kit, then Upload a font.</li><li>Figma: install it on your computer, then use it through the Figma desktop app or font installer.</li><li>iPhone and Android: install with a font manager app, or upload it to Canva.</li></ol></div></div>
       <div class="two" style="margin-top:16px"><div><b>For t-shirts and screen printing</b><p class="muted" style="margin-top:6px">So lines don't break up in print, use at least <b style="color:var(--ink)">${mp} pt</b>. At that size the stroke is about 0.8 mm and capitals are ${(0.7 * mp * 0.3528 / 10).toFixed(1)} cm tall. Before sending to a printer or DTF shop, convert text to outlines (Create Outlines in Illustrator, Outline Stroke or Flatten in Figma) so the font can't be swapped.</p></div>
@@ -2032,7 +2130,7 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
       b.disabled = true; b.textContent = 'Building…';
       try {
         const { otf } = await compileEntry({ ...V, st }, true, true);
-        await saveFile(fileBase(st.family) + '-Regular.otf', otf, 'otf');
+        await saveFile(cutFile(st) + '-Regular.otf', otf, 'otf');
       } catch { toast('Could not export this version. Try again.'); }
       finally { b.disabled = false; b.innerHTML = old; }
     });
@@ -2067,8 +2165,8 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
     }, { root: $('#dscroll'), rootMargin: '120px' });
     observer.observe(section); detailObservers.push(observer);
     $('#ds-weights').addEventListener('click', async ev => {
-      const d = ev.target.closest('[data-dwdl]'); if (d) { const W = WEIGHTS.find(x => x.name === d.dataset.dwdl); await saveFontFile(e, fileBase(st.family) + '-' + W.name + '.otf', e.wts[W.name].otf.slice(0), 'otf'); return; }
-      if (ev.target.closest('#dwZip')) { const zip = makeZip(WEIGHTS.map(W => ({ name: fileBase(st.family) + '/' + fileBase(st.family) + '-' + W.name + '.otf', data: new Uint8Array(e.wts[W.name].otf) }))); await saveFontFile(e, fileBase(st.family) + '-Family.zip', zip.buffer, 'zip'); }
+      const d = ev.target.closest('[data-dwdl]'); if (d) { const W = WEIGHTS.find(x => x.name === d.dataset.dwdl); await saveFontFile(e, cutFile(st) + '-' + W.name + '.otf', e.wts[W.name].otf.slice(0), 'otf'); return; }
+      if (ev.target.closest('#dwZip')) { const zip = makeZip(WEIGHTS.map(W => ({ name: cutFile(st) + '/' + cutFile(st) + '-' + W.name + '.otf', data: new Uint8Array(e.wts[W.name].otf) }))); await saveFontFile(e, cutFile(st) + '-Family.zip', zip.buffer, 'zip'); }
     });
   }
   if (tab === 'test') {
@@ -2151,7 +2249,7 @@ async function makePDF(e, btn) {
     const PW = 1240, PHh = 1754, M = 96, ui = '"Helvetica Neue", Helvetica, Arial, sans-serif', hf = `"${e.family}"`;
     const r = e.res, st = e.st, i = r.info, pages = [];
     const page = (bg = '#ffffff') => { const c = document.createElement('canvas'); c.width = PW; c.height = PHh; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, PW, PHh); x.fillStyle = '#16181c'; pages.push(c); return x; };
-    const foot = (x, n) => { x.font = `500 20px ${ui}`; x.fillStyle = '#606773'; x.fillText(`${st.family} · font guide · page ${n} · FFFonts`, M, PHh - 56); x.fillStyle = '#16181c'; };
+    const foot = (x, n) => { x.font = `500 20px ${ui}`; x.fillStyle = '#606773'; x.fillText(`${cutName(st)} · font guide · page ${n} · FFFonts`, M, PHh - 56); x.fillStyle = '#16181c'; };
     const fit = (x, text, max, size, family) => { let s = size; do { x.font = `${s}px ${family}`; s -= 4; } while (x.measureText(text).width > max && s > 20); return s + 4; };
     let x = page(e.color);
     x.font = `600 26px ${ui}`; x.fillText('Handwritten font', M, M + 20);
@@ -2162,7 +2260,7 @@ async function makePDF(e, btn) {
     x.font = `64px ${hf}`; x.fillText('This morning I wrote', M, 1250); x.fillText('with a brand new pencil.', M, 1340);
     x.font = `500 24px ${ui}`; x.fillText(`Version 1.000 · ${num(i.glyphCount)} glyphs · ${num(i.kernPairs)} kerning pairs${e.kind === 'mine' ? ' · ' + fdate(e.created || Date.now()) : ''}`, M, PHh - 120);
     x = page(); x.font = `400 70px ${hf}`; x.fillText('Characters', M, M + 60);
-    x.font = `400 24px ${ui}`; x.fillStyle = '#606773'; x.fillText('Every character you can type. Lowercase alternates appear automatically as you type.', M, M + 110); x.fillStyle = '#16181c';
+    x.font = `400 24px ${ui}`; x.fillStyle = '#606773'; x.fillText('Every character you can type. Enable contextual alternates to see the handwriting variations.', M, M + 110); x.fillStyle = '#16181c';
     const all = glyphGroups(r).flatMap(g => g[1]), cols = 16, cw = (PW - 2 * M) / cols;
     all.forEach((c, k) => { const cx = M + (k % cols) * cw, cy = M + 170 + Math.floor(k / cols) * cw; x.fillStyle = '#f3f4f6'; x.fillRect(cx + 2, cy + 2, cw - 4, cw - 4); x.fillStyle = '#16181c'; x.font = `${cw * 0.5}px ${hf}`; const w = x.measureText(c).width; x.fillText(c, cx + (cw - w) / 2, cy + cw * 0.66); });
     foot(x, 2);
@@ -2190,8 +2288,8 @@ async function makePDF(e, btn) {
     foot(x, 4);
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     pages.forEach((c, n) => { if (n) pdf.addPage(); pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297); });
-    pdf.setProperties({ title: `${st.family} font guide`, author: e.designer || 'FFFonts', creator: 'FFFonts' });
-    await saveFile(fileBase(st.family) + '-guide.pdf', pdf.output('arraybuffer'), 'pdf');
+    pdf.setProperties({ title: `${cutName(st)} font guide`, author: e.designer || 'FFFonts', creator: 'FFFonts' });
+    await saveFile(cutFile(st) + '-guide.pdf', pdf.output('arraybuffer'), 'pdf');
   } catch (err) { console.error(err); toast('The PDF could not be made. Check your connection and try again.'); }
   finally { btn.disabled = false; btn.innerHTML = old; }
 }
@@ -2351,7 +2449,7 @@ async function init() {
   await Promise.all([resolveSmooth(),resolveBallpointe(),resolveLoose()]);
   for (const p of PRESETS) FONTS.set(p.id, { ...p, kind: 'preset', st: presetStyle(p) });
   const d = lsGet('tulisku.draft.v1');
-  if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = d.base || 'print'; S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }
+  if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = normalizeCut(d.base); S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }
   storeP.then(() => {
     if (S.editingId && !MINE.some(r => r.id === S.editingId)) S.editingId = null;
     syncDraftStatus(); renderSteps();

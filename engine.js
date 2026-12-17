@@ -39,7 +39,7 @@ function skel() {
   return SK;
 }
 
-const SEMI_BREAK = 'bdfgjklopqrstvwxyz'; // semi-cursive: these letters lift the pen before the next one
+
 const LC_X = 'acemnorsuvwxz', LC_ASC = 'bdfhklt', LC_DESC = 'gpqy';
 const isUp = c => /^[A-Z]$/.test(c), isLow = c => /^[a-z]$/.test(c), isDig = c => /^[0-9]$/.test(c);
 const LOWMAP = new Set([...'abcdefghijklmnopqrstuvwxyz', ':', ';', '-', '~', '+', '=', '*', '<', '>', '.', ',']);
@@ -833,6 +833,9 @@ const markShape = {
 
 /* ---------- build ---------- */
 function build(samples, st, opt = {}) {
+  // Use the same handwritten masters for both cuts, including sampled lowercase.
+  const cursive = st.base === 'script';
+  if (cursive) st = {...st, base:'print'};
   const t0 = Date.now();
   const SMP = {}; for (const s of samples || []) if (s.img && sampleStats(s)) SMP[s.ch] = s;
   const DER = opt.derive === false ? {} : deriveSamples(SMP, st); for (const [ch, s] of Object.entries(DER)) if (sampleStats(s)) SMP[ch] = s;
@@ -873,12 +876,11 @@ function build(samples, st, opt = {}) {
   function baseRecipe(ch, alt = 0, extra = {}) {
     const r = rng(hash(ch + '|' + alt) ^ seed0);
     const varAmt = alt ? Math.max(0.45, st.wobble) : st.wobble * 0.6;
-    const script = st.base === 'script' && isLow(ch);
-    const rot = (r() - 0.5) * 2 * varAmt * (script ? 0.012 : 0.045);
-    const dy = script ? 0 : (r() - 0.5) * 2 * varAmt * 20;
+    const rot = (r() - 0.5) * 2 * varAmt * .045;
+    const dy = (r() - 0.5) * 2 * varAmt * 20;
     const sc = 1 + (r() - 0.5) * varAmt * (alt ? 0.07 : 0.03);
     const smp = SMP[ch];
-    if (smp && !script) { // cursive lowercase is always drawn from joined skeletons so every letter connects
+    if (smp) {
       let img = smp.img; if (extra.dotless) img = dotlessImg(img);
       const { M, morph } = sampleMatrix(smp, st); const s2 = sampleStats(smp);
       const cx = app(M, [s2.left + s2.w / 2, 0])[0];
@@ -887,7 +889,7 @@ function build(samples, st, opt = {}) {
       if (alt) ops.warp = hash(ch + alt) ^ seed0;
       return ops;
     }
-    const sk = letterPath(ch, st) || skelStrokes(ch, st, { ...extra, origin: script }); if (!sk) return null;
+    const sk = letterPath(ch, st) || skelStrokes(ch, st, extra); if (!sk) return null;
     let strokes;
     if (st.hand) { let y0 = Infinity, y1 = -Infinity; for (const s of sk) for (const p of s) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const size = Math.max(st.xH, y1 - y0); strokes = sk.map((s,i) => handShape(s, st.hand, size, i+hash(ch)%97, st.slant, ch)); }
     else strokes = sk.map(s => chaikin(s));
@@ -895,22 +897,6 @@ function build(samples, st, opt = {}) {
     let bx0 = Infinity, bx1 = -Infinity; for (const s of strokes) for (const p of s) { bx0 = Math.min(bx0, p[0]); bx1 = Math.max(bx1, p[0]); }
     const MJ = mul(T(0, dy), about(mul(R(rot), S(sc, sc)), (bx0 + bx1) / 2, 0));
     strokes = tfStrokes(strokes, MJ);
-    let join = null;
-    if (script) { // pull the first and last strokes onto one shared join line so neighbours meet exactly
-      const m = SKM.script, Yc = (m.base - 17) * st.xH / (m.base - m.x), en = app(MJ, [st.slant * Yc, Yc]);
-      const ease = (sk, atStart, tx, ty) => { const L = sk.length, k = Math.min(9, L - 1); if (k < 1) return; const p0 = atStart ? sk[0] : sk[L - 1], ddx = tx == null ? 0 : tx - p0[0], ddy = ty - p0[1];
-        for (let i = 0; i <= k; i++) { const j = atStart ? i : L - 1 - i, w = Math.pow(1 - i / k, 2); sk[j] = [sk[j][0] + ddx * w, sk[j][1] + ddy * w]; } };
-      const tol = Math.max(70, pen * 2.2); let bi = null, bo = null;
-      strokes.forEach((sk, n) => { if (sk.length < 3) return; for (const atS of [true, false]) { const q = atS ? sk[0] : sk[sk.length - 1];
-        if (Math.hypot(q[0] - en[0], q[1] - en[1]) < tol * 1.6 && (!bi || q[0] < bi.q[0])) bi = { n, atS, q };
-        if (Math.abs(q[1] - en[1]) < tol && q[0] > en[0] + 20 && (!bo || q[0] > bo.q[0])) bo = { n, atS, q }; } });
-      if (bi && bo && bi.n === bo.n && bi.atS === bo.atS) bi = null;
-      if (bi) ease(strokes[bi.n], bi.atS, en[0], en[1]);
-      if (bo) ease(strokes[bo.n], bo.atS, null, en[1]);
-      const ex = bo && (bo.atS ? strokes[bo.n][0] : strokes[bo.n][strokes[bo.n].length - 1]);
-      if (bo) join = { entry: bi ? en : null, exit: [ex[0], en[1]] }; else if (bi) join = { entry: en, exit: null };
-      if (join && st.join === 'semi' && SEMI_BREAK.includes(ch)) join.exit = null;
-    }
     let ops;
     if (st.glitch) { // raw, broken strokes: split, knock off line, vary the brush per stroke
       const g = rng(hash(ch + '|g' + alt) ^ seed0), G = st.glitch, pieces = [];
@@ -929,7 +915,6 @@ function build(samples, st, opt = {}) {
       const sw = swashOps(ch, strokes, alt);
       if (sw.length) { let a = Infinity, b = -Infinity; for (const s of strokes) for (const p of s) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); } ops = ops.concat(sw); ops.core = [a - pen / 2, b + pen / 2]; }
     }
-    if (join) { ops.entry = join.entry; ops.exit = join.exit; }
     return ops;
   }
   const shift = (ops, M) => ops.map(o => o.k === 'str' ? { ...o, strokes: tfStrokes(o.strokes, M) } : { ...o, M: mul(M, o.M) });
@@ -939,7 +924,7 @@ function build(samples, st, opt = {}) {
     let res = renderOps(ops, { texture: st.texture * Math.min(16, 5 + pen * 0.12), seed: hash(name) ^ seed0, nib: st.nib, ink: st.ink, hand: st.hand, ...ropt });
     if (ops.warp) res = warp(res, ops.warp, Math.max(0.5, st.wobble));
     if (!res.bbox) return;
-    glyphs[name] = { ...res, ...info, entry: ops.entry, exit: ops.exit, core: ops.core }; recipes[name] = ops;
+    glyphs[name] = { ...res, ...info, core: ops.core }; recipes[name] = ops;
   }
   function warp(res, seed, a) {
     const n1 = noise1(seed), n2 = noise1(seed ^ 77), k = 7 * a;
@@ -983,7 +968,6 @@ function build(samples, st, opt = {}) {
       if (mk === 'cedilla' && 'GKLNRgklnr'.includes(base)) mk = 'commab';
       ops = ops.concat(markOps(mk, bname, upper));
     }
-    ops.entry = recipes[bname].entry; ops.exit = recipes[bname].exit;
     make(ch, ops, { uni: [ch.codePointAt(0)], ch });
   }
   const want = opt.preview ? [] : LATIN1.concat(EXTA);
@@ -1035,7 +1019,7 @@ function build(samples, st, opt = {}) {
     P('±', [strokeOp([[[-r * 1.2, c + 40], [r * 1.2, c + 40]], [[0, c - r + 40], [0, c + r + 40]], [[-r * 1.2, c - r - 40], [r * 1.2, c - r - 40]]], pen)]); }
 
   // alternates for lowercase (contextual variety)
-  const altN = st.alts ? 2 : 0;
+  const altN = !cursive && st.alts ? 2 : 0;
   for (let a = 1; a <= altN; a++) for (const ch of 'abcdefghijklmnopqrstuvwxyz') make(ch + '.alt' + a, baseRecipe(ch, a), { uni: [], ch, alt: a });
 
   /* spacing */
@@ -1058,19 +1042,13 @@ function build(samples, st, opt = {}) {
     for (let b = 0; b < NB; b++) { const yc = YLO + (b + 0.5) * BAND; if (yc < z0 || yc > z1 || isNaN(pr.L[b])) continue; nl++; if (pr.L[b] - bx0 < Math.max(pen * 0.9, w * 0.1)) fl++; if (bx1 - pr.R[b] < Math.max(pen * 0.9, w * 0.1)) fr++; }
     const rl = nl ? fl / nl : 0.5, rr = nl ? fr / nl : 0.5;
     let lsb = sbBase * (0.55 + 0.45 * rl), rsb = sbBase * (0.55 + 0.45 * rr);
-    if (st.base === 'script' && lower && !g.entry && !g.exit) { lsb *= 0.4; rsb *= 0.4; }
-    if (',.'.includes(g.ch)) { lsb *= 0.8; rsb *= 0.9; }
-    let dx = lsb - bx0, adv = w + lsb + rsb;
-    if (st.base === 'script' && (g.entry || g.exit)) { // joined letters: the advance lands the next entry exactly on this exit
-      const ex0 = g.entry ? g.entry[0] : bx0 - lsb * 0.6; dx = -ex0;
-      adv = g.exit ? g.exit[0] - ex0 : bx1 - ex0 + rsb * 0.7; }
-    // Let the long capital exit sit under the first lowercase join.
+    const dx = lsb - bx0, adv = w + lsb + rsb;
     g.polys = g.polys.map(P => P.map(([x, y]) => [x + dx, y]));
     g.bbox = [bx0 + dx, g.bbox[1], bx1 + dx, g.bbox[3]];
     g.adv = Math.max(0, Math.round(adv));
     g.prof = { L: pr.L.map(v => v + dx), R: pr.R.map(v => v + dx) };
   }
-  const space = Math.round((st.base === 'script' ? 0.24 : 0.27) * UPM * Math.max(0.85, st.width) * st.spacing + pen * 0.3);
+  const space = Math.round((cursive ? 0.24 : 0.27) * UPM * Math.max(0.85, st.width) * st.spacing + pen * 0.3);
 
   /* kerning */
   const kset = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,;:-\'"?!()/&’‘“”'].filter(c => glyphs[c]);
@@ -1084,12 +1062,11 @@ function build(samples, st, opt = {}) {
     }
     return best;
   }
-  const scr = st.base === 'script';
-  const refPairs = (scr ? [['H', 'H'], ['I', 'I'], ['H', 'I'], ['N', 'N']] : [['n', 'n'], ['h', 'n'], ['H', 'H'], ['I', 'I'], ['l', 'l'], ['m', 'n'], ['n', 'u'], ['H', 'I']]).filter(([a, b]) => glyphs[a] && glyphs[b]);
+  const refPairs = [['n', 'n'], ['h', 'n'], ['H', 'H'], ['I', 'I'], ['l', 'l'], ['m', 'n'], ['n', 'u'], ['H', 'I']].filter(([a, b]) => glyphs[a] && glyphs[b]);
   const ref = median(refPairs.map(([a, b]) => gap(a, b))) || sbBase * 2;
   const kern = [];
-  if (opt.kern !== false) for (const a of kset) for (const b of kset) {
-    if (scr && (isLow(a) || (isLow(b) && !isUp(a)))) continue;
+  // Joined forms have exact advances. Pair kerning would break the seam.
+  if (!cursive && opt.kern !== false) for (const a of kset) for (const b of kset) {
     const g = gap(a, b); if (!Number.isFinite(g)) continue;
     let k = 0;
     if (g > ref * 1.3) k = -(g - ref * 1.15) * 0.55; else if (g < ref * 0.45) k = (ref * 0.45 - g) * 0.8;
@@ -1101,6 +1078,19 @@ function build(samples, st, opt = {}) {
   const order = ['space', ...ASCII, ...Object.keys(glyphs).filter(n => !ASCII.includes(n) && !n.includes('.alt')).sort((p, q) => (glyphs[p].uni[0] || 1e6) - (glyphs[q].uni[0] || 1e6))];
   for (let a = 1; a <= altN; a++) for (const ch of 'abcdefghijklmnopqrstuvwxyz') if (glyphs[ch + '.alt' + a]) order.push(ch + '.alt' + a);
   const names = order.filter(n => n === 'space' || glyphs[n]);
+  const masters = cursive ? names.filter(n => glyphs[n]?.uni.length) : [];
+  for (const n of masters) {
+    const g = glyphs[n], plan = PenJoins.plan(g.ch,g.polys,g.adv,st.xH,pen);
+    g.plan = plan;
+    g.adv = plan.adv;
+    g.polys = g.polys.map(poly => poly.map(([x,y]) => [x+plan.dx,y]));
+    g.bbox[0] += plan.dx; g.bbox[2] += plan.dx;
+  }
+  for (let i=0; i<5; i++) for (const base of masters) {
+    const n = base+'.alt'+(i+1);
+    glyphs[n] = {master:base, form:i, uni:[], ch:glyphs[base].ch};
+    names.push(n);
+  }
   const gid = {}; names.forEach((n, i) => gid[n] = i + 1);
   const meta = {
     family: (st.family || 'FFFonts').replace(/[^\p{L}\p{N} \-]/gu, '').trim() || 'FFFonts',
@@ -1108,7 +1098,7 @@ function build(samples, st, opt = {}) {
   };
   const res = {
     glyphs, names, gid, kern, meta, space, time: 0,
-    info: { upm: UPM, cap: CAP, xH: st.xH, asc: st.asc, desc: st.desc, pen, slant: st.slant, width: st.width, base: st.base, glyphCount: names.length + 1, kernPairs: kern.length, alternates: altN ? 26 * altN : 0, fromSamples: Object.keys(SMP).filter(c => !SMP[c].derived).length, sampleChars: Object.keys(SMP).filter(c => !SMP[c].derived).join(''), derivedChars: Object.keys(SMP).filter(c => SMP[c].derived).join(''), hand: st.hand || null },
+    info: { upm: UPM, cap: CAP, xH: st.xH, asc: st.asc, desc: st.desc, pen, slant: st.slant, width: st.width, base: cursive ? 'script' : st.base, glyphCount: names.length + 1, kernPairs: kern.length, alternates: cursive ? masters.length*5 : 26*altN, fromSamples: Object.keys(SMP).filter(c => !SMP[c].derived).length, sampleChars: Object.keys(SMP).filter(c => !SMP[c].derived).join(''), derivedChars: Object.keys(SMP).filter(c => SMP[c].derived).join(''), hand: st.hand || null },
   };
   res.time = Date.now() - t0;
   return res;
@@ -1182,7 +1172,26 @@ function buildGPOS(res) {
   for (let i = 0; i < val.length; i++) w.i16(val[i]); w.bytes(cov); w.bytes(cd1); w.bytes(cd2);
   return layoutTable('kern', [{ type: 2, subs: [w.out()] }]);
 }
+function joinGSUB({names,glyphs,gid}) {
+  const keys = names.filter(n => glyphs[n]?.plan);
+  const input = coverage(keys.map(n => gid[n]));
+  const rules=[], lookups=[{type:6,subs:rules}];
+  for (let i=0; i<5; i++) {
+    const next = coverage(keys.filter(n => glyphs[n].plan.index===i).map(n => gid[n]));
+    // ChainContextSubst format 3, matching the next letter before it is shaped.
+    const rule = bw();
+    for (const v of [3,0,1,18,1,18+input.length,1,0,i+1]) rule.u16(v);
+    rule.bytes(input); rule.bytes(next); rules.push(rule.out());
+    const single = bw();
+    single.u16(2); single.u16(6+keys.length*2); single.u16(keys.length);
+    for (const key of keys) single.u16(gid[key+'.alt'+(i+1)]);
+    single.bytes(input);
+    lookups.push({type:1,subs:[single.out()]});
+  }
+  return layoutTable('calt', lookups);
+}
 function buildGSUB(res) {
+  if (res.info.base==='script') return joinGSUB(res);
   const { gid } = res; const L = [...'abcdefghijklmnopqrstuvwxyz'].filter(c => gid[c] && gid[c + '.alt1'] && gid[c + '.alt2']);
   if (!L.length) return null;
   const def = L.map(c => gid[c]), a1 = L.map(c => gid[c + '.alt1']), a2 = L.map(c => gid[c + '.alt2']);
@@ -1207,14 +1216,20 @@ function sfnt(buf, add, patch) {
   return { buf: out.buffer, tabs, ver };
 }
 function toOTF(res, st) {
-  const ot = G.opentype; const { glyphs, names, meta } = res;
+  const ot = G.opentype; const { glyphs, names } = res;
+  const meta = {...res.meta, family:res.meta.family+(res.info.base==='script' ? ' Cursive' : ' Print')};
   const gl = [new ot.Glyph({ name: '.notdef', advanceWidth: 500, path: (() => { const p = new ot.Path(); p.moveTo(60, 0); p.lineTo(440, 0); p.lineTo(440, CAP); p.lineTo(60, CAP); p.close(); p.moveTo(110, 50); p.lineTo(110, CAP - 50); p.lineTo(390, CAP - 50); p.lineTo(390, 50); p.close(); return p; })() })];
   let yMax = CAP, yMin = st.desc;
   for (const n of names) {
     if (n === 'space') { gl.push(new ot.Glyph({ name: 'space', unicode: 32, unicodes: [32, 160], advanceWidth: res.space, path: new ot.Path() })); continue; }
-    const g = glyphs[n]; yMax = Math.max(yMax, g.bbox[3]); yMin = Math.min(yMin, g.bbox[1]);
-    const o = { name: aglName(n), advanceWidth: g.adv, path: polysToPath(g.polys) };
-    if (g.uni.length) { o.unicode = g.uni[0]; o.unicodes = g.uni.slice(); }
+    const {master,form} = glyphs[n], g = glyphs[master || n];
+    let polys = g.polys;
+    if (master) polys = polys.map(poly => poly.map(([x,y]) => PenJoins.bend(g.plan,form,x,y)));
+    if (g.plan) polys = polys.concat(PenJoins.joins(g.plan,form ?? -1));
+    for(const poly of polys) for(const [,y] of poly) { yMax=Math.max(yMax,y); yMin=Math.min(yMin,y); }
+    const name = master ? aglName(master)+'.join'+form : aglName(n);
+    const o = { name, advanceWidth: g.adv, path: polysToPath(polys) };
+    if (!master && g.uni.length) { o.unicode = g.uni[0]; o.unicodes = g.uni.slice(); }
     gl.push(new ot.Glyph(o));
   }
   const W = st.weight || { name: 'Regular', cls: 400 }, ribbi = W.name === 'Regular' || W.name === 'Bold';
