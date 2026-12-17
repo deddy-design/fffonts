@@ -268,16 +268,6 @@ input[type=range].slider{appearance:none;-webkit-appearance:none;min-width:0;mar
 #trail{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:block}
 .fcard .cov{transition:border-radius .45s cubic-bezier(.2,.8,.2,1)}
 .fan .fcard:hover .cov,.fan .fcard:focus-visible .cov{border-radius:11px}
-#tbSet{background:var(--soft);color:var(--ink);cursor:pointer;padding:0 6px}
-.setHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:14px;font-weight:600}
-.setHead small{color:var(--muted);font-weight:400;font-size:12px}
-#sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(68px,14%),1fr));gap:clamp(3px,.5vw,8px);margin:10px 0 16px}
-#sets button{display:grid;grid-template-rows:42px auto;place-items:center;padding:5px 0 9px;
-  font-size:12px;font-weight:500;border:0;border-radius:12px;background:var(--soft);color:var(--ink);transition:background .16s}
-#sets span{font-size:34px;line-height:1;font-weight:400}
-#sets button:hover{box-shadow:inset 0 0 0 1px var(--acc)}
-#sets button[aria-pressed=true]{background:var(--acc);color:white}
-@media(max-width:520px){#sets button{font-size:11px}#sets span{font-size:28px}}
 .tctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 14px;margin-bottom:14px}
 .tsw{display:flex;gap:6px;height:40px;padding:4px;border-radius:16px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 html[data-theme=dark] .tsw{background:var(--frame)}
@@ -519,7 +509,7 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
     <button class="ib" id="homeBtn" aria-label="Back to start"><i data-ic="left"></i></button>
     <span class="name"><i id="tbTile">Aa</i><span id="tbName">Font</span></span><span class="sep"></span>
     <button class="ib" id="szDown" aria-label="Smaller"><i data-ic="minus"></i></button><span class="val" id="szVal">64 px</span><button class="ib" id="szUp" aria-label="Larger"><i data-ic="plus"></i></button><span class="sep"></span>
-    <select id="tbSet" class="tg" aria-label="Character set"><option value="0">Auto sets</option><option value="1">Set 1</option><option value="2">Set 2</option><option value="3">Set 3</option><option value="4">Set 4</option><option value="5">Set 5</option></select><button class="tg" id="tbKern" aria-pressed="true" title="Kerning"><i data-ic="kern"></i>Kerning</button><span class="sep"></span>
+    <button class="tg" id="tbCalt" aria-pressed="true" title="Contextual alternates"><i data-ic="shuffle"></i>Alternates</button><button class="tg" id="tbKern" aria-pressed="true" title="Kerning"><i data-ic="kern"></i>Kerning</button><span class="sep"></span>
     <button class="pill ghost" id="tbDetail">Details page<i data-ic="upright" data-s="14"></i></button>
   </div>
   <div class="center">
@@ -703,7 +693,7 @@ html[data-theme=dark] .hero h1>span{color:var(--ink)}
   <div class="rbody" id="rStyle" role="tabpanel" aria-labelledby="rtStyle">
     <div class="sec" id="baseSec"><div class="sh">Letter style <span>how letters connect</span></div><div class="segc bsel" style="margin:0"><button data-base="print" aria-pressed="true">Casual</button><button data-base="semi" aria-pressed="false">Semi-joined</button><button data-base="script" aria-pressed="false">Joined</button></div></div>
     <div class="sec" id="tuneSec"><div class="sh" id="tuneHead">Shape <span id="tuneNote">measured from your letters</span></div><div id="tgrid" style="display:grid;gap:12px"></div>
-      <div id="altsWrap"><button class="switch" role="switch" id="altsBtn" aria-checked="true"><span>Auto variation<small>Cycle through five character sets</small></span><s></s></button></div>
+      <div id="altsWrap"><button class="switch" role="switch" id="altsBtn" aria-checked="true"><span>Vary repeated letters<small>Each lowercase letter gets 3 versions</small></span><s></s></button></div>
       <button class="pill ghost" id="resetTune"><i data-ic="undo"></i>Back to measured values</button></div>
   </div>
   <div class="rbody" id="rW" role="tabpanel" aria-labelledby="rtW" hidden></div>
@@ -1155,10 +1145,10 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 </style>
 <script src="opentype.min.js"></script>
 <script src="hershey.js"></script>
-<script src="engine.js?v=sets1"></script>
+<script src="engine.js"></script>
 <script src="lockup.js?v=theme-2"></script>
 <script src="mockups.js?v=coffee-3"></script>
 <script src="tunnel.js?v=motion-3"></script>
-<script src="app.js?v=sets2"></script>
+<script src="app.js?v=motion-3"></script>
 </body>
 </html>
