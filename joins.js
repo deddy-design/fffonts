@@ -211,7 +211,7 @@ const PenJoins = (() => {
     const x=right+dx-inset;
     const run=form<0 ? .45 : forms[form][6];
     const gap=clamp(run*h+width*.55-y*.22,.30*h,.68*h);
-    return {index,dx,h,x,y,width,slope,adv:Math.round(Math.max(x+gap,adv*.72))};
+    return {index,dx,h,x,y,width,slope,adv:Math.round(form<0 ? Math.max(x+gap,adv*.72) : x+Math.max(gap*.5,width))};
   }
 
   function joins(p,i) {
@@ -222,15 +222,16 @@ const PenJoins = (() => {
     // Cubic handles follow the departing stroke and approach the next
     // letter from below. Limit the lift for an already high exit (o, v, w).
     const [run,lift,pressure,swing]=forms[i].slice(6);
-    const a=span*run, b=Math.min(span*.42, (lift*h+Math.max(0,target-y)*.35)/tangent);
-    const x1=x+a, y1=y+a*slope, x2=end-b, y2=target-b*tangent;
+    const a=span*Math.min(run,.42), b=Math.min(span*.42, (lift*h+Math.max(0,target-y)*.35)/tangent);
+    const swingHeight=Math.min(h,span)*.48;
+    const x1=x+a, y1=y+a*clamp(slope,-.5,.32+Math.max(0,target-y)/span), x2=end-b, y2=target-b*tangent;
     const lower=[],upper=[];
     for(let k=0;k<=20;k++) {
       const t=k/20,u=1-t;
       const px=u**3*x+3*u*u*t*x1+3*u*t*t*x2+t**3*end;
-      const py=u**3*y+3*u*u*t*y1+3*u*t*t*y2+t**3*target+16*swing*h*t*t*u*u;
+      const py=u**3*y+3*u*u*t*y1+3*u*t*t*y2+t**3*target+16*swing*swingHeight*t*t*u*u;
       const vx=u*u*a+2*u*t*(x2-x1)+t*t*b;
-      const vy=u*u*(y1-y)+2*u*t*(y2-y1)+t*t*(target-y2)+32/3*swing*h*t*u*(1-2*t);
+      const vy=u*u*(y1-y)+2*u*t*(y2-y1)+t*t*(target-y2)+32/3*swing*swingHeight*t*u*(1-2*t);
       const r=width*(.55-(.55-.4*pressure)*Math.sin(Math.PI*t)**2)/Math.hypot(vx,vy);
       lower.push([px+vy*r,py-vx*r]);
       upper.push([px-vy*r,py+vx*r]);

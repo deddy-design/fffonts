@@ -1156,25 +1156,25 @@ table.spec th{font-weight:500;color:var(--muted);font-size:12px}
 @media(max-height:490px){.hero{gap:3px}.hero .eyebrow{display:none}.hero h1{font-size:23px}#fan{width:min(90%,72dvh)}}
 #fan .fcard{background:transparent;overflow:visible;isolation:isolate;box-shadow:none!important}
 #fan .cardSheet{position:relative;transition:transform .48s cubic-bezier(.22,.78,.24,1)}
-#fan .book{display:block;width:100%;position:relative;aspect-ratio:4/5;isolation:isolate;border-radius:2cqw 1cqw 1cqw 2cqw;
+#fan .book{display:block;width:100%;position:relative;aspect-ratio:4/5;isolation:isolate;--corner:clamp(8px,8cqw,24px);border-radius:var(--corner) var(--corner) 1cqw 2cqw;
   background:var(--paper);box-shadow:var(--book-shadow);
   transition:transform .38s cubic-bezier(.2,.8,.2,1)}
 /* The page block sits between two coloured boards. */
 #fan .book::before,#fan .book::after{content:"";position:absolute;box-shadow:inset 0 0 3px #46392055}
-#fan .book::before{inset:3% .8% 1% 95%;transform:skewY(30deg);
+#fan .book::before{inset:4% .8% 1% 95%;border-top-right-radius:var(--corner);transform:skewY(30deg);
   background:linear-gradient(90deg,#31251855,transparent 80%),repeating-linear-gradient(90deg,#f5efdb 0 1px,#d5cdbb 1px 2px,#fffaf0 2px 3px)}
 #fan .book::after{inset:auto 1.6% .7% 2%;height:2.4%;transform:skewX(42deg);border-radius:0 0 0 1.6cqw;
   background:linear-gradient(#46362455,transparent 75%),repeating-linear-gradient(#f5efde 0 1px,#d0c7b5 1px 2px)}
-#fan .leaf,#fan .samplePage{position:absolute;inset:0 3.8% 2.6% 0;border-radius:2cqw .9cqw .9cqw 2cqw}
+#fan .leaf,#fan .samplePage{position:absolute;inset:0 3.8% 2.6% 0;border-radius:var(--corner) var(--corner) .9cqw 2cqw}
 #fan .leaf{z-index:2;transform-origin:left center;transform-style:preserve-3d;transform:perspective(500cqw) rotateY(0deg);
   transition:transform .56s cubic-bezier(.35,.03,.25,1)}
 #fan .cov,#fan .endpaper{backface-visibility:hidden;-webkit-backface-visibility:hidden}
-#fan .endpaper{position:absolute;inset:0;overflow:hidden;transform:rotateY(180deg);border-radius:.9cqw 0 0 .9cqw;
+#fan .endpaper{position:absolute;inset:0;overflow:hidden;transform:rotateY(180deg);border-radius:var(--corner) 0 0 .9cqw;
   background:var(--paper);box-shadow:0 6px 14px #20100026}
 #fan .endpaper .motif{position:absolute;width:120%;height:100%;left:-10%;top:0;opacity:.88}
 #fan .endpaper::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff2,transparent 4%,transparent 91%,#0002 98%,#0004)}
 #fan .samplePage{background:linear-gradient(90deg,#26160036, #2616000b 5%,transparent 12%,#fff9 96%,#2416000d),#fffdf7;
-  border-radius:0 .8cqw .8cqw 0;color:#211e1a;padding:9% 6% 6% 9%;text-align:left;box-shadow:1px 1px 2px #20100033}
+  border-radius:var(--corner) var(--corner) .8cqw 0;color:#211e1a;padding:9% 6% 6% 9%;text-align:left;box-shadow:1px 1px 2px #20100033}
 #fan .sampleText{font:400 11cqw/1.28 var(--hand)}
 #fan .sampleText span{display:block;white-space:nowrap}
 #fan .sampleText span:last-child{margin-top:.9em}
@@ -1183,7 +1183,7 @@ table.spec th{font-weight:500;color:var(--muted);font-size:12px}
 #fan .cardNote b{font:400 9cqw/1.15 var(--hand)}
 #fan .cardNote span{font:500 3.6cqw var(--ui);letter-spacing:-.02em}
 #fan .cov{position:absolute;inset:0;width:auto;aspect-ratio:auto;background:var(--paper);color:var(--ink-color);
-  border-radius:2cqw .9cqw .9cqw 2cqw;box-shadow:1px 1px 2px #26150052;z-index:1}
+  border-radius:var(--corner) var(--corner) .9cqw 2cqw;box-shadow:1px 1px 2px #26150052;z-index:1}
 /* The weave sits over the print, including the lettering and motif. */
 #fan .cov,#fan .endpaper{isolation:isolate}
 #fan .cov::before,#fan .endpaper::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
@@ -1205,36 +1205,32 @@ table.spec th{font-weight:500;color:var(--muted);font-size:12px}
 #fan .fcard:is(:focus-visible,.inspecting) .cardSheet{transform:var(--lift)}
 #fan .fcard:is(:focus-visible,.inspecting) .leaf{transform:perspective(500cqw) rotateY(-180deg)}
 @keyframes pointToBooks{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-@media(min-width:1001px){
-  #fan{--caption-bottom:clamp(16px,3dvh,36px)}
+#fan{--caption-bottom:max(env(safe-area-inset-bottom),clamp(8px,2.5dvh,36px));--label:clamp(12px,1.7vw,14px)}
   #fan::before,#fan::after{position:absolute;left:50%;translate:-50% 0;opacity:.6;color:var(--ink);pointer-events:none}
-  #fan::before{content:"";bottom:calc(var(--caption-bottom) + 24px);width:18px;height:18px;background:currentColor;
+  #fan::before{content:"";bottom:calc(var(--caption-bottom) + 1.65em);font-size:var(--label);width:1.3em;height:1.3em;background:currentColor;
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20V4m-7 7 7-7 7 7' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
-  #fan::after{content:attr(aria-label);bottom:var(--caption-bottom);font:400 14px/1.3 var(--ui);letter-spacing:-.025em;white-space:nowrap}
-}
+  #fan::after{content:attr(aria-label);bottom:var(--caption-bottom);font:400 var(--label)/1.3 var(--ui);letter-spacing:-.025em;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){
   /* Reserve equal space above and below the headline group between the logo and the arc. */
-  .stage[data-mode=home]{--deck:clamp(32dvh,calc(27.5vw + 36px),52dvh)}
+  .stage[data-mode=home]{--book-width:min(22vw,calc(39dvh - 54px));--deck:calc(1.25 * var(--book-width) + 76px + env(safe-area-inset-bottom))}
   .stage[data-mode=home] .center{overflow:visible;padding:calc(var(--inset) + 32px) 0 calc(var(--deck) - var(--gutter))}
   #fan{display:block;position:absolute;container-type:inline-size;width:100vw;left:50%;translate:-50% 0;
     top:calc(100% + var(--gutter) - var(--deck));height:var(--deck);
     margin:0;touch-action:pan-y pinch-zoom;pointer-events:none}
-  #fan .fcard{position:absolute;top:0;width:22%;left:39%;z-index:var(--layer);pointer-events:auto;
+  #fan .fcard{position:absolute;top:0;width:var(--book-width);left:calc(50% - var(--book-width)/2);z-index:var(--layer);pointer-events:auto;
     --pivot:149vw;transform-origin:50% calc(50% + var(--pivot));transition:none;will-change:transform;animation:none}
-  @media(max-width:600px){
-    .stage[data-mode=home]{--deck:clamp(31dvh,calc(60vw + 24px),40dvh)}
-    #fan .fcard{width:48%;left:26%;--pivot:102vw}
+  #fan::before{animation:pointToBooks 1.8s ease-in-out infinite}
+  @media(max-width:600px) and (min-height:561px){
+    .stage[data-mode=home]{--book-width:min(48vw,calc(42dvh - 60px))}
+    #fan .fcard{--pivot:102vw}
   }
-  @media(max-height:680px){
-    .stage[data-mode=home]{--deck:min(42dvh,calc(100dvh - 330px))}
-  }
-  @media(max-height:560px){
-    .stage[data-mode=home]{--deck:33dvh}
+  @media(max-width:1000px) and (max-height:560px){
+    .stage[data-mode=home]{--book-width:min(30vw,calc(40dvh - 55px));--deck:calc(var(--book-width)*1.25 + 62px + env(safe-area-inset-bottom))}
+    #fan{--caption-bottom:max(7px,env(safe-area-inset-bottom));--label:11px}
   }
   @media(min-width:1001px){
     .stage[data-mode=home]{--book-width:calc(.9 * clamp(11.5vw,80dvh - 312px,17.6vw));--deck:calc(var(--book-width)*1.25 + clamp(94px,11dvh,124px))}
     #fan .fcard{width:var(--book-width);left:calc(50% - var(--book-width)/2);--pivot:119.2vw}
-    #fan::before{animation:pointToBooks 1.8s ease-in-out infinite}
     #fan .fcard:is(:focus-visible,.inspecting){z-index:15}
     #fan .fcard.closing{z-index:14}
   }
@@ -1310,7 +1306,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
   .hero .eyebrow{grid-row:2}
   .hero h1{grid-row:3}
   .homeActions{grid-row:4}
-  #fan{grid-row:6;margin:0;row-gap:60px;padding-bottom:60px}
+  #fan{position:relative;grid-row:6;margin:0;row-gap:60px;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   @media(min-width:1001px){#fan{position:relative;padding-bottom:100px}}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -1372,12 +1368,12 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 </style>
 <script src="opentype.min.js"></script>
 <script src="hershey.js"></script>
-<script src="joins.js?v=flow6"></script>
-<script src="engine.js?v=flow6"></script>
-<script src="lockup.js?v=flow6"></script>
+<script src="joins.js?v=flow7"></script>
+<script src="engine.js?v=flow7"></script>
+<script src="lockup.js?v=flow7"></script>
 <script src="mockups.js?v=coffee-3"></script>
 <script src="tunnel.js?v=motion-3"></script>
 <script src="photo-scan.js?v=3"></script>
-<script src="app.js?v=script6"></script>
+<script src="app.js?v=script7"></script>
 </body>
 </html>

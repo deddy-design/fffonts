@@ -85,7 +85,7 @@ async function resolveLoose() {
   const cuts = ['Regular','Round','Blur','Textured','Round Textured','Blur Textured'];
   const styles = Object.fromEntries(cuts.map(style => {
     const slug = style.toLowerCase().replaceAll(' ', '-');
-    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=6")')];
+    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=7")')];
   }));
   try { await styles.Regular.load(); }
   catch (error) { console.warn('Loose cover unavailable', error); return; }
@@ -126,7 +126,7 @@ async function compileEntry(e, full, weightOnly = false) {
     try {
       const samples = await Promise.all((e.samples || []).map(async sample =>
         ({ ...sample, img: await createImageBitmap(sample.img) })));
-      worker = new Worker('preset-worker.js?v=flow6');
+      worker = new Worker('preset-worker.js?v=flow7');
       return await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = worker.onmessageerror = reject;
@@ -161,7 +161,7 @@ async function resolveSmooth() {
     document.fonts.add(headline);
     renderHeroWord();
   }).catch(error=>console.warn('Headline unavailable',error));
-  const face = new FontFace('Smooth-Cursive', 'url("previews/cuts/joined-smooth.woff2?v=6")');
+  const face = new FontFace('Smooth-Cursive', 'url("previews/cuts/joined-smooth.woff2?v=7")');
   try {
     await face.load();
     document.fonts.add(face);
@@ -177,7 +177,7 @@ async function resolveBallpointe() {
   const e=PRESETS.find(p=>p.id==='ballpointe');
   const styles = await Promise.all(['Cursive','Print'].map(async style => {
     const family = 'Belmonte-' + style;
-    const file = style==='Cursive' ? 'joined-belmonte-cursive.woff2?v=6' : 'belmonte-print.woff2';
+    const file = style==='Cursive' ? 'joined-belmonte-cursive.woff2?v=7' : 'belmonte-print.woff2';
     const face = new FontFace(family, 'url("local-fonts/' + file + '")');
     await face.load();
     return [style, face];
@@ -1216,7 +1216,7 @@ addEventListener('resize', () => fitCovers());
 const fanLoop = (() => {
   const fan = $('#fan'), stage = $('#stage'), detail = $('#detail');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const compact = matchMedia('(max-width: 600px)');
+  const compact = matchMedia('(max-width: 600px) and (min-height: 561px)');
   const desktop = matchMedia('(min-width: 1001px)');
   let cards=[], phase=.5, speed=1, frame=0, last=0, hover, focus, drag, suppress=false;
   let pitch = 7.85;
@@ -1232,7 +1232,7 @@ const fanLoop = (() => {
     if (!width || !height) return;
     const angle=new DOMMatrix(card.style.transform || 'none');
     const top=reduce.matches ? 12 : $('.homeActions').getBoundingClientRect().bottom+16;
-    const bottom=innerHeight-(desktop.matches && !reduce.matches ? Math.min(36,innerHeight*.03)+60 : 16);
+    const bottom=innerHeight-(reduce.matches ? 16 : parseFloat(getComputedStyle(fan,"::after").bottom)+48);
     const scale=Math.min(1.15,(bottom-top)/height,(innerWidth-32)/(2*width));
     const inset=width*scale+16;
     const cx=r.left+r.width/2, cy=r.top+r.height/2;

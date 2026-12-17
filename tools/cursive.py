@@ -82,9 +82,14 @@ def stroke(x, y, slope, end, height, tangent, width, motion):
     span = end-x
     # Let the pen swing below the landing before accelerating up into the stem.
     run,dip,pressure,swing=motion
-    a = span*run
+    a = span*min(run,.42)
     b = span*(.55-run*.45)
     lift = min(tangent*b, max(30, (height-y)*.55 + dip*210))
+    # Damp overshoot on short joins. Keep the control points ordered
+    # and approach a high entry from below without a bump at the shoulder.
+    rise=height-y
+    slope=max(-.5,min(slope,.32+max(0,rise)/span))
+    swing*=.48
     p = [(x,y),(x+a,y+a*slope),(end-b,height-lift),(end,height)]
     left, right = [], []
     for j in range(37):
@@ -277,7 +282,8 @@ def build(path):
             edge=max(u+dx-max(0,v-130)*(.28 if loose or ball else .62)
                      for (u,v),_ in outline.edges if 0<=v<=485)
             gap=(155 if ball else 145 if loose else 200)+(motion[0]-.42)*340
-            advance=round(max(x+gap,edge+(35 if ball else 55 if loose else 94)))
+            # Tighten only the connecting run, protecting projecting stems.
+            advance=round(max(x+gap*.5,edge+(18 if ball else 28 if loose else 47)))
             contour=stroke(x,y,slope,advance+origin,height*height_scale,tangent,width,motion)
             variant=f'{name}.join{i}'
             glyph=connected(outline.shape(dx),contour,x,y,loose,ball)
