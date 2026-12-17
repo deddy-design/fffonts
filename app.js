@@ -1707,7 +1707,7 @@ let DLP = null; const dlCap = () => DLP || (DLP = capUse('downloads'));
 async function saveFile(name, data, ext) {
   const dl = await dlCap();
   if (dl) { try { await dl.save({ filename: name, data }); toast('Saved: ' + name); return true; } catch (e) { if (e && e.code === 'declined') return false; if (e && e.code === 'rate_limited') { toast('One moment, the previous download is still waiting for confirmation.'); return false; } toast('Downloads are not available in this view. Open the page in a desktop browser.'); } return false; }
-  const url = URL.createObjectURL(new Blob([data], { type: ext === 'pdf' ? 'application/pdf' : ext === 'zip' ? 'application/zip' : 'font/otf' }));
+  const url = URL.createObjectURL(new Blob([data], { type: ext === 'txt' ? 'text/plain;charset=utf-8' : ext === 'pdf' ? 'application/pdf' : ext === 'zip' ? 'application/zip' : 'font/otf' }));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
   toast('Download started: ' + name); return true;
 }
@@ -2168,7 +2168,8 @@ function styleSamples(e) {
     `<div class="sec"><b>${style}</b><p style="font-family:${face.family};font-size:clamp(28px,4vw,56px);overflow-wrap:anywhere">${esc(e.name)}<br>Letters from home, 0123456789</p></div>`).join('');
 }
 function renderDetail(e) {
-  const sectionsList = e.external ? [['test','Test'],['styles','Styles'],['lockup','Lockup'],['mockups','Mockups'],['license','License']] : TABS;
+  const sectionsList = e.external ? [['test','Test'],['styles','Styles'],['lockup','Lockup'],['mockups','Mockups'],['license','License']] : [...TABS];
+  if (e.st.base==='script') sectionsList.splice(1,0,['variants','Cursive variants']);
   const i = e.res?.info, isMine = e.kind === 'mine';
   $('#detail').innerHTML = `<button class="dclose" id="dBack" aria-label="Close details" title="Close">${icon('x', 17)}</button><div class="dscroll" id="dscroll">
   <div class="dhead${headBg(e).ink.startsWith('#f') ? ' dk' : ''}" style="background:${headBg(e).bg};color:${headBg(e).ink};--hk:${headBg(e).ink}">
@@ -2193,16 +2194,20 @@ function renderDetail(e) {
   paintCut($('#detailCut'),e);
   const test = $('#tArea'), custom = $('#cuArea');
   if (e.st.base==='script') {
-    const example = $('.joinSample');
-    const compare = () => {
-      const cp = test.value.codePointAt(test.selectionStart);
-      const ch = cp == null ? Array.from(test.value).pop() : String.fromCodePoint(cp);
-      if (ch) {
-        const letter=ch.toLowerCase();
-        if (/^[a-z]$/.test(letter)) example.textContent=Array.from('bcniv',next=>letter+next).join(' ');
-      }
+    const picker = $('#variantLetter'), sample = $('.joinSample');
+    const compare = letter => {
+      if (!/^[a-z]$/.test(letter)) return;
+      picker.value=letter;
+      sample.innerHTML=Array.from('bcniv',next=>
+        `<span><b>${letter}${next}</b><small>${letter} + ${next}</small></span>`).join('');
     };
-    for (const event of ['select','click','keyup','input']) test.addEventListener(event, compare);
+    compare(picker.value);
+    picker.addEventListener('change',()=>compare(picker.value));
+    const followSelection=()=>{
+      const pos=Math.min(test.selectionStart,test.value.length-1);
+      compare(test.value.charAt(pos).toLowerCase());
+    };
+    for (const event of ['select','click','keyup','input']) test.addEventListener(event,followSelection);
     $('#tCalt').closest('.tune').hidden = true;
     $('#tTrack').closest('.tune').hidden = true;
   }
@@ -2230,13 +2235,13 @@ function renderDetail(e) {
     chooser.setAttribute('aria-label', e.name + ' style');
     chooser.innerHTML = Object.keys(e.styles).map((style,i) =>
       `<button aria-pressed="${i===0}">${esc(style)}</button>`).join('');
-    ($('.joinSample') || test).before(chooser);
+    test.before(chooser);
     chooser.onclick = event => {
       const selected = event.target.closest('button');
       if (!selected) return;
       for (const btn of chooser.children) btn.setAttribute('aria-pressed', btn === selected);
       const family = e.styles[selected.textContent].family;
-      for (const el of $$('#ds-test textarea, #ds-test .water p, #ds-test .joinSample')) el.style.fontFamily = family;
+      for (const el of $$('#ds-test textarea, #ds-test .water p, #ds-variants .joinSample')) el.style.fontFamily = family;
     };
   }
   const scroll = $('#dscroll'), nav = $('.dnav'), sections = $$('.dsec'), tabs = $$('[data-tab]', nav);
@@ -2268,20 +2273,41 @@ function renderDetail(e) {
     words:['Written','by','hand.'], line:'Every letter leaves a mark.', ...preset};
   detailObservers.push(io, Lockup.mount($('#dscroll'), e, brand, WEIGHTS, buildWeight), Mockups.mount($('#dscroll'), e.family, brand));
 }
+function fontTerms(e) {
+  const name=entryName(e);
+  if (e.external) {
+    const [original,url]={
+      ballpointe:['Belmonte Ballpoint by Typeheist','https://typeheist.co/font/belmonte-ballpoint/'],
+      smooth:['Dx Burst by Dirtyline Studio','https://dirtylinestudio.com/products/dx-burst'],
+      loose:['ATP Paper Glass','https://www.behance.net/gallery/256297335/Paper-Glass-Handwritten-Script-Font']
+    }[e.id];
+    const copy=`You can try ${name} for free on FFFonts. For use in your own projects, check the license for ${original}.`;
+    return {name,copy,url,label:'Download preview terms',file:'preview-terms',
+      text:`FFFonts preview terms — ${name}\n\n${copy}\n\nThis preview does not grant a license to use or redistribute the original font files.\n${url}`};
+  }
+  const copy=`Your FFFonts license lets you use ${name} for free in any project, personal or commercial.`;
+  return {name,copy,label:'Download license',file:'license',
+    text:`FFFonts license — ${name}\n\n${copy}\n\nKeep the credits embedded in the font file. Generated letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards).\n\nhttps://fffonts.vercel.app/`};
+}
+
 function showAll(e, sectionsList) {
   const r = e.res, i = r?.info, st = e.st, fam = famCSS(e), isMine = e.kind === 'mine', P = $('#dpanel');
   const typoAsc = Math.round(Math.max(st.asc, TK.CAP) + 160), typoDesc = Math.round(st.desc - 90), mp = minPt(st.pen);
   const css = `@font-face {\n  font-family: "${cutName(st)}";\n  src: url("${cutFile(st)}-Regular.otf") format("opentype");\n  font-display: swap;\n}\n\nh1, .handwritten {\n  font-family: "${cutName(st)}", cursive;\n  font-feature-settings: "calt" 1, "kern" 1;\n}`;
   const preset = PRESETS.find(p => p.id === e.id);
+  const terms=fontTerms(e);
   const H = {
+    variants: () => `<div class="variantIntro">
+      <p>Each lowercase letter has five forms. The next letter decides which one appears. Some strokes flow together, while others leave a small gap.</p>
+      <label>First letter<select id="variantLetter">${Array.from('abcdefghijklmnopqrstuvwxyz',ch=>`<option${ch==='b'?' selected':''}>${ch}</option>`).join('')}</select></label>
+      </div><div class="joinSample" style="font-family:${fam}" aria-live="polite" aria-atomic="true"></div>`,
     test: () => `<div class="tester">
       <div class="cutHeading">
         <div id="detailCut" class="segc bsel cutSwitch" role="group" aria-label="Letter style"><button data-cut="print">Print</button><button data-cut="script">Cursive</button></div>
-        <span>${st.base==='script' ? 'Select a lowercase letter to compare five forms.' : 'Print · Separate letters'}</span>
+        <span>${st.base==='script' ? 'Cursive · Contextual letters' : 'Print · Separate letters'}</span>
       </div>
       <div class="tctl">${[{ k: 'Size', ic: 'type', label: 'Size', min: 14, max: 160, step: 1, f: v => v + ' px', v: 64 }, { k: 'Track', ic: 'spacing', label: 'Tracking', min: -0.1, max: 0.4, step: 0.01, f: v => (+v).toFixed(2) + ' em', v: 0 }, { k: 'Lead', ic: 'menu', label: 'Leading', min: 0.8, max: 2, step: 0.05, f: v => (+v).toFixed(2), v: 1.2 }].map(t => tuneCtl(t, t.v, 't' + t.k, 't' + t.k + 'V', t.v, false)).join('')}
         <div class="tune"><span class="tlb">${icon('sparkle', 15)}<span>Features</span></span><div class="tsw"><label class="chipt"><input type="checkbox" id="tCalt" checked><span>Alternates</span></label><label class="chipt"><input type="checkbox" id="tKern" checked><span>Kerning</span></label></div></div></div>
-      ${st.base==='script' ? `<div class="joinSample" style="font-family:${fam}">ab ac an ai av</div>` : ''}
       <textarea class="tarea" id="tArea" spellcheck="false" aria-label="Test text" style="font-family:${fam}">${esc(e.desc && isMine ? e.name + '\n' + e.desc : e.name + '\n' + (preset ? preset.line : 'I love writing letters to Grandma.'))}</textarea>
       <div class="water">${[14, 18, 24, 32, 48, 72].map(s => `<div><span>${s} px</span><p style="font-family:${fam};font-size:${s}px">A short sentence to see ${esc(e.name)} at this size.</p></div>`).join('')}</div></div>`,
     weights: () => `<p class="lede">Six weights from the same hand, Thin to Black. Each is its own .otf, so apps group them as one family.</p>
@@ -2315,18 +2341,16 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
       <div><b>Canva, Figma and phones</b><ol><li>Canva Pro: Brand Kit, then Upload a font.</li><li>Figma: install it on your computer, then use it through the Figma desktop app or font installer.</li><li>iPhone and Android: install with a font manager app, or upload it to Canva.</li></ol></div></div>
       <div class="two" style="margin-top:16px"><div><b>For t-shirts and screen printing</b><p class="muted" style="margin-top:6px">So lines don't break up in print, use at least <b style="color:var(--ink)">${mp} pt</b>. At that size the stroke is about 0.8 mm and capitals are ${(0.7 * mp * 0.3528 / 10).toFixed(1)} cm tall. Before sending to a printer or DTF shop, convert text to outlines (Create Outlines in Illustrator, Outline Stroke or Flatten in Figma) so the font can't be swapped.</p></div>
       <div><b>For websites</b><div class="codebox"><pre><code>${esc(css)}</code></pre><button class="pill" id="copyCss">Copy</button></div></div></div>`,
-    license: () => `<p style="max-width:70ch">${isMine ? `This font belongs to ${esc(e.designer || 'its maker')}. You're free to use it for personal and commercial work, including shirts you sell, and to share the file with whoever you choose.` : `${esc(e.name)} is free for personal and commercial use, including printed shirts, packaging and social media.`} The automatically built letter skeletons are derived from the Hershey Fonts by Dr. A. V. Hershey (U.S. National Bureau of Standards), which may be used for any purpose as long as that origin is credited. This credit is already stored inside the font file.</p><p class="small muted" style="margin-top:10px">This isn't legal advice. For trademarks or large production runs, ask an intellectual property lawyer.</p>`,
+    license: () => `<p class="licenseCopy">${esc(terms.copy)}${terms.url ? ` <a href="${terms.url}" target="_blank" rel="noopener">View original font${icon('upright',13)}</a>` : ''}</p>
+      <button class="pill" id="licenseDownload">${icon('download',15)}${terms.label} (.txt)</button>`,
   };
-  if (e.external) {
-    H.styles = () => styleSamples(e);
-    H.license = () => e.id === 'loose'
-      ? '<p>Loose is a manual lettering study based on the ATP Paper Glass specimens. The six cuts were drawn for FFFonts. This preview contains no original ATP font files.</p>'
-      : e.id === 'smooth'
-      ? '<p>Smooth is a hand-traced lettering study based on the <a href="https://www.behance.net/gallery/245318903/Dx-Burst-Free-to-Try-Font" target="_blank" rel="noopener">Dx Burst specimens</a> by Dirtyline Studio. For the original typeface and licensing, see the project page.</p>'
-      : '<p>' + esc(e.name) + ' is the display name for Belmonte Ballpoint by ' + esc(e.designer) +
-      '. This preview does not include a license to redistribute the font files.</p>';
-  }
+  if (e.external) H.styles = () => styleSamples(e);
   P.innerHTML = sectionsList.map(([k, l]) => `<section class="dsec" id="ds-${k}" data-sec="${k}"><h2 class="dsh">${l}</h2><div>${H[k]()}</div></section>`).join('');
+  $('#licenseDownload').addEventListener('click',async()=>{
+    try {
+      await saveFile(fileBase(terms.name)+'-'+terms.file+'.txt',new TextEncoder().encode(terms.text+'\n').buffer,'txt');
+    } catch { toast('Could not download the file. Please try again.'); }
+  });
   for (const tab of sectionsList.map(t => t[0])) {
   if (tab === 'custom') {
     paintTune($('.cctl'));

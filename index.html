@@ -303,7 +303,17 @@ input[type=range].slider{appearance:none;-webkit-appearance:none;min-width:0;mar
 .segc.cutSwitch{margin:0}
 .cutSwitch[aria-busy=true]{opacity:.6;cursor:progress}
 .cutSwitch[aria-busy=true] button{cursor:progress}
-.joinSample{font-size:clamp(30px,4vw,52px);line-height:1.5;word-spacing:.25em;margin:4px 0 12px;letter-spacing:0;font-feature-settings:"calt" 1,"liga" 0}
+#ds-variants>div{container-type:inline-size}
+.variantIntro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.variantIntro p,.licenseCopy{max-width:58ch;line-height:1.55}
+.variantIntro label{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+.variantIntro select{font:500 16px var(--ui);background:var(--card);color:var(--ink);padding:0 12px;min-width:68px;height:44px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.joinSample{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:20px;padding:clamp(16px,4cqi,36px) 0;border-radius:18px;background:var(--soft);text-align:center}
+.joinSample span{display:grid;gap:10px;align-content:center;min-width:0}
+.joinSample span+span{border-left:1px solid var(--line)}
+.joinSample b{font-family:inherit;font-weight:400;line-height:1.55;font-size:min(9cqi,84px);letter-spacing:0;font-feature-settings:"calt" 1,"liga" 0}
+.joinSample small{font:400 clamp(11px,2cqi,14px) var(--ui);color:var(--muted);white-space:nowrap}
+#licenseDownload{margin-top:16px;min-height:44px}
 .tctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 14px;margin-bottom:14px}
 .tsw{display:flex;gap:6px;height:40px;padding:4px;border-radius:16px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 html[data-theme=dark] .tsw{background:var(--frame)}
@@ -1156,25 +1166,25 @@ table.spec th{font-weight:500;color:var(--muted);font-size:12px}
 @media(max-height:490px){.hero{gap:3px}.hero .eyebrow{display:none}.hero h1{font-size:23px}#fan{width:min(90%,72dvh)}}
 #fan .fcard{background:transparent;overflow:visible;isolation:isolate;box-shadow:none!important}
 #fan .cardSheet{position:relative;transition:transform .48s cubic-bezier(.22,.78,.24,1)}
-#fan .book{display:block;width:100%;position:relative;aspect-ratio:4/5;isolation:isolate;--corner:clamp(8px,8cqw,24px);border-radius:var(--corner) var(--corner) 1cqw 2cqw;
+#fan .book{display:block;width:100%;position:relative;aspect-ratio:4/5;isolation:isolate;--corner:clamp(8px,8cqw,24px);border-radius:0 var(--corner) var(--corner) 0;
   background:var(--paper);box-shadow:var(--book-shadow);
   transition:transform .38s cubic-bezier(.2,.8,.2,1)}
 /* The page block sits between two coloured boards. */
 #fan .book::before,#fan .book::after{content:"";position:absolute;box-shadow:inset 0 0 3px #46392055}
-#fan .book::before{inset:4% .8% 1% 95%;border-top-right-radius:var(--corner);transform:skewY(30deg);
+#fan .book::before{inset:4% .8% 2.7% 95%;border-radius:0 var(--corner) var(--corner) 0;transform:skewY(30deg);
   background:linear-gradient(90deg,#31251855,transparent 80%),repeating-linear-gradient(90deg,#f5efdb 0 1px,#d5cdbb 1px 2px,#fffaf0 2px 3px)}
-#fan .book::after{inset:auto 1.6% .7% 2%;height:2.4%;transform:skewX(42deg);border-radius:0 0 0 1.6cqw;
+#fan .book::after{inset:auto 4.6% .7% 1.6%;height:2.4%;transform:skewX(42deg);border-radius:0 0 var(--corner) 0;
   background:linear-gradient(#46362455,transparent 75%),repeating-linear-gradient(#f5efde 0 1px,#d0c7b5 1px 2px)}
-#fan .leaf,#fan .samplePage{position:absolute;inset:0 3.8% 2.6% 0;border-radius:var(--corner) var(--corner) .9cqw 2cqw}
+#fan .leaf,#fan .samplePage{position:absolute;inset:0 3.8% 2.6% 0;border-radius:0 var(--corner) var(--corner) 0}
 #fan .leaf{z-index:2;transform-origin:left center;transform-style:preserve-3d;transform:perspective(500cqw) rotateY(0deg);
   transition:transform .56s cubic-bezier(.35,.03,.25,1)}
 #fan .cov,#fan .endpaper{backface-visibility:hidden;-webkit-backface-visibility:hidden}
-#fan .endpaper{position:absolute;inset:0;overflow:hidden;transform:rotateY(180deg);border-radius:var(--corner) 0 0 .9cqw;
+#fan .endpaper{position:absolute;inset:0;overflow:hidden;transform:rotateY(180deg);border-radius:var(--corner) 0 0 var(--corner);
   background:var(--paper);box-shadow:0 6px 14px #20100026}
 #fan .endpaper .motif{position:absolute;width:120%;height:100%;left:-10%;top:0;opacity:.88}
 #fan .endpaper::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff2,transparent 4%,transparent 91%,#0002 98%,#0004)}
 #fan .samplePage{background:linear-gradient(90deg,#26160036, #2616000b 5%,transparent 12%,#fff9 96%,#2416000d),#fffdf7;
-  border-radius:var(--corner) var(--corner) .8cqw 0;color:#211e1a;padding:9% 6% 6% 9%;text-align:left;box-shadow:1px 1px 2px #20100033}
+  border-radius:0 var(--corner) var(--corner) 0;color:#211e1a;padding:9% 6% 6% 9%;text-align:left;box-shadow:1px 1px 2px #20100033}
 #fan .sampleText{font:400 11cqw/1.28 var(--hand)}
 #fan .sampleText span{display:block;white-space:nowrap}
 #fan .sampleText span:last-child{margin-top:.9em}
@@ -1183,7 +1193,7 @@ table.spec th{font-weight:500;color:var(--muted);font-size:12px}
 #fan .cardNote b{font:400 9cqw/1.15 var(--hand)}
 #fan .cardNote span{font:500 3.6cqw var(--ui);letter-spacing:-.02em}
 #fan .cov{position:absolute;inset:0;width:auto;aspect-ratio:auto;background:var(--paper);color:var(--ink-color);
-  border-radius:var(--corner) var(--corner) .9cqw 2cqw;box-shadow:1px 1px 2px #26150052;z-index:1}
+  border-radius:0 var(--corner) var(--corner) 0;box-shadow:1px 1px 2px #26150052;z-index:1}
 /* The weave sits over the print, including the lettering and motif. */
 #fan .cov,#fan .endpaper{isolation:isolate}
 #fan .cov::before,#fan .endpaper::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
@@ -1374,6 +1384,6 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 <script src="mockups.js?v=coffee-3"></script>
 <script src="tunnel.js?v=motion-3"></script>
 <script src="photo-scan.js?v=3"></script>
-<script src="app.js?v=script8"></script>
+<script src="app.js?v=script9"></script>
 </body>
 </html>
