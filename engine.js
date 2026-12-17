@@ -48,12 +48,6 @@ const LOWMAP = new Set([...'abcdefghijklmnopqrstuvwxyz', ':', ';', '-', '~', '+'
 // Pen paths on a 15-unit cap grid. Lowercase uses ten units to the
 // waist and six below the baseline. A slash lifts the pen.
 const lettering = {
-  Lunetta: {
-    L: '1,9 0,11 2,14 7,16 11,15 11,13 9,10 4,8 0,7/10,16 7,13 5,7 4,3 2,0 0,0 0,2 3,2 9,-1 13,0 15,2',
-    A: '0,2 0,0 2,0 5,5 11,16 11,4 12,0 15,1/1,5 8,6 14,6',
-    Q: '7,14 3,12 1,7 1,2 4,0 8,0 12,4 13,10 12,14 9,15 6,15 4,13/2,1 4,3 7,2 11,-2 15,-2 17,0',
-    T: '0,11 1,14 4,16 12,14 17,15/10,15 7,7 5,1 2,-1 0,1 1,3'
-  },
   Rivet: {
     R: '0,0 0,15 7,15 10,13 10,9 8,7 0,7/4,7 11,0',
     A: '0,0 5,15 7,15 12,0/2,4 10,4',

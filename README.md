@@ -12,7 +12,7 @@ python3 -m http.server 8047 --bind 127.0.0.1
 
 Open [FFFonts](http://127.0.0.1:8047/). No build step is required.
 
-The gallery uses WOFF previews for Lunetta, Rivet, Kobar and Tinta and builds their full OpenType fonts on demand. Smooth is a hand-traced study based on the [Dx Burst specimens](https://www.behance.net/gallery/245318903/Dx-Burst-Free-to-Try-Font). Run `python3 tools/smooth.py` with fonttools[woff] installed to rebuild its WOFF2 preview.
+The gallery uses WOFF previews for Rivet, Kobar and Tinta and builds their full OpenType fonts on demand. Smooth is a hand-traced study based on the [Dx Burst specimens](https://www.behance.net/gallery/245318903/Dx-Burst-Free-to-Try-Font). Run `python3 tools/smooth.py` with fonttools[woff] installed to rebuild its WOFF2 preview.
 
 Ballpointe uses the same font selection on every host. Its [Belmonte Ballpoint](https://typeheist.co/font/belmonte-ballpoint/) preview requires both Typeheist files, `local-fonts/belmonte-cursive.woff2` and `local-fonts/belmonte-print.woff2`. Cursive is the default for the cover, tester, and mockups. These files are excluded from Git. Provide them separately for licensed deployments. If either file is unavailable, the site uses the bundled FFFonts design.
 

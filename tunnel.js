@@ -5,14 +5,23 @@ function bookTunnel(dialog, scrim, preset, cell) {
   if (!ctx) return null;
   canvas.setAttribute('aria-hidden','true');
   canvas.className = 'bookTunnel';
-  scrim.append(canvas);
+  const label = document.createElement('span');
+  label.className = 'tunnelStatus';
+  label.textContent = 'Loading…';
+  label.setAttribute('aria-hidden','true');
+  scrim.append(canvas,label);
+  const theme = getComputedStyle(document.documentElement);
+  const surface = theme.getPropertyValue('--frame').trim();
+  const line = theme.getPropertyValue('--muted').trim();
+  const accent = theme.getPropertyValue('--acc').trim();
+  const darkMode = document.documentElement.dataset.theme === 'dark';
   scrim.classList.add('travelling');
   dialog.classList.add('travelling');
 
   const mix = (a,b,t) => a+(b-a)*t;
   const clamp = t => Math.min(1, Math.max(0,t));
   const ease = t => clamp(t)**2*(3-2*clamp(t));
-  const colors = [preset.color, '#ff5a1f', '#4136de', '#ffc127', '#008c62', preset.color];
+  const colors = [preset.color, accent, preset.accent, preset.ink, accent, preset.color];
   // Rasterise lettering once so no text measurement or font work runs per frame.
   const artwork = ['Aa', 'R', '09', 'ff', 'G', '&'].map((text,i) => {
     const tile = document.createElement('canvas');
@@ -66,13 +75,13 @@ function bookTunnel(dialog, scrim, preset, cell) {
   }
 
   function paint(ms) {
-    const fold=ease(ms/400), dark=ease(ms/255);
+    const fold=ease(ms/430), coverage=ease(ms/245);
     const travel=Math.max(0,ms-175)*.0036;
     const near=Math.floor(travel);
     const hw=Math.max(cx,width-cx), hh=Math.max(cy,height-cy);
     ctx.clearRect(-cx,-cy,width,height);
-    ctx.globalAlpha=dark; ctx.fillStyle='#060607'; ctx.fillRect(-cx,-cy,width,height);
-    ctx.strokeStyle='#cdd3dc'; ctx.lineWidth=1;
+    ctx.globalAlpha=coverage; ctx.fillStyle=surface; ctx.fillRect(-cx,-cy,width,height);
+    ctx.strokeStyle=line; ctx.lineWidth=1;
     // The outer square of each successive ring starts exactly on the home grid.
     // Depth is unbounded, so crossing a cell never restarts the animation.
     const start=fold===1 ? near-2 : -count;
@@ -87,7 +96,7 @@ function bookTunnel(dialog, scrim, preset, cell) {
       const y=mix((rows+layer)*cell,hh*scale,fold);
       const light=1-ease((depth-1)/10);
       if(i>start && light>0 && fold>.08){
-        ctx.globalAlpha=ease((fold-.08)/.8)*light;
+        ctx.globalAlpha=ease((fold-.08)/.8)*light*(darkMode ? .84 : 1);
         for(let side=0;side<4;side++){
           const vertical=side%2, sign=side<2?1:-1;
           const n=vertical?rows:cols;
@@ -141,8 +150,8 @@ function bookTunnel(dialog, scrim, preset, cell) {
       ctx.save();
       ctx.scale(hw,hh);
       const shade=ctx.createRadialGradient(0,0,.12,0,0,.43);
-      shade.addColorStop(0,'#060607');
-      shade.addColorStop(1,'rgba(6,6,7,0)');
+      shade.addColorStop(0,surface);
+      shade.addColorStop(1,surface+'00');
       ctx.globalAlpha=fold;
       ctx.fillStyle=shade;
       ctx.fillRect(-.44,-.44,.88,.88);
@@ -158,7 +167,7 @@ function bookTunnel(dialog, scrim, preset, cell) {
     cancelAnimationFrame(frame);
     reveal?.cancel();
     removeEventListener('resize',resize);
-    canvas.remove();
+    canvas.remove(); label.remove();
     artwork.length=photos.length=0;
     dialog.classList.remove('travelling');
     scrim.classList.remove('travelling');
@@ -168,15 +177,18 @@ function bookTunnel(dialog, scrim, preset, cell) {
     started ??= now;
     const elapsed=now-started;
     paint(elapsed);
-    if(ready && !reveal && elapsed>=400){
+    // Hold the moving grid for the remainder of a one-second minimum.
+    const revealMs=340;
+    if(ready && !reveal && elapsed>=1000-revealMs){
+      label.remove();
       dialog.classList.remove('travelling');
-      const timing={duration:340,easing:'cubic-bezier(.24,.76,.22,1)'};
+      const timing={duration:revealMs,easing:'cubic-bezier(.24,.76,.22,1)'};
       reveal=dialog.animate([
         {opacity:0,transform:'scale(.12)',transformOrigin:'center'},
         {opacity:1,transform:'scale(.38)',transformOrigin:'center',offset:.3},
         {opacity:1,transform:'scale(1)',transformOrigin:'center'}
       ],timing);
-      canvas.animate([{opacity:1,offset:.46},{opacity:0}],{duration:340,fill:'forwards'});
+      canvas.animate([{opacity:1,offset:.46},{opacity:0}],{duration:revealMs,fill:'forwards'});
       scrim.classList.remove('travelling');
       reveal.onfinish=stop;
     }

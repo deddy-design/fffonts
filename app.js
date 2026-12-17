@@ -52,12 +52,8 @@ const CW = 342, CH = 380, GD = { top: 70, x: 171, base: 285, desc: 350 };
 const PENS = [{ id: 'fine', w: 4.5, label: 'Fine' }, { id: 'pensil', w: 7, label: 'Pencil' }, { id: 'pulpen', w: 11, label: 'Pen' }, { id: 'spidol', w: 18, label: 'Marker' }, { id: 'krayon', w: 27, label: 'Crayon' }];
 
 const PRESETS = [
-  { name: 'Lunetta', tags: ['Script', 'Pointed pen'], color: '#62182a', ink: '#ffedd1', accent: '#ee7970',
-    line: 'Letters in the moonlight.', words: ['Under', 'a velvet', 'moon.'],
-    desc: 'A connected evening hand. Fine upstrokes give way to dark downstrokes and a sweeping capital L.',
-    st: { base: 'script', pen: 68, maxPen: 142, xH: 418, asc: 768, desc: -278, slant: .16, width: 1.14, wobble: .22, texture: .08, spacing: 1, nib: 'pointed' } },
   { id:'smooth', name:'Smooth', designer:'FFFonts · after Dx Burst', external:true,
-    tags:['Brush','Painted script'], color:'#ff5900', ink:'#232221', accent:'#282726',
+    tags:['Brush','Painted script'], color:'#a7dcff', ink:'#102d50', accent:'#24609b',
     line:'Move at your own speed.', words:['Make','it look','easy.'],
     desc:'Wide brush marks lean forward, with a sweeping S, open joins and a low, fast crossbar on the t.' },
   { name: 'Rivet', tags: ['Condensed', 'Square tip'], color: '#ff6336', ink: '#ffffff', accent: '#ffb06e',
@@ -96,12 +92,20 @@ async function resolveLoose() {
   for (const face of Object.values(styles)) document.fonts.add(face);
   PRESETS.push({...LOOSE, styles, family:styles.Regular.family, full:true});
 }
-const PALETTE = ['#ffd9c4', '#f3e6cf', '#e8dcc6', '#ffc8a8', '#efe2cb', '#f6d6bf'];
+const PALETTE = ['#ffdbcb', '#d5eaff', '#dfe4ee', '#ffd0ba', '#cdd9ee', '#f3ded8'];
 
 /* ================= theme ================= */
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', MOON = '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
-function paintThemeBtn() { const b = $('#thmBtn'); if (!b) return; const d = isDark(); b.innerHTML = `<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${icStroke(14)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d ? SUN : MOON}</svg>`; b.setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to dark mode'); b.title = d ? 'Light mode' : 'Dark mode'; }
+function paintThemeBtn() {
+  const dark = isDark();
+  for (const b of $$('.thm')) {
+    const size = b.id === 'homeTheme' ? 18 : 14;
+    b.innerHTML = `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${icStroke(size)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dark ? SUN : MOON}</svg>`;
+    b.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    b.setAttribute('aria-label', b.title);
+  }
+}
 function setTheme(t) { if (t === 'dark') document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme; lsSet('fffonts.theme', t); paintThemeBtn(); $$('.cell').forEach(c => redrawCell(c.dataset.ch)); renderPens(); }
 
 /* ================= font registry ================= */
@@ -371,7 +375,7 @@ function drawCellInto(el, ch) {
   const cv = el.querySelector('canvas'), dpr = Math.min(2.5, window.devicePixelRatio || 1);
   const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const x = cv.getContext('2d'), k = w / CW, ky = h / CH, ink = isDark() ? '#ecece7' : '#17181c';
+  const x = cv.getContext('2d'), k = w / CW, ky = h / CH, ink = isDark() ? '#f5f6f8' : '#16181c';
   x.clearRect(0, 0, w, h);
   const guide = (y, dash, a) => { x.save(); x.strokeStyle = ink; x.globalAlpha = a; x.lineWidth = Math.max(1, dpr); x.setLineDash(dash.map(v => v * dpr)); x.beginPath(); x.moveTo(0, y * ky); x.lineTo(w, y * ky); x.stroke(); x.restore(); };
   const pad = el.id === 'pad', s = S.samples[ch];
@@ -532,7 +536,8 @@ $('#homeCreate').addEventListener('click', async () => {
     duration: 210, easing: 'cubic-bezier(.45,0,.72,.4)', fill: 'forwards'
   });
   const outgoing = [
-    exit($('.homeBrand'), {opacity:0, transform:'translateY(-12px)'}),
+    exit($('#homeTheme'), {opacity:0, transform:'translateY(-12px)'}),
+    exit($('.homeBrand'), {opacity:0, transform:'translateY(calc(-50% - 12px))'}),
     exit($('#fan'), {transform:'translateY(120%)'}),
     ...$$('.hero > :not(#fan)').map(el => exit(el, {opacity:0, transform:'translateY(-16px)'}))
   ];
@@ -755,9 +760,9 @@ function drawPhoto() {
   const labs = phLabels(), lw = Math.max(2, W / 400), fs = Math.max(14, W / 45);
   x.font = `500 ${fs}px system-ui`;
   PH.boxes.forEach((b, i) => {
-    const c = labs[i]; x.strokeStyle = c ? '#1f3fd1' : 'rgba(120,120,120,.8)'; x.lineWidth = lw; x.setLineDash(c ? [] : [6, 6]);
+    const c = labs[i]; x.strokeStyle = c ? '#c83f08' : 'rgba(120,120,120,.8)'; x.lineWidth = lw; x.setLineDash(c ? [] : [6, 6]);
     x.strokeRect(b.x0 - 4, b.y0 - 4, b.x1 - b.x0 + 8, b.y1 - b.y0 + 8);
-    const t = c || String(i + 1); x.fillStyle = c ? '#1f3fd1' : 'rgba(110,110,110,.9)'; const tw = x.measureText(t).width + 10;
+    const t = c || String(i + 1); x.fillStyle = c ? '#c83f08' : 'rgba(110,110,110,.9)'; const tw = x.measureText(t).width + 10;
     x.fillRect(b.x0 - 4, b.y0 - 6 - fs * 1.2, tw, fs * 1.2); x.fillStyle = '#fff'; x.fillText(t, b.x0 + 1, b.y0 - 10);
   });
   const n = labs.filter(Boolean).length;
@@ -798,7 +803,7 @@ $('#phUse').addEventListener('click', () => {
 
 /* ================= preview & panels ================= */
 let CUR = PRESETS[0].id;
-const draft = { id: 'draft', kind: 'draft', name: 'Your font', color: '#e7f7d2', st: null, samples: [] };
+const draft = { id: 'draft', kind: 'draft', name: 'Your font', color: '#ffdbcb', st: null, samples: [] };
 const curEntry = () => CUR === 'draft' ? draft : FONTS.get(CUR) || draft;
 const entryName = e => e.id === 'draft' ? (S.dname || (S.editingId ? editingName() : 'Your font')) : e.name;
 function setMode(m) {
@@ -877,7 +882,7 @@ const svgPat = (w, h, body) => `url(data:image/svg+xml,${encodeURIComponent(`<sv
 const DOTS = (c, s = 12, r = 1.3) => svgPat(s, s, `<circle cx='${s / 2}' cy='${s / 2}' r='${r}' fill='${c}'/>`);
 const PAT = { draft: '#141414', [LOOSE.id]:LOOSE.color, ...Object.fromEntries(PRESETS.map(p => [p.id,p.color])) };
 const INK = { draft: '#ff5a1f', [LOOSE.id]:LOOSE.ink, ...Object.fromEntries(PRESETS.map(p => [p.id,p.ink])) };
-const patOf = (id, color) => PAT[id] || `${DOTS('rgba(0,0,0,.13)', 10, 1.1)} 0 0/10px 10px,${color || '#e7f7d2'}`;
+const patOf = (id, color) => PAT[id] || `${DOTS('rgba(0,0,0,.13)', 10, 1.1)} 0 0/10px 10px,${color || '#ffdbcb'}`;
 function glTile(e, color) { return `<span class="gl" style="background:${patOf(e.id, color)};color:${INK[e.id] || 'var(--ink)'};font-family:${famCSS(e)}">Aa</span>`; }
 function renderList() {
   const it = (id, e, color, sub, det) => `<button class="item" data-f="${esc(id)}" aria-current="${CUR === id && $('#stage').dataset.mode === 'preview'}">${glTile(e, color)}<span class="nm"><b>${esc(entryName(e))}</b><i>${esc(sub)}</i></span><span class="go" data-det="${esc(id)}" role="button" tabindex="0" aria-label="Open details page for ${esc(entryName(e))}" title="Details page">${icon('upright', 14)}</span><span class="more" data-more="${esc(id)}" role="button" tabindex="0" aria-haspopup="menu" aria-label="Actions for ${esc(entryName(e))}">${icon('dots', 17)}</span></button>`;
@@ -902,7 +907,6 @@ async function warmMine() { for (const r of MINE) { const e = await openMine(r.i
 let fanFirst = true;
 const series = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join('');
 const motifs = {
-  lunetta: series(10, i => '<ellipse cx="300" cy="200" rx="340" ry="' + (102+i*9) + '" transform="rotate(' + (-28+i*2) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="2"/>'),
   smooth: series(7, i => '<path d="M32 298 Q195 140 485 77 Q515 69 491 87 Q251 163 32 298Z" fill="currentColor" transform="translate('+ (i*8) +' '+ (i*28-72) +')"/>'),
   rivet: series(36, i => '<path d="M' + (20+16*i) + ' 0v' + (i%3 ? 52 : 82) + 'm0 400v-110" stroke="currentColor" stroke-width="6"/>'),
   ballpointe: '',
@@ -919,7 +923,7 @@ const COVER = Object.fromEntries([...PRESETS,LOOSE].map((p,i) => [p.id, {
   bg: p.color, ink: p.ink,
   html: f => '<svg aria-hidden="true" class="motif" viewBox="0 0 600 400" style="color:'+p.accent+'">'+motifs[p.id]+'</svg>' +
     '<span class="c tl">FF / 0'+(i+1)+'</span><span class="c tr">'+p.tags[1]+'</span>' +
-    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [26,24,31,21,25,26,27][i] +'cqw">'+(p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
+    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [24,31,21,25,26,27][i] +'cqw">'+(p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
     '<span class="c bl">'+p.tags[0]+'</span><span class="c br">Aa – 09</span>'
 }]));
 let fitFrame;
@@ -1094,7 +1098,7 @@ const fanLoop = (() => {
 })();
 
 const cardNotes = {
-  lunetta:'Fine pen script', smooth:'Painted brush', rivet:'Bold square tips',
+  smooth:'Painted brush', rivet:'Bold square tips',
   ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib script', loose:'Cut-edge script'
 };
 // Use the ink bounds of each face, so the baseline and surrounding copy stay fixed.
@@ -1814,6 +1818,7 @@ function closeDetail() {
   morphClose(D, id, () => { D.hidden = true; D._closing = false; $('#dScrim').hidden = true; DET = null; D.replaceChildren(); if (location.hash.startsWith('#font-')) route(); });
 }
 function route() {
+  if (location.hash === '#font-lunetta') history.replaceState(null, '', location.pathname + location.search);
   if (location.hash === '#font-mallow') history.replaceState(history.state, '', '#font-smooth');
   if (location.hash === '#font-belmonte') history.replaceState(history.state, '', '#font-ballpointe');
   const h = location.hash.slice(1);
@@ -1868,7 +1873,7 @@ async function showDetail(id) {
   if (!e) { D.innerHTML = `<button class="dclose" id="dBack" aria-label="Close details">${icon('x', 17)}</button><div class="dhead" style="background:var(--soft)"><h2>Font not found</h2><p class="muted">It may have been deleted, or saved in another browser.</p></div>`; $('#dBack').addEventListener('click', closeDetail); return; }
   DET = e; renderDetail(e); $('#dBack').focus({ preventScroll: true });
 }
-function headBg(e) { return { bg: PAT[e.id] || e.color || '#e7f7d2', ink: INK[e.id] || '#141414' }; }
+function headBg(e) { return { bg: PAT[e.id] || e.color || '#ffdbcb', ink: INK[e.id] || '#141414' }; }
 function makeMyVersion(e) {
   if (!newFont('Start a new draft inspired by ' + e.name + '? This replaces your current draft. Saved fonts will stay available.')) return;
   closeDetail();
@@ -2170,7 +2175,7 @@ function drawMetric(e) {
   const W = x + 900, H = top - bot, y = v => top - v, fs = H / 16;
   let last = -1e9;
   const lines = [[st.asc, 'ascender'], [TK.CAP, 'cap height'], [st.xH, 'x-height'], [0, 'baseline'], [st.desc, 'descender']].map(([v, l]) => { let ly = y(v) + fs * 0.35; if (ly - last < fs * 1.15) ly = last + fs * 1.15; last = ly; return [v, l, ly]; });
-  $('#metric').innerHTML = `<svg viewBox="-40 0 ${W + 40} ${H}" role="img" aria-label="Font metrics diagram">${lines.map(([v, l, ly]) => `<line x1="-40" x2="${x + 40}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#6dbb2e' : 'var(--muted)'}" stroke-width="${H / 260}" ${v === 0 ? '' : `stroke-dasharray="${H / 50} ${H / 70}"`} opacity=".8"/><text x="${x + 80}" y="${ly}" font-size="${fs}" fill="var(--ink)" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">${l} <tspan fill="var(--muted)">${num(Math.round(v))}</tspan></text>`).join('')}${paths}</svg>`;
+  $('#metric').innerHTML = `<svg viewBox="-40 0 ${W + 40} ${H}" role="img" aria-label="Font metrics diagram">${lines.map(([v, l, ly]) => `<line x1="-40" x2="${x + 40}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#ff5a1f' : 'var(--muted)'}" stroke-width="${H / 260}" ${v === 0 ? '' : `stroke-dasharray="${H / 50} ${H / 70}"`} opacity=".8"/><text x="${x + 80}" y="${ly}" font-size="${fs}" fill="var(--ink)" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">${l} <tspan fill="var(--muted)">${num(Math.round(v))}</tspan></text>`).join('')}${paths}</svg>`;
 }
 
 /* ================= PDF guide ================= */
@@ -2194,8 +2199,8 @@ async function makePDF(e, btn) {
     await document.fonts.ready;
     const PW = 1240, PHh = 1754, M = 96, ui = '"Helvetica Neue", Helvetica, Arial, sans-serif', hf = `"${e.family}"`;
     const r = e.res, st = e.st, i = r.info, pages = [];
-    const page = (bg = '#ffffff') => { const c = document.createElement('canvas'); c.width = PW; c.height = PHh; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, PW, PHh); x.fillStyle = '#14172a'; pages.push(c); return x; };
-    const foot = (x, n) => { x.font = `500 20px ${ui}`; x.fillStyle = '#5a5f77'; x.fillText(`${st.family} · font guide · page ${n} · FFFonts`, M, PHh - 56); x.fillStyle = '#14172a'; };
+    const page = (bg = '#ffffff') => { const c = document.createElement('canvas'); c.width = PW; c.height = PHh; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, PW, PHh); x.fillStyle = '#16181c'; pages.push(c); return x; };
+    const foot = (x, n) => { x.font = `500 20px ${ui}`; x.fillStyle = '#606773'; x.fillText(`${st.family} · font guide · page ${n} · FFFonts`, M, PHh - 56); x.fillStyle = '#16181c'; };
     const fit = (x, text, max, size, family) => { let s = size; do { x.font = `${s}px ${family}`; s -= 4; } while (x.measureText(text).width > max && s > 20); return s + 4; };
     let x = page(e.color);
     x.font = `600 26px ${ui}`; x.fillText('Handwritten font', M, M + 20);
@@ -2206,23 +2211,23 @@ async function makePDF(e, btn) {
     x.font = `64px ${hf}`; x.fillText('This morning I wrote', M, 1250); x.fillText('with a brand new pencil.', M, 1340);
     x.font = `500 24px ${ui}`; x.fillText(`Version 1.000 · ${num(i.glyphCount)} glyphs · ${num(i.kernPairs)} kerning pairs${e.kind === 'mine' ? ' · ' + fdate(e.created || Date.now()) : ''}`, M, PHh - 120);
     x = page(); x.font = `400 70px ${hf}`; x.fillText('Characters', M, M + 60);
-    x.font = `400 24px ${ui}`; x.fillStyle = '#5a5f77'; x.fillText('Every character you can type. Lowercase alternates appear automatically as you type.', M, M + 110); x.fillStyle = '#14172a';
+    x.font = `400 24px ${ui}`; x.fillStyle = '#606773'; x.fillText('Every character you can type. Lowercase alternates appear automatically as you type.', M, M + 110); x.fillStyle = '#16181c';
     const all = glyphGroups(r).flatMap(g => g[1]), cols = 16, cw = (PW - 2 * M) / cols;
-    all.forEach((c, k) => { const cx = M + (k % cols) * cw, cy = M + 170 + Math.floor(k / cols) * cw; x.fillStyle = '#f2f3f8'; x.fillRect(cx + 2, cy + 2, cw - 4, cw - 4); x.fillStyle = '#14172a'; x.font = `${cw * 0.5}px ${hf}`; const w = x.measureText(c).width; x.fillText(c, cx + (cw - w) / 2, cy + cw * 0.66); });
+    all.forEach((c, k) => { const cx = M + (k % cols) * cw, cy = M + 170 + Math.floor(k / cols) * cw; x.fillStyle = '#f3f4f6'; x.fillRect(cx + 2, cy + 2, cw - 4, cw - 4); x.fillStyle = '#16181c'; x.font = `${cw * 0.5}px ${hf}`; const w = x.measureText(c).width; x.fillText(c, cx + (cw - w) / 2, cy + cw * 0.66); });
     foot(x, 2);
     x = page(); x.font = `400 70px ${hf}`; x.fillText('Sizes', M, M + 60);
     let y3 = M + 150;
-    for (const s of [18, 24, 36, 48, 72, 110]) { x.font = `500 18px ${ui}`; x.fillStyle = '#5a5f77'; x.fillText(s + ' px', M, y3); x.fillStyle = '#14172a'; x.font = `${s}px ${hf}`; const t = ['My handwriting became a real font', 'My handwriting became a font', 'My handwriting', 'Hello'].find(v => x.measureText(v).width <= PW - 2 * M - 90) || 'Aa'; x.fillText(t, M + 90, y3); y3 += s * 1.25 + 26; }
+    for (const s of [18, 24, 36, 48, 72, 110]) { x.font = `500 18px ${ui}`; x.fillStyle = '#606773'; x.fillText(s + ' px', M, y3); x.fillStyle = '#16181c'; x.font = `${s}px ${hf}`; const t = ['My handwriting became a real font', 'My handwriting became a font', 'My handwriting', 'Hello'].find(v => x.measureText(v).width <= PW - 2 * M - 90) || 'Aa'; x.fillText(t, M + 90, y3); y3 += s * 1.25 + 26; }
     x.font = `40px ${hf}`; y3 = wrapText(x, 'Yesterday I went to the market with Dad. We bought mangoes, bread and a pair of blue sandals. On the way home it started to rain, so we waited under a roof and ate boiled peanuts.', M, y3 + 30, PW - 2 * M, 54);
     x.font = `600 22px ${ui}`; x.fillText('Contextual alternates: the same letter never looks stamped', M, y3 + 50);
     x.font = `80px ${hf}`; x.fillText('aaaa eeee nnnn', M, y3 + 160);
     foot(x, 3);
     x = page(); x.font = `400 70px ${hf}`; x.fillText('Info and guide', M, M + 60);
     const rows = [['Family name', st.family], ['Format', 'OpenType CFF (.otf)'], ['Units per em', '1,000'], ['Cap height', num(TK.CAP)], ['x-height', num(st.xH)], ['Ascender / descender', `${num(st.asc)} / ${num(st.desc)}`], ['Glyphs', num(i.glyphCount)], ['Kerning pairs', num(i.kernPairs)], ['Alternates (calt)', i.alternates + ' glyphs'], ['Stroke weight', Math.round(st.pen) + ' units'], ['Written by hand', i.sampleChars || 'none, built from skeletons']];
-    let y4 = M + 140; for (const [k, v] of rows) { x.font = `500 24px ${ui}`; x.fillStyle = '#5a5f77'; x.fillText(k, M, y4); x.fillStyle = '#14172a'; x.font = `600 24px ${ui}`; x.fillText(String(v), M + 380, y4); x.fillStyle = '#dcdeea'; x.fillRect(M, y4 + 14, PW - 2 * M, 1.5); x.fillStyle = '#14172a'; y4 += 46; }
+    let y4 = M + 140; for (const [k, v] of rows) { x.font = `500 24px ${ui}`; x.fillStyle = '#606773'; x.fillText(k, M, y4); x.fillStyle = '#16181c'; x.font = `600 24px ${ui}`; x.fillText(String(v), M + 380, y4); x.fillStyle = '#e4e6eb'; x.fillRect(M, y4 + 14, PW - 2 * M, 1.5); x.fillStyle = '#16181c'; y4 += 46; }
     const k = 0.32, base = y4 + 60 + st.asc * k; let mx = M + 20, lastLY = -1e9;
-    for (const [v, l] of [[st.asc, 'ascender'], [TK.CAP, 'cap height'], [st.xH, 'x-height'], [0, 'baseline'], [st.desc, 'descender']]) { let ly = base - v * k + 7; if (ly - lastLY < 26) ly = lastLY + 26; lastLY = ly; x.strokeStyle = v === 0 ? '#6dbb2e' : '#9a9a9a'; x.lineWidth = 2; x.setLineDash(v === 0 ? [] : [10, 8]); x.beginPath(); x.moveTo(M, base - v * k); x.lineTo(PW - M - 210, base - v * k); x.stroke(); x.setLineDash([]); x.font = `500 20px ${ui}`; x.fillStyle = '#5a5f77'; x.fillText(`${l} ${num(Math.round(v))}`, PW - M - 195, ly); }
-    x.fillStyle = '#14172a';
+    for (const [v, l] of [[st.asc, 'ascender'], [TK.CAP, 'cap height'], [st.xH, 'x-height'], [0, 'baseline'], [st.desc, 'descender']]) { let ly = base - v * k + 7; if (ly - lastLY < 26) ly = lastLY + 26; lastLY = ly; x.strokeStyle = v === 0 ? '#ff5a1f' : '#9a9a9a'; x.lineWidth = 2; x.setLineDash(v === 0 ? [] : [10, 8]); x.beginPath(); x.moveTo(M, base - v * k); x.lineTo(PW - M - 210, base - v * k); x.stroke(); x.setLineDash([]); x.font = `500 20px ${ui}`; x.fillStyle = '#606773'; x.fillText(`${l} ${num(Math.round(v))}`, PW - M - 195, ly); }
+    x.fillStyle = '#16181c';
     for (const c of 'Hxgpd') { const n = gName(r, c); if (!n) continue; x.fill(new Path2D(TK.polysToD(r.glyphs[n].polys, mx, base, k))); mx += r.glyphs[n].adv * k; }
     let y5 = base - st.desc * k + 80;
     x.font = `600 26px ${ui}`; x.fillText('Installing', M, y5); x.font = `400 22px ${ui}`;
@@ -2321,6 +2326,7 @@ function renderRail() {
     const S = CONFIG.cellSize, c0 = Math.floor(cx / S), r0 = Math.floor(cy / S), R = Math.ceil(rad);
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
       const c = c0 + i, r = r0 + j; if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+      if (r*S < 90 && (c*S < 170 || c*S > cols*S-110)) continue;
       if (cols*S > 1001 && (r+1)*S > cv.height*S/tile-96 && Math.abs(c+.5-cols/2)*S < 90) continue;
       if ((c+1)*S > safe.left && c*S < safe.right && (r+1)*S > safe.top && r*S < safe.bottom) continue;
       const d = Math.hypot((c + .5) * S - cx, (r + .5) * S - cy) / S; if (d > rad) continue;
@@ -2387,7 +2393,7 @@ async function init() {
   hydrateIcons(); { let m = false; try { m = localStorage.getItem('fffonts.rmin') === '1'; } catch { } setRMin(m); $('#rMin').addEventListener('click', () => setRMin(true));
     $('#rRail').addEventListener('click', ev => { const b = ev.target.closest('[data-r]'); if (!b) return; const k = b.dataset.r;
       if (k === 'open') setRMin(false); if (['style', 'w', 'info'].includes(k)) { setRMin(false); setRTab(k); }
-      if (k === 'write') enterWrite(); if (k === 'photo') $('#photoIn').click(); if (k === 'otf') downloadOTF(CUR, null); if (k === 'det') openDetail(CUR); }); } paintThemeBtn(); $('#thmBtn').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
+      if (k === 'write') enterWrite(); if (k === 'photo') $('#photoIn').click(); if (k === 'otf') downloadOTF(CUR, null); if (k === 'det') openDetail(CUR); }); } paintThemeBtn(); for (const button of $$('.thm')) button.addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
   dlCap();
   renderFan(); // Show the covers even while storage and font files are loading.
   storeP = (async () => { await store.init(); MINE = await store.list(); storeReady = true; syncDraftStatus(); renderAll(); updateCounts(); warmMine(); })();

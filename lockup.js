@@ -50,18 +50,9 @@ const Lockup = (() => {
       ['Loose',462,815,824,312,-7],
       ['Ink on paper',480,1100,374,70]
     ]},
-    lunetta: {
-      lines: [
-        ['Dal 1962',480,108,230,53],
-        ['Caffè',290,357,393,172,-12],
-        ['Lunetta',480,566,870,300,-12],
-        ['Roma',718,766,310,117,-12],
-        ['Via della Luna, 8',480,1080,468,72]
-      ]
-    },
     smooth: {
       lines: [
-        ['Track Club',245,104,362,72], ['No. 02',777,104,235,72],
+        ['Track Club',245,104,362,72], ['No. 01',777,104,235,72],
         ['Smooth',480,423,829,304,-9], ['RUN',476,758,812,351,-9],
         ['5 km   /   10 km   /   21 km',480,1090,785,89]
       ]
@@ -156,7 +147,7 @@ const Lockup = (() => {
       type(p.line, 480, 983, 472, 52, p.color);
       return;
     }
-    const angle = { Lunetta: -6, 'Ballpointe': -11, Kobar: -12 }[p.name] || 0;
+    const angle = { 'Ballpointe': -11, Kobar: -12 }[p.name] || 0;
     const offsets = { Smooth: [-40,45,-28], 'Ballpointe': [-18,0,35] }[p.name] || [34,-30,12];
     c.save();
     c.translate(480, 590);
