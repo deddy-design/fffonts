@@ -844,6 +844,21 @@ html[data-theme=dark] #phTiles canvas{filter:invert(1)}
 #phTiles .check input{border-color:var(--acc)}
 #phTiles input[aria-invalid=true]{border:2px solid var(--neg)}
 #phFound,#phCount small{font-size:12px}
+#phPage{display:grid;gap:8px;margin-bottom:12px}
+#phPage>label{font-size:13px;font-weight:500}
+#phText{width:100%;min-height:96px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:inherit;font-size:15px;line-height:1.5}
+#phText:focus{outline:2px solid var(--acc);outline-offset:1px}
+#phPageSum,#phReadNote,#phPageHint{font-size:12px}
+#phReadNote{margin:0}
+#phVariants{display:grid;gap:6px;max-height:min(46vh,420px);overflow:auto;padding-right:2px}
+#phVariants .vrow{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:8px;background:var(--soft);border-radius:12px;padding:4px 6px}
+#phVariants .vch{font-size:17px;text-align:center}
+#phVariants .vlist{display:flex;gap:4px;flex-wrap:wrap}
+#phVariants button{display:grid;place-items:center;width:46px;height:46px;padding:4px;border-radius:9px;background:var(--card);border:1px solid var(--line2);cursor:pointer}
+#phVariants button canvas{max-width:100%;max-height:100%}
+#phVariants button[aria-pressed=false]{opacity:.3;border-style:dashed}
+html[data-theme=dark] #phVariants canvas{filter:invert(1)}
+#phOvl.page #phQuick,#phOvl.page #phTiles{display:none}
 #phCount{font-size:14px;font-weight:500}
 #phCount small{display:block;font-weight:400}
 #phError{position:sticky;bottom:0;background:var(--card);padding-block:6px;font-weight:500}
@@ -951,11 +966,12 @@ html[data-theme=dark] #phTiles canvas{filter:invert(1)}
           <small id="phDropHint">Drop or paste an image here</small>
         </div>
         <div id="phExtras">
-          <span id="phPrivacy"><i data-ic="lock" data-s="14"></i>Photo stays on device</span>
+          <span id="phPrivacy"><i data-ic="lock" data-s="14"></i>Photo stays on device unless you choose Read with AI</span>
           <button id="phTips" aria-expanded="false" aria-controls="phHelp">Photo tips<i data-ic="left" data-s="14"></i></button>
         </div>
         <div id="phHelp" hidden>
-          <p>Write in dark ink on plain white paper. Space the letters apart and take the photo from above. You can add samples across multiple photos.</p>
+          <p>Write in dark ink on plain white paper and take the photo from above. You can add samples across multiple photos.</p>
+          <p>For the closest match, photograph a whole page of your normal print handwriting: a pangram or a paragraph, as long as you like. Leave a little space between letters and lines. The font then takes your real letter shapes, up to 5 versions of each, your baseline, spacing and letter pairs.</p>
           <button class="lnk" id="phPrint"><i data-ic="download" data-s="14"></i> Download letter sheet (PDF)</button>
         </div>
       </section>
@@ -969,6 +985,17 @@ html[data-theme=dark] #phTiles canvas{filter:invert(1)}
           <label for="phSens">Ink detection</label>
           <div class="row"><span>Darker ink</span><input type="range" class="slider" id="phSens" min="4" max="40" value="30"><span>Fainter ink</span></div>
           <p id="phRescan" role="status"></p>
+        </div>
+        <div id="phPage" hidden>
+          <label for="phText">What the page says</label>
+          <textarea id="phText" rows="4" spellcheck="false" autocomplete="off" placeholder="Type the text exactly as written, one line per line. The letters are matched to the ink in order."></textarea>
+          <div class="phTools">
+            <span id="phPageSum" role="status"></span>
+            <button class="lnk" id="phRead" hidden><i data-ic="sparkle" data-s="14"></i> Read with AI</button>
+          </div>
+          <p id="phReadNote" hidden></p>
+          <p id="phPageHint">Each character keeps up to 5 of your versions. Tap one to leave it out.</p>
+          <div id="phVariants"></div>
         </div>
         <div class="phTools" id="phQuick">
           <span id="phFound"></span>
@@ -1478,7 +1505,8 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 <script src="lockup.js?v=flow11"></script>
 <script src="mockups.js?v=coffee-3"></script>
 <script src="tunnel.js?v=motion-3"></script>
-<script src="photo-scan.js?v=3"></script>
+<script src="photo-scan.js?v=4"></script>
+<script src="page-read.js?v=1"></script>
 <style>
 #ctaGuide{position:fixed;left:0;top:0;z-index:15;pointer-events:none;user-select:none;
   color:var(--guide);filter:drop-shadow(0 2px 3px #12152025)}

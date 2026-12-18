@@ -127,13 +127,17 @@ async function compileEntry(e, full, weightOnly = false) {
   if (window.Worker && window.createImageBitmap && window.OffscreenCanvas && location.protocol !== 'file:') {
     let worker;
     try {
-      const samples = await Promise.all((e.samples || []).map(async sample =>
-        ({ ...sample, img: await createImageBitmap(sample.img) })));
+      const bitmap = async s => ({ ...s, img: await createImageBitmap(s.img) });
+      const samples = await Promise.all((e.samples || []).map(async sample => {
+        const out = await bitmap(sample);
+        if (sample.alts) out.alts = await Promise.all(sample.alts.map(bitmap));
+        return out;
+      }));
       worker = new Worker('preset-worker.js?v=flow8');
       return await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = worker.onmessageerror = reject;
-        worker.postMessage({ style: e.st, samples, full, weightOnly }, samples.map(s => s.img));
+        worker.postMessage({ style: e.st, samples, full, weightOnly }, samples.flatMap(s => [s.img, ...(s.alts || []).map(a => a.img)]));
       });
     } catch (error) {
       console.warn('Using local font builder', error);
@@ -210,15 +214,35 @@ function serSamples(samples) {
   const o = {};
   for (const [ch, s] of Object.entries(samples)) {
     if (s.kind === 'd' && s.strokes.length) o[ch] = { kind: 'd', s: s.strokes.map(encStroke).join(';') };
-    else if (s.kind === 'p') o[ch] = { kind: 'p', png: s.png, src: s.src };
+    else if (s.kind === 'p') {
+      const r = { kind: 'p', png: s.png, src: s.src };
+      if (s.line) r.line = s.line;
+      if (s.alts && s.alts.length) r.alts = s.alts.map(a => ({ png: a.png, line: a.line }));
+      if (s.page) r.page = s.page;
+      o[ch] = r;
+    }
   }
   return o;
 }
+// Page-photo extras: where the letter sat on its line (crop pixels), real variants, and measured spacing.
+const okLine = l => l && Number.isFinite(l.base) && Number.isFinite(l.xh) && Number.isFinite(l.cap) ? { base: +l.base, xh: +l.xh, cap: +l.cap } : null;
+const okPage = p => p && Number.isFinite(p.g) && Number.isFinite(p.w) ? { g: +p.g, w: +p.w, n: +p.n || 0, k: Object.fromEntries(Object.entries(p.k || {}).filter(([b, v]) => b.length === 1 && Array.isArray(v) && Number.isFinite(v[0])).map(([b, v]) => [b, [+v[0], +v[1] || 1]])) } : null;
+const isPng = u => typeof u === 'string' && /^data:image\/png;base64,/.test(u);
 async function deserSamples(o) {
   const out = {};
   await Promise.all(Object.entries(o || {}).map(async ([ch, s]) => {
     if (s.kind === 'd') out[ch] = { kind: 'd', strokes: (s.s || '').split(';').filter(Boolean).map(decStroke) };
-    else if (s.kind === 'p' && /^data:image\/png;base64,/.test(s.png)) { const img = await pngToCanvas(s.png).catch(() => null); if (img) out[ch] = { kind: 'p', png: s.png, src: String(s.src || 'ph'), img }; }
+    else if (s.kind === 'p' && isPng(s.png)) {
+      const img = await pngToCanvas(s.png).catch(() => null); if (!img) return;
+      const r = { kind: 'p', png: s.png, src: String(s.src || 'ph'), img };
+      const line = okLine(s.line); if (line) r.line = line;
+      const page = okPage(s.page); if (page) r.page = page;
+      if (Array.isArray(s.alts)) {
+        const alts = await Promise.all(s.alts.slice(0, 4).filter(a => a && isPng(a.png)).map(async a => { const im = await pngToCanvas(a.png).catch(() => null); return im ? { png: a.png, img: im, line: okLine(a.line) } : null; }));
+        if (alts.some(Boolean)) r.alts = alts.filter(Boolean);
+      }
+      out[ch] = r;
+    }
   }));
   return out;
 }
@@ -250,7 +274,16 @@ function sampleImg(s) {
 const hasInk = ch => { const s = S.samples[ch]; return !!s && (s.kind === 'p' || s.strokes.length > 0); };
 function engineSamples(samples = S.samples) {
   const out = [];
-  for (const [ch, s] of Object.entries(samples)) { const img = sampleImg(s); if (img) out.push({ ch, img, src: s.kind === 'p' ? s.src : 'draw', strokes: s.kind === 'd' ? s.strokes : null }); }
+  for (const [ch, s] of Object.entries(samples)) {
+    const img = sampleImg(s); if (!img) continue;
+    const o = { ch, img, src: s.kind === 'p' ? s.src : 'draw', strokes: s.kind === 'd' ? s.strokes : null };
+    if (s.kind === 'p') {
+      if (s.line) o.line = s.line;
+      if (s.page) o.page = s.page;
+      if (s.alts && s.alts.length) o.alts = s.alts.filter(a => a.img).map(a => ({ ch, img: a.img, src: s.src, line: a.line }));
+    }
+    out.push(o);
+  }
   return out;
 }
 const counts = () => ({ up: S.rows.up.filter(hasInk).length, low: S.rows.low.filter(hasInk).length, dig: S.rows.dig.filter(hasInk).length });
@@ -294,6 +327,24 @@ function flushStorage() {
 addEventListener('pagehide', flushStorage);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushStorage(); });
 
+// Over the storage limit: drop extra letter versions, most-versioned letters first, and keep
+// the font in memory the same as what is stored. Returns how many were dropped, or -1.
+function fitRecord(rec, limit) {
+  let size = JSON.stringify(rec).length, cut = 0;
+  while (size > limit) {
+    const s = Object.values(rec.samples).filter(v => v.alts && v.alts.length).sort((a, b) => b.alts.length - a.alts.length)[0];
+    if (!s) return -1;
+    size -= JSON.stringify(s.alts.pop()).length + 1;
+    if (!s.alts.length) delete s.alts;
+    cut++;
+  }
+  if (cut) for (const [ch, v] of Object.entries(rec.samples)) {
+    const live = S.samples[ch];
+    if (live && live.alts) { live.alts = live.alts.slice(0, v.alts ? v.alts.length : 0); if (!live.alts.length) delete live.alts; }
+  }
+  return cut;
+}
+
 /* ================= maker ================= */
 const undo = [];
 function pushUndo(ch) { const s = S.samples[ch]; undo.push({ ch, before: s ? JSON.stringify(serSamples({ [ch]: s })[ch] || null) : 'null', img: s && s.kind === 'p' ? s.img : null }); if (undo.length > 80) undo.shift(); $('#undoBtn').disabled = false; }
@@ -302,7 +353,7 @@ async function doUndo() {
   const u = undo.pop(); if (!u) return; $('#undoBtn').disabled = !undo.length;
   if (u.all) { S.samples = u.all; if (u.rows) S.rows = u.rows; renderRows(); changed(); return; }
   const b = JSON.parse(u.before);
-  if (!b) delete S.samples[u.ch]; else if (b.kind === 'p') S.samples[u.ch] = { kind: 'p', png: b.png, src: b.src, img: u.img }; else S.samples[u.ch] = (await deserSamples({ [u.ch]: b }))[u.ch];
+  if (!b) delete S.samples[u.ch]; else if (b.kind === 'p' && !b.alts) S.samples[u.ch] = { kind: 'p', png: b.png, src: b.src, img: u.img, ...(b.line ? { line: b.line } : {}), ...(b.page ? { page: b.page } : {}) }; else S.samples[u.ch] = (await deserSamples({ [u.ch]: b }))[u.ch];
   redrawCell(u.ch); if (allLetters().includes(u.ch)) setActive(u.ch); changed();
 }
 const penOf = () => PENS.find(p => p.id === S.pen) || PENS[1];
@@ -784,6 +835,8 @@ function releasePhoto() {
   scanWorker?.terminate();
   scanWorker = PH = null;
   $('#phTiles').replaceChildren();
+  $('#phVariants').replaceChildren();
+  photoDialog.classList.remove('page');
   $('#phCanvas').width = 0;
   photoDialog.classList.remove('drag');
 }
@@ -831,40 +884,54 @@ async function loadPhoto(file) {
   photoStep(0);
   $('#phCancel').focus({preventScroll:true});
   try {
-    let src = old?.src;
+    let src = old?.src, img = null;
+    const draw = max => {
+      const scale = Math.min(1,max / Math.max(img.naturalWidth,img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth*scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight*scale));
+      const ctx = c.getContext('2d',{willReadFrequently:true});
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0,0,c.width,c.height);
+      ctx.drawImage(img,0,0,c.width,c.height);
+      return c;
+    };
     if (file) {
       const url = URL.createObjectURL(file);
-      const img = new Image();
+      img = new Image();
       try { img.src = url; await img.decode(); }
       finally { URL.revokeObjectURL(url); }
       if (!current()) return;
-      const scale = Math.min(1,1600 / Math.max(img.naturalWidth,img.naturalHeight));
-      src = document.createElement('canvas');
-      src.width = Math.max(1, Math.round(img.naturalWidth*scale));
-      src.height = Math.max(1, Math.round(img.naturalHeight*scale));
-      const ctx = src.getContext('2d',{willReadFrequently:true});
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0,0,src.width,src.height);
-      ctx.drawImage(img,0,0,src.width,src.height);
+      src = draw(1600);
     }
-    const W = src.width, H = src.height;
-    const pixels = () => src.getContext('2d').getImageData(0,0,W,H).data;
     const sens = (44-sensitivity)/100;
-    let result;
-    try {
-      scanWorker = new Worker('photo-scan.js?v=3');
-      result = await new Promise((resolve,reject)=>{
-        scanWorker.onmessage = event => resolve(event.data);
-        scanWorker.onerror = scanWorker.onmessageerror = reject;
-        const d = pixels();
-        scanWorker.postMessage({W,H,d,sens},[d.buffer]);
-      });
-    } catch {
-      if (!current()) return;
-      result = await readPhoto({W,H,d:pixels(),sens});
-    }
+    const scan = async canvas => {
+      const W = canvas.width, H = canvas.height;
+      const pixels = () => canvas.getContext('2d').getImageData(0,0,W,H).data;
+      try {
+        scanWorker?.terminate();
+        scanWorker = new Worker('photo-scan.js?v=4');
+        return await new Promise((resolve,reject)=>{
+          scanWorker.onmessage = event => resolve(event.data);
+          scanWorker.onerror = scanWorker.onmessageerror = reject;
+          const d = pixels();
+          scanWorker.postMessage({W,H,d,sens},[d.buffer]);
+        });
+      } catch {
+        if (!current()) return null;
+        return readPhoto({W,H,d:pixels(),sens});
+      }
+    };
+    let result = await scan(src);
     if (!current()) return;
+    // A full page of writing: letters are small at 1600px, so read it again in more detail.
+    if (img && !result.crowded && result.boxes.length > PAGE_MIN && Math.max(img.naturalWidth,img.naturalHeight) > 1600*1.15) {
+      const big = draw(PAGE_PX), again = await scan(big);
+      if (!current()) return;
+      if (again && !again.crowded && again.boxes.length >= result.boxes.length*.8) { src = big; result = again; }
+    }
     if (result.crowded) throw new Error('crowded');
+    const W = src.width, H = src.height;
     const labels = result.boxes.map(b=>b.suggestion || ''), used = new Set();
     if (!file) old.boxes.forEach((a,i)=>{
       if (!a.edited) return;
@@ -876,7 +943,8 @@ async function loadPhoto(file) {
       });
       if (index>=0) { result.boxes[index].edited=true; labels[index] = old.labels[i]; used.add(index); }
     });
-    PH = {...result,W,H,src,labels,sensitivity,output:old?.output || (S.both?'both':S.base),id:file?'ph'+Date.now().toString(36):old.id};
+    PH = {...result,W,H,src,labels,sensitivity,output:old?.output || (S.both?'both':S.base),id:file?'ph'+Date.now().toString(36):old.id,
+      page:result.boxes.length > PAGE_MIN, text:file?'':old?.text || ''};
     $('#phRescan').textContent = !file && old.boxes.filter(b=>b.edited).length > used.size
       ? 'Some shapes changed. Check the updated letters.' : '';
     showPhoto(!file);
@@ -886,7 +954,7 @@ async function loadPhoto(file) {
     photoStep(old ? 2 : 1);
     if (old) { $('#phSens').value = old.sensitivity; paintSlider($('#phSens')); }
     photoError(error.message === 'crowded'
-      ? 'Too many marks to separate. Crop the photo to a few letters on plain paper and try again.'
+      ? 'Too many marks to separate. Crop out drawings, lines and the paper edge, or use plain unlined paper, and try again.'
       : 'We couldn’t read this photo. Try a JPG or PNG.');
     $(old ? '#phChange' : '#phChoose').focus();
   } finally {
@@ -924,6 +992,18 @@ function showPhoto(rescan) {
   ctx.lineWidth=Math.max(1,W/440);
   const tiles=$('#phTiles');
   tiles.replaceChildren();
+  photoDialog.classList.toggle('page',!!PH.page);
+  $('#phPage').hidden=!PH.page;
+  if (PH.page) {
+    boxes.forEach(b=>{ ctx.strokeStyle='#b63a0a'; ctx.strokeRect(b.x0-2,b.y0-2,b.x1-b.x0+4,b.y1-b.y0+4); });
+    $('#phTitle').textContent='Check your page';
+    $('#phHint').textContent='Type what you wrote, or read it with AI, so every letter gets its right name.';
+    $('#phText').value=PH.text;
+    showReaders();
+    analyzePageNow();
+    (rescan ? $('#phSens') : $('#phText')).focus({preventScroll:true});
+    return;
+  }
   const scale=Math.min(1,190/Math.max(1,...boxes.map(b=>b.y1-b.y0+1)));
   boxes.forEach((b,i)=>{
     ctx.fillStyle=ctx.strokeStyle='#b63a0a';
@@ -994,6 +1074,7 @@ $('#phSheet').onclick=()=>{
 };
 $('#phConsent').onchange=()=>updatePhoto(false);
 function updatePhoto(resetConsent) {
+  if (PH.page) return updatePage(resetConsent);
   const labs=PH.labels, active=labs.filter(Boolean), n=active.length;
   const existing=[...new Set(active.filter(hasInk))];
   const duplicates=active.filter((v,i)=>active.indexOf(v)!==i);
@@ -1028,8 +1109,9 @@ function updatePhoto(resetConsent) {
 }
 $('#phUse').onclick=()=>{
   setOutput(PH.output);
-  const use=PH.labels.map((ch,i)=>[ch,PH.boxes[i].img]).filter(([ch])=>ch);
-  const samples=use.map(([ch,img])=>[ch,{kind:'p',png:img.toDataURL('image/png'),src:PH.id,img}]);
+  const samples=PH.page ? pageSamples() : PH.labels.map((ch,i)=>[ch,PH.boxes[i].img]).filter(([ch])=>ch)
+    .map(([ch,img])=>[ch,{kind:'p',png:img.toDataURL('image/png'),src:PH.id,img}]);
+  if (!samples.length) return;
   undo.push({all:{...S.samples},rows:structuredClone(S.rows)});
   if(undo.length>80) undo.shift();
   $('#undoBtn').disabled=false;
@@ -1045,6 +1127,188 @@ $('#phUse').onclick=()=>{
   enterWrite(next.find(ch=>!hasInk(ch)) || samples[0][0]);
   if(isReady()) return $('#goBtn').click();
   toast(samples.length+' sample'+(samples.length===1?'':'s')+' added. Keep writing or add another photo.');
+};
+
+/* ---------- photo: a whole page of writing ---------- */
+// The page's text (typed, or read by an AI) names the letters; aligning it to the ink in
+// reading order says which mark is which. Letters stay the writer's own crops.
+const PAGE_MIN = 40, PAGE_PX = 2800, VARIANTS = 5;
+const charOrder = ch => (/[A-Z]/.test(ch) ? 0 : /[a-z]/.test(ch) ? 100 : 200) + ch.charCodeAt(0);
+function pageCrop(b) {
+  if (!b.img) b.img = inkCrop(b, PH.cropScale);
+  return b.img;
+}
+function analyzePageNow() {
+  PH.text = $('#phText').value;
+  const a = PageRead.analyzePage(PH.boxes, PH.text, VARIANTS);
+  PH.analysis = a;
+  PH.labels = a.read.labels.slice();
+  PH.off = new Set();
+  const caps = Object.values(a.lines).map(l => l.cap || (l.xh && l.xh / .62)).filter(v => v > 0).sort((x, y) => x - y);
+  const cap = caps.length ? caps[caps.length >> 1] : Math.max(1, ...PH.boxes.map(b => b.y1 - b.y0 + 1));
+  const scale = Math.min(1, 130 / cap);
+  if (scale !== PH.cropScale) { PH.cropScale = scale; PH.boxes.forEach(b => { b.img = null; }); }
+  renderVariants();
+}
+function renderVariants() {
+  const a = PH.analysis, list = $('#phVariants');
+  list.replaceChildren();
+  for (const ch of Object.keys(a.variants.chosen).sort((x, y) => charOrder(x) - charOrder(y))) {
+    const row = document.createElement('div'); row.className = 'vrow';
+    const name = document.createElement('span'); name.className = 'vch'; name.textContent = ch;
+    const crops = document.createElement('div'); crops.className = 'vlist';
+    a.variants.chosen[ch].forEach((i, n) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(!PH.off.has(i)));
+      btn.setAttribute('aria-label', ch + ', version ' + (n + 1));
+      btn.title = n ? 'Version ' + (n + 1) : 'Most typical';
+      btn.append(pageCrop(PH.boxes[i]));
+      btn.onclick = () => {
+        if (PH.off.has(i)) PH.off.delete(i); else PH.off.add(i);
+        btn.setAttribute('aria-pressed', String(!PH.off.has(i)));
+        updatePhoto(true);
+      };
+      crops.append(btn);
+    });
+    row.append(name, crops);
+    list.append(row);
+  }
+  updatePhoto(true);
+}
+function keptVariants() {
+  const out = {};
+  for (const [ch, idx] of Object.entries(PH.analysis.variants.chosen)) {
+    const keep = idx.filter(i => !PH.off.has(i));
+    if (keep.length) out[ch] = keep;
+  }
+  return out;
+}
+function updatePage(resetConsent) {
+  const a = PH.analysis, kept = keptVariants(), chars = Object.keys(kept);
+  const forms = chars.reduce((n, ch) => n + kept[ch].length, 0);
+  const typed = !!PH.text.trim();
+  const sum = $('#phPageSum');
+  sum.textContent = PH.boxes.length + ' marks · ' + (typed
+    ? a.read.matched + ' of ' + a.read.chars + ' letters matched'
+    : 'best guesses only') + ' · ' + chars.length + ' characters, ' + forms + ' versions';
+  const missing = [...LOW].filter(ch => !kept[ch]);
+  const loose = typed && a.read.chars && a.read.matched / a.read.chars < .7;
+  photoError(loose ? 'The text and the ink don’t line up well. Check the text matches the page, line by line.' : '');
+  $('#phFound').textContent = '';
+  const existing = chars.filter(hasInk);
+  const consent = $('#phConsent');
+  if (resetConsent) consent.checked = false;
+  $('#phReplace').hidden = !existing.length;
+  $('#phReplace span').textContent = existing.length > 6 ? 'Replace ' + existing.length + ' existing samples' : 'Replace existing samples for ' + existing.join(', ');
+  const have = set => [...set].filter(ch => kept[ch] || hasInk(ch)).length;
+  const up = Math.max(0, 3 - have(UP)), low = Math.max(0, 3 - have(LOW));
+  const need = [up && (up + ' capital' + (up === 1 ? '' : 's')), low && (low + ' lowercase')].filter(Boolean);
+  const count = $('#phCount');
+  count.textContent = chars.length + ' characters';
+  const status = document.createElement('small');
+  status.textContent = need.length ? 'Still needed · ' + need.join(' and ')
+    : missing.length && missing.length <= 10 ? 'Not on the page: ' + missing.join(' ') + ' (drawn from your style)'
+    : typed ? 'Ready to generate' : 'Add the page text for exact letters';
+  count.append(status);
+  $('#phUse').disabled = !chars.length || (!!existing.length && !consent.checked);
+  $('#phUse').textContent = chars.length && !need.length ? 'Generate font' : 'Add ' + chars.length + ' characters';
+}
+let alignT;
+$('#phText').oninput = () => { clearTimeout(alignT); alignT = setTimeout(() => PH?.page && analyzePageNow(), 350); };
+function pageSamples() {
+  const a = PH.analysis, sp = a.spacing, sc = PH.cropScale, out = [];
+  const lineOf = b => {
+    const L = PageRead.boxLine(b, a.lines[b.line ?? 0]);
+    if (!L || !Number.isFinite(L.base)) return null;
+    const f = v => Number.isFinite(v) && v > 0 ? +(v * sc).toFixed(2) : 0;
+    return { base: +(L.base * sc).toFixed(2), xh: f(L.xh), cap: f(L.cap) };
+  };
+  const measured = sp.letterCount >= 8 && sp.gap > 0;
+  for (const [ch, idx] of Object.entries(keptVariants())) {
+    const [first, ...rest] = idx.map(i => PH.boxes[i]);
+    const img = pageCrop(first);
+    const s = { kind: 'p', png: img.toDataURL('image/png'), src: PH.id, img };
+    const line = lineOf(first); if (line) s.line = line;
+    const alts = rest.slice(0, VARIANTS - 1).map(b => { const im = pageCrop(b); return { png: im.toDataURL('image/png'), img: im, line: lineOf(b) }; });
+    if (alts.length) s.alts = alts;
+    if (measured) {
+      const k = {};
+      for (const [pair, v] of Object.entries(sp.pairs)) if (pair[0] === ch && pair.length === 2) k[pair[1]] = v;
+      s.page = { g: sp.gap, w: sp.word, n: sp.letterCount, k };
+    }
+    out.push([ch, s]);
+  }
+  return out;
+}
+
+// Reading the page with AI is opt-in and says where the photo goes.
+let READERS;
+async function pageReaders() {
+  if (READERS) return READERS;
+  const found = {};
+  const sample = await capUse('sample');
+  if (sample) {
+    try {
+      const lim = await sample.limits(), im = lim && lim.images;
+      if (im) found.claude = { sample, max: (typeof im === 'object' && im.maxCount) || 8 };
+    } catch { /* no image reading here */ }
+  }
+  if (!found.claude && /^https?:$/.test(location.protocol)) {
+    const info = await withTimeout(fetch('api/read', { headers: { accept: 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null), 4000);
+    if (info && info.enabled) found.server = { name: String(info.provider || 'OpenAI'), max: +info.maxImages || 8 };
+  }
+  return READERS = found;
+}
+async function showReaders() {
+  const r = await pageReaders(), btn = $('#phRead'), note = $('#phReadNote');
+  if (!PH?.page) return;
+  btn.hidden = !(r.claude || r.server);
+  note.hidden = btn.hidden;
+  note.textContent = r.claude ? 'Read with AI sends strips of this photo to Claude, using your Claude plan.'
+    : r.server ? 'Read with AI sends strips of this photo to ' + r.server.name + ' through this site.' : '';
+}
+function stripBlob(st) {
+  const pad = Math.round((st.y1 - st.y0) / (st.lines * 4)) + 8;
+  const x0 = Math.max(0, st.x0 - pad), y0 = Math.max(0, st.y0 - pad), x1 = Math.min(PH.W, st.x1 + pad), y1 = Math.min(PH.H, st.y1 + pad);
+  const w = x1 - x0, h = y1 - y0, k = Math.min(1, Math.sqrt(1.15e6 / (w * h)));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(PH.src, x0, y0, w, h, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', .88));
+}
+const blobUrl = blob => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(blob); });
+$('#phRead').onclick = async () => {
+  const r = await pageReaders(), btn = $('#phRead'), note = $('#phReadNote'), ph = PH;
+  if (!ph?.page || !(r.claude || r.server)) return;
+  const reader = r.claude || r.server, nLines = 1 + Math.max(0, ...ph.boxes.map(b => b.line ?? 0));
+  const per = Math.max(3, Math.ceil(nLines / reader.max));
+  btn.disabled = true;
+  const before = note.textContent;
+  note.textContent = 'Reading the page…';
+  try {
+    const blobs = (await Promise.all(PageRead.strips(ph.boxes, per).map(stripBlob))).filter(Boolean);
+    const prompt = PageRead.readPrompt(blobs.length);
+    let text;
+    if (r.claude) text = (await r.claude.sample(prompt, { images: blobs, modelTier: 'default', cache: false })).text;
+    else {
+      const res = await fetch('api/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, images: await Promise.all(blobs.map(blobUrl)) }) });
+      if (!res.ok) throw Object.assign(new Error('read'), { code: res.status === 429 ? 'rate_limited' : 'failed' });
+      text = (await res.json()).text;
+    }
+    if (PH !== ph) return;
+    text = PageRead.cleanTranscript(text);
+    if (!text) throw new Error('empty');
+    $('#phText').value = text;
+    analyzePageNow();
+    note.textContent = 'Check the text against your page. Fix anything it misread; the letters update as you type.';
+  } catch (error) {
+    if (PH !== ph) return;
+    note.textContent = before;
+    if (error && error.code === 'not_granted') { btn.hidden = note.hidden = true; READERS = {}; }
+    photoError(error && error.code === 'rate_limited' ? 'Too many requests right now. Wait a moment, or type the text.' : 'Couldn’t read the page. Type the text instead.');
+  } finally { btn.disabled = false; }
 };
 
 /* ================= preview & panels ================= */
@@ -2110,7 +2374,9 @@ $('#svGo').addEventListener('click', async () => {
     const old = MINE.find(r => r.id === S.editingId);
     const id = old ? old.id : 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), now = Date.now();
     const rec = { id, name, designer, desc, created: old ? old.created : now, updated: now, base: S.base, both: S.both, over: { ...S.over }, alts: S.alts, nib: S.nib, ink: S.ink, color: old ? old.color : PALETTE[MINE.length % PALETTE.length], samples: serSamples(S.samples), v: 1 };
-    if (store.db && JSON.stringify(rec).length > 250000) { toast('These samples are too large to store. Use fewer photo letters.'); return; }
+    const trimmed = store.db ? fitRecord(rec, 250000) : 0;
+    if (trimmed < 0) { toast('These samples are too large to store. Use fewer photo letters.'); return; }
+    if (trimmed) toast('Kept fewer versions of some letters so the font fits in storage.', 5000);
     const where = await store.save(rec); if (!where) { toast('Could not save. Check available browser storage or download the .otf to keep a copy.', 6000); return; }
     MINE = MINE.filter(r => r.id !== id).concat([rec]);
     releaseEntry(id);
