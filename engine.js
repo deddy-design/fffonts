@@ -716,7 +716,16 @@ function sampleMatrix(s, st) {
   let sc = g && g.s;
   if (!sc) { const tgt = isUp(s.ch) ? CAP : LC_X.includes(s.ch) ? st.xH : LC_DESC.includes(s.ch) ? st.xH - st.desc : isLow(s.ch) ? st.asc : CAP; sc = tgt / ss.h; }
   let ftop;
-  if (LC_DESC.includes(s.ch)) ftop = st.xH;
+  const L = s.line;
+  if (L && Number.isFinite(L.base) && (L.xh > 0 || L.cap > 0)) {
+    // Read from a page: size from the writer's own line (x-height for lowercase, cap height for
+    // capitals and digits) and the baseline exactly where they wrote it, so letters keep their
+    // real proportions and sit high or low the way the writer's do.
+    const capLike = isUp(s.ch) || /[0-9]/.test(s.ch);
+    sc = capLike && L.cap > 0 ? CAP / L.cap : L.xh > 0 ? st.xH / L.xh : CAP / L.cap;
+    ftop = (L.base - ss.top) * sc;
+  }
+  else if (LC_DESC.includes(s.ch)) ftop = st.xH;
   else if (s.ch === 'j') ftop = st.xH + (ss.mainTop - ss.top) * sc;
   else if (s.ch === 'i') ftop = (ss.mainBot - ss.top + 1) * sc;
   else ftop = ss.h * sc;
@@ -906,7 +915,13 @@ function build(samples, st, opt = {}) {
     const rot = (r() - 0.5) * 2 * varAmt * .045;
     const dy = (r() - 0.5) * 2 * varAmt * 20;
     const sc = 1 + (r() - 0.5) * varAmt * (alt ? 0.07 : 0.03);
-    const smp = SMP[ch];
+    const real = alt && SMP[ch] && SMP[ch].alts && SMP[ch].alts[alt - 1];
+    const smp = real && sampleStats(real) ? real : SMP[ch];
+    if (smp && smp === real) {
+      // A variant the writer actually wrote: use it as it is.
+      const { M, morph } = sampleMatrix(smp, st);
+      return [{ k: 'img', img: smp.img, M, morph }];
+    }
     if (smp) {
       let img = smp.img; if (extra.dotless) img = dotlessImg(img);
       const { M, morph } = sampleMatrix(smp, st); const s2 = sampleStats(smp);
@@ -1046,8 +1061,13 @@ function build(samples, st, opt = {}) {
     P('±', [strokeOp([[[-r * 1.2, c + 40], [r * 1.2, c + 40]], [[0, c - r + 40], [0, c + r + 40]], [[-r * 1.2, c - r - 40], [r * 1.2, c - r - 40]]], pen)]); }
 
   // alternates for lowercase (contextual variety)
-  const altN = !cursive && st.alts ? 2 : 0;
-  for (let a = 1; a <= altN; a++) for (const ch of 'abcdefghijklmnopqrstuvwxyz') make(ch + '.alt' + a, baseRecipe(ch, a), { uni: [], ch, alt: a });
+  // Up to 5 forms per letter (the default + 4 alternates) when the writer gave that many;
+  // otherwise 3, the extra two made by gently varying their one sample. Capitals and digits
+  // join the rotation only when real variants of them exist.
+  const realAlts = Math.max(0, ...Object.values(SMP).map(v => (v.alts || []).filter(a => a.img).length));
+  const altN = !cursive && st.alts ? Math.max(2, Math.min(4, realAlts)) : 0;
+  const ALTCH = [...'abcdefghijklmnopqrstuvwxyz', ...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].filter(c => SMP[c] && (SMP[c].alts || []).length)];
+  for (let a = 1; a <= altN; a++) for (const ch of ALTCH) make(ch + '.alt' + a, baseRecipe(ch, a), { uni: [], ch, alt: a });
 
   /* spacing */
   const BAND = 20, YLO = -500, NB = 90;
@@ -1061,7 +1081,14 @@ function build(samples, st, opt = {}) {
     }
     return { L, R: Rr };
   }
-  const sbBase = (clamp(pen * 0.5 + 34, 38, 115)) * st.spacing;
+  // Spacing measured on a handwritten page (in x-heights), when there is one: the median gap
+  // between letters becomes the target gap between ink, and pairs the writer wrote get their gap.
+  const pages = Object.values(SMP).map(v => v.page).filter(p => p && p.g > 0);
+  const page = pages.sort((a, b) => (b.n || 0) - (a.n || 0))[0];
+  const measuredGap = page && !cursive ? page.g * st.xH : null;
+  let sbBase = (clamp(pen * 0.5 + 34, 38, 115)) * st.spacing;
+  // Two sidebearings meet in each gap, each about 0.775 × sbBase (see lsb/rsb below).
+  if (measuredGap) sbBase = clamp(measuredGap / 1.55, 10, 160) * st.spacing;
   for (const [name, g] of Object.entries(glyphs)) {
     const pr = profile(g.polys); const [bx0, , bx1] = g.core && st.swash ? [Math.max(g.bbox[0], g.core[0]), 0, Math.min(g.bbox[2], g.core[1])] : g.bbox; const w = bx1 - bx0;
     const lower = isLow(g.ch) || 'ıȷ'.includes(g.ch) || /[a-zß]/.test((g.ch || '').normalize('NFD')[0]);
@@ -1075,7 +1102,25 @@ function build(samples, st, opt = {}) {
     g.adv = Math.max(0, Math.round(adv));
     g.prof = { L: pr.L.map(v => v + dx), R: pr.R.map(v => v + dx) };
   }
-  const space = Math.round((cursive ? 0.24 : 0.27) * UPM * Math.max(0.85, st.width) * st.spacing + pen * 0.3);
+  // Sidebearings vary with each letter's shape, so scale them all until the median gap over the
+  // pairs the writer actually wrote matches the page.
+  if (measuredGap) {
+    const seenGaps = [];
+    for (const [a, v] of Object.entries(SMP)) for (const b of Object.keys((v.page && v.page.k) || {})) if (glyphs[a] && glyphs[b]) seenGaps.push(glyphs[a].adv - glyphs[a].bbox[2] + glyphs[b].bbox[0]);
+    const now = seenGaps.length >= 5 ? median(seenGaps) : 0;
+    const f = now > 0 ? clamp(measuredGap * st.spacing / now, 0.4, 2.5) : 1;
+    if (Math.abs(f - 1) > 0.02) for (const g of Object.values(glyphs)) {
+      const L = g.bbox[0], R = g.adv - g.bbox[2], dx = L * f - L;
+      g.polys = g.polys.map(P => P.map(([x, y]) => [x + dx, y]));
+      g.bbox = [g.bbox[0] + dx, g.bbox[1], g.bbox[2] + dx, g.bbox[3]];
+      g.adv = Math.max(0, Math.round(g.bbox[2] + R * f));
+      g.prof = { L: g.prof.L.map(v => v + dx), R: g.prof.R.map(v => v + dx) };
+    }
+  }
+  let space = Math.round((cursive ? 0.24 : 0.27) * UPM * Math.max(0.85, st.width) * st.spacing + pen * 0.3);
+  // A word gap is the space glyph plus both sidebearings around it.
+  // After the rescale above, the two sidebearings around it add up to about one letter gap.
+  if (page && page.w > page.g && !cursive) space = Math.round(clamp((page.w - page.g) * st.xH * st.spacing, 80, 700));
 
   /* kerning */
   const kset = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,;:-\'"?!()/&’‘“”'].filter(c => glyphs[c]);
@@ -1089,6 +1134,8 @@ function build(samples, st, opt = {}) {
     }
     return best;
   }
+  // Gap between the two glyphs' ink boxes as set: what the writer's page measures.
+  const A_GAP = (a, b) => glyphs[a].adv - glyphs[a].bbox[2] + glyphs[b].bbox[0];
   const refPairs = [['n', 'n'], ['h', 'n'], ['H', 'H'], ['I', 'I'], ['l', 'l'], ['m', 'n'], ['n', 'u'], ['H', 'I']].filter(([a, b]) => glyphs[a] && glyphs[b]);
   const ref = median(refPairs.map(([a, b]) => gap(a, b))) || sbBase * 2;
   const kern = [];
@@ -1097,13 +1144,19 @@ function build(samples, st, opt = {}) {
     const g = gap(a, b); if (!Number.isFinite(g)) continue;
     let k = 0;
     if (g > ref * 1.3) k = -(g - ref * 1.15) * 0.55; else if (g < ref * 0.45) k = (ref * 0.45 - g) * 0.8;
+    // A pair the writer actually wrote: kern it to their gap between the ink.
+    const seen = page && SMP[a] && SMP[a].page && SMP[a].page.k && SMP[a].page.k[b];
+    if (seen) {
+      const [want, n] = seen, have = A_GAP(a, b);
+      if (Number.isFinite(have)) { const w = Math.min(1, 0.5 + 0.25 * n); k = k * (1 - w) + (want * st.xH * st.spacing - have) * w; }
+    }
     k = Math.round(clamp(k, -0.22 * CAP, 90) / 5) * 5;
     if (Math.abs(k) >= 15) kern.push([a, b, k]);
   }
 
   /* assemble font */
   const order = ['space', ...ASCII, ...Object.keys(glyphs).filter(n => !ASCII.includes(n) && !n.includes('.alt')).sort((p, q) => (glyphs[p].uni[0] || 1e6) - (glyphs[q].uni[0] || 1e6))];
-  for (let a = 1; a <= altN; a++) for (const ch of 'abcdefghijklmnopqrstuvwxyz') if (glyphs[ch + '.alt' + a]) order.push(ch + '.alt' + a);
+  for (let a = 1; a <= altN; a++) for (const ch of ALTCH) if (glyphs[ch + '.alt' + a]) order.push(ch + '.alt' + a);
   const names = order.filter(n => n === 'space' || glyphs[n]);
   const masters = [];
   if (cursive) for (const n of names) {
@@ -1131,7 +1184,7 @@ function build(samples, st, opt = {}) {
   };
   const res = {
     glyphs, names, gid, kern, meta, space, time: 0,
-    info: { upm: UPM, cap: CAP, xH: st.xH, asc: st.asc, desc: st.desc, pen, slant: st.slant, width: st.width, base: cursive ? 'script' : st.base, glyphCount: names.length + 1, kernPairs: kern.length, alternates: cursive ? masters.length*5 : 26*altN, fromSamples: Object.keys(SMP).filter(c => !SMP[c].derived).length, sampleChars: Object.keys(SMP).filter(c => !SMP[c].derived).join(''), derivedChars: Object.keys(SMP).filter(c => SMP[c].derived).join(''), hand: st.hand || null },
+    info: { upm: UPM, cap: CAP, xH: st.xH, asc: st.asc, desc: st.desc, pen, slant: st.slant, width: st.width, base: cursive ? 'script' : st.base, glyphCount: names.length + 1, kernPairs: kern.length, alternates: cursive ? masters.length*5 : ALTCH.length*altN, altForms: cursive ? 0 : altN, altChars: cursive ? '' : ALTCH.join(''), fromSamples: Object.keys(SMP).filter(c => !SMP[c].derived).length, sampleChars: Object.keys(SMP).filter(c => !SMP[c].derived).join(''), derivedChars: Object.keys(SMP).filter(c => SMP[c].derived).join(''), hand: st.hand || null },
   };
   res.time = Date.now() - t0;
   return res;
@@ -1252,13 +1305,16 @@ function joinGSUB({names,glyphs,gid}) {
 }
 function buildGSUB(res) {
   if (res.info.base==='script') return joinGSUB(res);
-  const { gid } = res; const L = [...'abcdefghijklmnopqrstuvwxyz'].filter(c => gid[c] && gid[c + '.alt1'] && gid[c + '.alt2']);
-  if (!L.length) return null;
-  const def = L.map(c => gid[c]), a1 = L.map(c => gid[c + '.alt1']), a2 = L.map(c => gid[c + '.alt2']);
+  const { gid } = res, K = res.info.altForms ?? 2;
+  const L = [...(res.info.altChars || 'abcdefghijklmnopqrstuvwxyz')].filter(c => gid[c] && Array.from({ length: K }, (_, k) => gid[c + '.alt' + (k + 1)]).every(Boolean));
+  if (!L.length || K < 1) return null;
+  const def = L.map(c => gid[c]), alt = k => L.map(c => gid[c + '.alt' + k]);
   const ord = def.map((g, i) => i).sort((p, q) => def[p] - def[q]);
   const single = subs => { const cv = coverage(ord.map(i => def[i])); const w = bw(); w.u16(2); w.u16(6 + 2 * L.length); w.u16(L.length); ord.forEach(i => w.u16(subs[i])); w.bytes(cv); return w.out(); };
   const chain = (backGids, lookupIndex) => { const cb = coverage([...backGids].sort((a, b) => a - b)), ci = coverage(ord.map(i => def[i])); const w = bw(); w.u16(3); w.u16(1); w.u16(18); w.u16(1); w.u16(18 + cb.length); w.u16(0); w.u16(1); w.u16(0); w.u16(lookupIndex); w.bytes(cb); w.bytes(ci); return w.out(); };
-  return layoutTable('calt', [{ type: 6, subs: [chain(a1, 2), chain(def, 1)] }, { type: 1, subs: [single(a1)] }, { type: 1, subs: [single(a2)] }]);
+  // After form k comes form k+1; after the last alternate the default returns.
+  const rules = []; for (let k = K - 1; k >= 1; k--) rules.push(chain(alt(k), k + 1)); rules.push(chain(def, 1));
+  return layoutTable('calt', [{ type: 6, subs: rules }, ...Array.from({ length: K }, (_, k) => ({ type: 1, subs: [single(alt(k + 1))] }))]);
 }
 function checksum(u8) { let s = 0; const n = Math.ceil(u8.length / 4) * 4; for (let i = 0; i < n; i += 4) s = (s + (((u8[i] || 0) << 24) | ((u8[i + 1] || 0) << 16) | ((u8[i + 2] || 0) << 8) | (u8[i + 3] || 0))) >>> 0; return s; }
 function sfnt(buf, add, patch) {
