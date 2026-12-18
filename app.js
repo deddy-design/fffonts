@@ -530,6 +530,58 @@ function enterWrite(ch) {
   setActive(ch && allLetters().includes(ch) ? ch : activeLetter());
   $('#pad canvas').focus({preventScroll:true});
 }
+// Decorative pointers follow a curved path and never receive input.
+(function guideCreateButton() {
+  const guide = $('#ctaGuide'), button = $('#homeCreate'), hero = $('.hero');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const paths = [
+    ['Avery','#2667d9',-.15,.65,-.09],
+    ['Ethan','#8944ce',1.1,.19,.12],
+    ['Mia','#178354',.64,1.12,-.13],
+    ['James','#bf3862',.15,-.14,.1],
+    ['Grace','#086e88',1.1,.88,-.08]
+  ];
+  let next = Math.floor(Math.random()*paths.length), timer, motion;
+  function sync() {
+    clearTimeout(timer);
+    motion?.cancel();
+    guide.hidden = true;
+    if (document.hidden || reduced.matches || hero.inert || $('#frame').classList.contains('arriving')
+      || $('#stage').dataset.mode !== 'home' || !$('#detail').hidden || !$('#phOvl').hidden) return;
+    timer = setTimeout(approach, 1200);
+  }
+  function approach() {
+    const [name,color,u,v,bend] = paths[next];
+    next = (next+1)%paths.length;
+    const box = button.getBoundingClientRect();
+    const x = box.left + box.width*(.62 + Math.random()*.15), y = box.bottom-9;
+    const dx = (u<0 ? -140 : u*innerWidth)-x, dy = (v<0 ? -90 : v*innerHeight)-y;
+    guide.querySelector('span').textContent = name;
+    guide.style.setProperty('--guide',color);
+    guide.hidden = false;
+    // Ease into the reach, then make a small correction before resting.
+    const at = (a,b) => 'translate3d('+a+'px,'+b+'px,0)';
+    const frames = Array.from({length:41},(_,i)=>{
+      const t=i/40, remaining=(1-t)**3*(1+3*t), arc=4*bend*remaining*(1-remaining);
+      return {offset:t*.48, transform:at(x+4+dx*remaining-dy*arc,y-3+dy*remaining+dx*arc),opacity:1};
+    });
+    frames.push({offset:.55,transform:at(x,y),opacity:1},
+      {offset:.88,transform:at(x,y),opacity:1},{offset:1,transform:at(x,y-4),opacity:0});
+    motion = guide.animate(frames, 2800);
+    motion.onfinish = () => {
+      guide.hidden = true;
+      timer = setTimeout(approach, 3000);
+    };
+  }
+  const observer = new MutationObserver(sync);
+  for (const [el,attr] of [[$('#frame'),'class'],[$('#stage'),'data-mode'],[hero,'inert'],[$('#detail'),'hidden'],[$('#phOvl'),'hidden']])
+    observer.observe(el,{attributeFilter:[attr]});
+  reduced.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
+  window.addEventListener('resize',sync);
+  sync();
+})();
+
 function finishIntro() { $('#frame').classList.remove('arriving'); }
 $('#fan').addEventListener('animationend', event => { if (event.animationName==='deckIn') finishIntro(); });
 $('#frame').addEventListener('pointerdown', finishIntro, {once:true});
