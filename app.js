@@ -56,46 +56,19 @@ const CW = 342, CH = 380, GD = { top: 70, x: 171, base: 285, desc: 350 };
 const PENS = [{ id: 'fine', w: 4.5, label: 'Fine' }, { id: 'pensil', w: 7, label: 'Pencil' }, { id: 'pulpen', w: 11, label: 'Pen' }, { id: 'spidol', w: 18, label: 'Marker' }, { id: 'krayon', w: 27, label: 'Crayon' }];
 
 const PRESETS = [
-  { id:'runno', name:'Runno', designer:'FFFonts · after Dx Burst', external:true,
-    tags:['Brush script','Wide strokes'], color:'#ECA4A3', ink:'#095CEC', accent:'#095CEC',
-    line:'Move at your own speed.', words:['Make','it look','easy.'],
-    desc:'Wide brush marks lean forward, with a bold R, open joins and rounded counters.' },
   { name: 'Rivet', tags: ['Block print', 'Condensed'], color:'#C6AEF5', ink:'#DE552D', accent:'#DE552D',
     line: 'Platform 07, North Station.', words: ['NORTH', 'BOUND', '07:45'],
     desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
     st: { base: 'print', pen: 54, xH: 536, asc: 748, desc: -208, slant: .025, width: .64, wobble: .31, texture: .12, spacing: .84, nib: 'square' } },
-  { name:'Ballpointe', tags:['Ballpoint script','Fine tip'], color:'#DBF66F', ink:'#3E4833', accent:'#3E4833',
-    line:'A handwritten note, tucked between the pages.', words:['Notes','from the','road.'],
-    desc:'A light ballpoint hand with uneven edges, quick joins and a forward lean.',
-    st:{base:'script',pen:49,maxPen:96,xH:454,asc:728,desc:-269,slant:.12,width:.94,
-      wobble:.73,texture:.37,spacing:.96,ink:'ball',alts:true} },
   { name: 'Kobar', tags: ['Brush print', 'Forward slant'], color:'#3E4833', ink:'#C6AEF5', accent:'#C6AEF5',
     line: 'Fast ink, faster nights!', words: ['After', 'the last', 'train!'],
     desc: 'A loaded brush pulled forward at speed. Tapered tips, a high kick on the K and a long cross stroke on the t carry the line.',
     st: { base: 'print', pen: 94, maxPen: 145, xH: 443, asc: 795, desc: -312, slant: .36, width: .99, wobble: .83, texture: .51, spacing: .75, nib: 'brush' } },
-  { name: 'Tinta', tags: ['Calligraphy', 'Broad nib'], color:'#E1562D', ink:'#F2A5A3', accent:'#F2A5A3',
+  { name: 'Tinta', tags: ['Calligraphy', 'Broad nib'], color:'#901D09', ink:'#AADDEE', accent:'#AADDEE',
     line: 'An atlas of forgotten gardens.', words: ['Wild', 'olive', 'groves.'],
     desc: 'A broad nib held at an angle gives this book hand its cut edges. Wide capitals and a looped g leave a dark, measured impression.',
     st: { base: 'print', pen: 85, maxPen: 156, xH: 437, asc: 744, desc: -242, slant: -.115, width: 1.14, wobble: .36, texture: .12, spacing: .94, nib: 'obl' } }
-].map(p => p.external ? p : ({ ...p, id: p.name.toLowerCase(), designer: 'FFFonts', st: { ...p.st, design: p.name, alts: true } }));
-const LOOSE = {
-  id:'loose', name:'Loose', designer:'FFFonts', external:true,
-  color:'#901D09', ink:'#AADDEE', accent:'#AADDEE', tags:['Cut-edge script','Heavy strokes'],
-  line:'Efficiency Is Not the Same as Beauty', words:['Letters','gone','Loose'],
-  desc:'Brush lettering with heavy downstrokes, angular turns and an uneven baseline.'
-};
-// Preload only the hand-drawn Regular cover. The other cuts load with the specimen.
-async function resolveLoose() {
-  const cuts = ['Regular','Round','Blur','Textured','Round Textured','Blur Textured'];
-  const styles = Object.fromEntries(cuts.map(style => {
-    const slug = style.toLowerCase().replaceAll(' ', '-');
-    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=10")')];
-  }));
-  try { await styles.Regular.load(); }
-  catch (error) { console.warn('Loose cover unavailable', error); return; }
-  for (const face of Object.values(styles)) document.fonts.add(face);
-  PRESETS.push({...LOOSE, styles, family:styles.Regular.family, full:true});
-}
+].map(p => ({ ...p, id: p.name.toLowerCase(), designer: 'FFFonts', st: { ...p.st, design: p.name, alts: true } }));
 const PALETTE = ['#ffdbcb', '#d5eaff', '#dfe4ee', '#ffd0ba', '#cdd9ee', '#f3ded8'];
 
 /* ================= theme ================= */
@@ -122,7 +95,7 @@ async function setFace(e, otf) {
   e.face = ff; e.family = fam;
 }
 const famCSS = e => e && e.family ? `'${e.family}', var(--ui)` : 'var(--ui)';
-function presetStyle(p) { return { base:['runno','loose'].includes(p.id)?'script':'print', ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
+function presetStyle(p) { return { ...p.st, seed: p.id, family: p.name, designer: p.designer, description: p.desc }; }
 async function compileEntry(e, full, weightOnly = false) {
   if (window.Worker && window.createImageBitmap && window.OffscreenCanvas && location.protocol !== 'file:') {
     let worker;
@@ -159,46 +132,6 @@ async function buildEntry(e, full) {
   e.pendingWeights = null; e.wts = full ? { Regular: { otf, family: e.family } } : {};
   e.res = res; e.otf = otf; e.full = full; if (e !== draft && e.family !== e._shown) { e._shown = e.family; setTimeout(() => { try { if (curEntry() === e) renderPreview(); renderList(); if (e.kind === 'preset') renderFan(); if (curEntry() === e && e.kind === 'mine') renderRight(); const rt = $('#rTile'); if (rt && curEntry() === e) rt.style.fontFamily = famCSS(e); } catch { } }); } e.ms = performance.now() - t0;
   return e;
-}
-async function resolveRunno() {
-  const preset = PRESETS.find(p => p.id === 'runno');
-  // Keep the animated headline independent of the book's cursive specimen.
-  const headline = new FontFace('Runno', 'url("previews/runno.woff2")');
-  headline.load().then(()=>{
-    document.fonts.add(headline);
-    renderHeroWord();
-  }).catch(error=>console.warn('Headline unavailable',error));
-  const face = new FontFace('Runno-Cursive', 'url("previews/cuts/joined-runno.woff2?v=10")');
-  try {
-    await face.load();
-    document.fonts.add(face);
-    Object.assign(preset, {family:face.family, styles:{Regular:face}, full:true});
-  } catch (error) {
-    console.warn('Runno preview unavailable', error);
-    PRESETS.splice(PRESETS.indexOf(preset), 1);
-    return;
-  }
-}
-async function resolveBallpointe() {
-  // Resolve the same face files on every host, including Vercel.
-  const e=PRESETS.find(p=>p.id==='ballpointe');
-  const styles = await Promise.all(['Cursive','Print'].map(async style => {
-    const family = 'Belmonte-' + style;
-    const file = style==='Cursive' ? 'joined-belmonte-cursive.woff2?v=10' : 'belmonte-print.woff2';
-    const face = new FontFace(family, 'url("local-fonts/' + file + '")');
-    await face.load();
-    return [style, face];
-  })).catch(error=>{
-    console.warn('Ballpointe web fonts unavailable. Using the bundled FFFonts design.',error);
-    return null;
-  });
-  if (!styles) return;
-  Object.assign(e,{designer:'Typeheist',external:true,
-    desc:'Textured ballpoint lettering by Typeheist. Cursive pairs natural pen lifts with hand-drawn ligatures.'});
-  for (const [, face] of styles) document.fonts.add(face);
-  e.styles = Object.fromEntries(styles);
-  e.family = e.styles.Cursive.family;
-  e.full = true;
 }
 async function ensureFull(e) {
   if (e.external) return e;
@@ -1323,7 +1256,7 @@ const activeEntry = e => activeCuts.get(e) || e;
 const curEntry = () => CUR === 'draft' ? draft : activeEntry(FONTS.get(CUR)) || draft;
 function hasBoth(e) {
   if (e.id==='draft') return S.both;
-  return e.kind==='preset' ? ['ballpointe','runno','loose'].includes(e.id) : e.rec?.both===true;
+  return e.rec?.both===true;
 }
 const pairedExport = e => e.kind!=='preset' && hasBoth(e);
 const downloadLabel = e => pairedExport(e) ? 'Download both .zip' : 'Download .otf';
@@ -1337,31 +1270,13 @@ async function getCut(e,base) {
     if (CUR==='draft') renderPreview();
     return draft;
   }
-  if (root.st.base === base && (!root.external || root.id!=='ballpointe')) return ensureFull(root);
+  if (root.st.base === base) return ensureFull(root);
   const cache = cutCache.get(root) || new Map();
   cutCache.set(root,cache);
   if (!cache.has(base)) cache.set(base,(async () => {
     const other = {...root, sourceEntry:root, st:{...root.st,base}, face:null, family:null,
       wts:null, full:false, _fullP:null, pendingWeights:null, otf:null, res:null};
-    if (!root.external) return ensureFull(other);
-    if(root.id==='runno' || root.id==='loose') {
-      other.styles=Object.fromEntries(Object.keys(root.styles).map(label=>{
-        const suffix=root.id==='loose' ? '-'+label.toLowerCase().replaceAll(' ','-') : '';
-        const key='print-'+root.id+suffix;
-        return [label,new FontFace('fff-'+key,'url("previews/cuts/'+key+'.woff2?v=2")')];
-      }));
-      await other.styles.Regular.load();
-      Object.values(other.styles).forEach(face=>document.fonts.add(face));
-      other.family=other.styles.Regular.family;
-      other.full=true;
-      return other;
-    }
-    // Ballpointe already has a matched pair with native spacing and joins.
-    const face=root.styles[cutLabel(other.st)];
-    other.styles={Regular:face};
-    other.family=face.family;
-    other.full = true;
-    return other;
+    return ensureFull(other);
   })().catch(error=>{cache.delete(base); throw error;}));
   return cache.get(base);
 }
@@ -1415,7 +1330,7 @@ function setMode(m) {
     $('#writeBtn .shortLabel').textContent=CUR==='draft'?'Edit':'Create';
     $('#writeBtn').setAttribute('aria-label',label);
   }
-  setTimeout(() => { if ($('#stage').dataset.mode !== m) return; renderRight(); renderList(); if (m === 'home') fitCovers(); });
+  setTimeout(() => { if ($('#stage').dataset.mode !== m) return; renderRight(); renderList(); });
 }
 async function select(id) {
   if (id !== 'draft' && !FONTS.has(id) && !(await openMine(id))) return;
@@ -1476,15 +1391,15 @@ $('#qaSheet').addEventListener('click', async () => {
 $('#photoBtn').addEventListener('click', () => openPhoto());
 const svgPat = (w, h, body) => `url(data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
 const DOTS = (c, s = 12, r = 1.3) => svgPat(s, s, `<circle cx='${s / 2}' cy='${s / 2}' r='${r}' fill='${c}'/>`);
-const PAT = { draft: '#141414', [LOOSE.id]:LOOSE.color, ...Object.fromEntries(PRESETS.map(p => [p.id,p.color])) };
-const INK = { draft: '#ff5a1f', [LOOSE.id]:LOOSE.ink, ...Object.fromEntries(PRESETS.map(p => [p.id,p.ink])) };
+const PAT = { draft: '#141414', ...Object.fromEntries(PRESETS.map(p => [p.id,p.color])) };
+const INK = { draft: '#ff5a1f', ...Object.fromEntries(PRESETS.map(p => [p.id,p.ink])) };
 const patOf = (id, color) => PAT[id] || `${DOTS('rgba(0,0,0,.13)', 10, 1.1)} 0 0/10px 10px,${color || '#ffdbcb'}`;
 function glTile(e, color) { return `<span class="gl" style="background:${patOf(e.id, color)};color:${INK[e.id] || 'var(--ink)'};font-family:${famCSS(e)}">Aa</span>`; }
 function renderList() {
   const it = (id, e, color, sub, det) => `<button class="item" data-f="${esc(id)}" aria-current="${CUR === id && $('#stage').dataset.mode === 'preview'}">${glTile(e, color)}<span class="nm"><b>${esc(entryName(e))}</b><i>${esc(sub)}</i></span><span class="go" data-det="${esc(id)}" role="button" tabindex="0" aria-label="Open details page for ${esc(entryName(e))}" title="Details page">${icon('upright', 14)}</span><span class="more" data-more="${esc(id)}" role="button" tabindex="0" aria-haspopup="menu" aria-label="Actions for ${esc(entryName(e))}">${icon('dots', 17)}</span></button>`;
   let h = draft.family && isReady() ? `<div class="lh">Your font</div>` + it('draft', draft, '', `${draft.res ? draft.res.info.fromSamples : 0} letters from your hand`, false) : '';
   const W = $('#stage') && $('#stage').dataset.mode === 'write';
-  h += `<div class="lh">Ready-made <span>${PRESETS.length}</span></div>` + (W ? `<div class="lcovs">${PRESETS.map(p => { const C = COVER[p.id], e = FONTS.get(p.id) || p; return `<button class="lcov" data-cov="${p.id}" aria-label="Open ${esc(p.name)}"><div class="cov" style="background:${C.bg};color:${C.ink};--paper:${C.bg}">${C.html(famCSS(e))}</div></button>`; }).join('')}</div>` : '') + (W ? '' : PRESETS.map(p => it(p.id, FONTS.get(p.id) || p, p.color, p.tags.join(' · '), true)).join(''));
+  h += `<div class="lh">Ready-made <span>${PRESETS.length}</span></div>` + (W ? `<div class="lcovs">${PRESETS.map(p => { const e = FONTS.get(p.id) || p; return `<button class="lcov" data-cov="${p.id}" aria-label="Open ${esc(p.name)}"><div class="cov" style="background:${p.color};color:${p.ink}">${coverFront(p,e)}</div></button>`; }).join('')}</div>` : '') + (W ? '' : PRESETS.map(p => it(p.id, FONTS.get(p.id) || p, p.color, p.tags.join(' · '), true)).join(''));
   if (MINE.length) h += `<div class="lh">Saved <span>${MINE.length}</span></div>` + MINE.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map(r => it(r.id, { ...r, ...(FONTS.get(r.id) || {}) }, r.color, `by ${r.designer || '-'} · ${fdate(r.updated || r.created || Date.now())}`, true)).join('');
   const list = $('#fontList');
   if (list._markup === h) return;
@@ -1496,7 +1411,6 @@ function renderList() {
       if (focused.hasAttribute(key)) list.querySelector('[' + key + '="' + CSS.escape(focused.getAttribute(key)) + '"]')?.focus({ preventScroll: true });
     }
   }
-  if (h.includes('lcov')) fitCovers();
 }
 $('#fontList').addEventListener('click', e => { const lc = e.target.closest('[data-cov]'); if (lc) { openingBookId = lc.dataset.cov; openDetail(lc.dataset.cov); return; } const dd = e.target.closest('[data-det]'); if (dd) { e.stopPropagation(); openDetail(dd.dataset.det); return; } const d = e.target.closest('[data-more]'); if (d) { e.stopPropagation(); openCtx(d.dataset.more, d); return; } const b = e.target.closest('[data-f]'); if (b) select(b.dataset.f); });
 async function warmMine() { for (const r of MINE) { const e = await openMine(r.id); if (!e) continue; if (!e.family && !e._fullP) { try { await buildEntry(e, false); } catch { continue; } } renderList(); await sleep(20); } }
@@ -1504,47 +1418,26 @@ let fanFirst = true;
 // Two-tone geometric tiles. Each tile repeats seamlessly, so the same
 // pattern fills a cover panel, an endpaper or a small mark at any shape.
 const TILES = {
-  runno: [128,128, '<path stroke="currentColor" stroke-width="8" d="M0 64H52M76 64H128M64 0V52M64 76V128M8 8L56 56M72 72L120 120M120 8L72 56M56 72L8 120"/><circle cx="64" cy="64" r="9" fill="currentColor"/>'],
   rivet: [144,144, '<path fill="currentColor" d="M0 36A36 36 0 1 1 36 72V36ZM72 36A36 36 0 1 0 108 0V36ZM0 108A36 36 0 1 0 36 72V108ZM72 108A36 36 0 1 1 108 144V108Z"/>'],
-  ballpointe: [156,120, '<path fill="currentColor" d="M0 0H156V120H0Z"/><path fill="var(--tile-bg)" d="M0 0H52L0 22ZM52 0H104L52 22ZM104 0H156V38L104 60ZM0 52L52 30V60L0 82ZM52 82L104 60V90L52 112ZM104 82L156 60V90L104 112Z"/>'],
   kobar: [144,144, '<path fill="none" stroke="currentColor" stroke-width="8" d="M0 72H62M82 72H144M72 38V62M72 82V106M42 42L65 65M79 79L102 102M102 42L79 65M65 79L42 102M4 0V144M4 0L34 30M4 144L34 114M144 0L114 30M144 144L114 114"/>'],
   tinta: [116,116, '<path fill="currentColor" fill-rule="evenodd" d="M0 0H116V116H0ZM5 26L26 5H90L111 26V90L90 111H26L5 90Z"/><path fill="none" stroke="currentColor" stroke-width="7" d="M40 20H76L96 40V76L76 96H40L20 76V40Z"/>'],
-  loose: [192,120, '<g fill="currentColor">'+[34,21,14,8,5,8,14,21,34,33].map((width,i,all)=>{
-    const cx=all.slice(0,i).reduce((a,b)=>a+b,0)+width/2;
-    return [0,120].map(y=>`<ellipse cx="${cx}" cy="${y}" rx="${width/2-.6}" ry="54"/>`).join('');
-  }).join('')+'</g>']
 };
 let tileSeq = 0;
 function patternSvg(id, fg, bg, w, h, cls = 'motif') {
-  if (id==='loose' && bg) [fg,bg]=[bg,fg];
-  const [tw, th, art] = TILES[id] || TILES.runno, key = 'fft' + (++tileSeq);
-  return `<svg aria-hidden="true" class="${cls}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" style="color:${fg};--tile-bg:${bg || "var(--paper)"}">` +
+  const [tw, th, art] = TILES[id], key = 'fft' + (++tileSeq);
+  return `<svg aria-hidden="true" class="${cls}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" style="color:${fg}">` +
     `<defs><pattern id="${key}" width="${tw}" height="${th}" patternUnits="userSpaceOnUse">${art}</pattern></defs>` +
     (bg ? `<rect width="${w}" height="${h}" fill="${bg}"/>` : '') + `<rect width="${w}" height="${h}" fill="url(#${key})"/></svg>`;
 }
-// A small brand mark: one tile of the cover's pattern, in its ink colour.
-const coverMark = p => { const t = TILES[p.id] || TILES.runno, side = Math.max(t[0], t[1]);
-  return `<span class="mark">${patternSvg(p.id, p.ink, '', side, side, 'glyph')}<span>FFFonts</span></span>`; };
-const COVER = Object.fromEntries([...PRESETS,LOOSE].map((p,i) => [p.id, {
-  bg: p.color, ink: p.ink,
-  html: f => coverMark(p) +
-    '<div class="mid"><span class="kick">Font 0'+(i+1)+'</span><b class="nm" style="font-family:'+f+';font-size:'+ [15,19,13,15,16,16][i] +'cqw">'+p.name+'</b></div>' +
-    patternSvg(p.id, p.color, p.ink, 214, 340)
-}]));
-let fitFrame;
-function fitCovers() {
-  if (fitFrame) return;
-  fitFrame = requestAnimationFrame(() => {
-    fitFrame = 0;
-    const sizes = $$('.lcov .cov .nm, .lcov .cov .sub').map(el => {
-      const box = el.closest('.lcov').clientWidth * (el.classList.contains('nm') ? .5 : .8);
-      const width = el.scrollWidth;
-      return [el, width > box ? 'scale(' + (box / width).toFixed(3) + ')' : ''];
-    });
-    for (const [el, transform] of sizes) el.style.transform = transform;
-  });
+// Use the actual glyph bounds so the ink, including overhangs, is centred.
+function coverFront(p, entry, ctx = document.createElement('canvas').getContext('2d')) {
+  ctx.font = entry.family ? '100px "' + entry.family + '"' : '100px sans-serif';
+  const m = ctx.measureText(p.name);
+  const bounds = [-m.actualBoundingBoxLeft, -m.actualBoundingBoxAscent,
+    m.actualBoundingBoxRight+m.actualBoundingBoxLeft, m.actualBoundingBoxAscent+m.actualBoundingBoxDescent];
+  return `<svg class="coverName" style="font-family:${famCSS(entry)}" viewBox="${bounds.join(' ')}" aria-hidden="true"><text>${p.name}</text></svg>
+    ${patternSvg(p.id, p.color, p.ink, 360, 196)}`;
 }
-addEventListener('resize', () => fitCovers());
 // Evenly spaced seats along one arc. Wrap only beyond the clipped edges.
 const fanLoop = (() => {
   const fan = $('#fan'), stage = $('#stage'), detail = $('#detail');
@@ -1659,9 +1552,14 @@ const fanLoop = (() => {
   function mount(){
     fan.querySelectorAll('[data-repeat]').forEach(el=>el.remove());
     const books=Array.from(fan.children);
-    const repeat=desktop.matches && !reduce.matches;
-    if(repeat) for(const book of books){
+    // Keep the wrap outside the viewport with only three distinct titles.
+    const runs = reduce.matches ? 1 : desktop.matches ? 4 : 2;
+    for(let run=1;run<runs;run++) for(const book of books){
       const copy=book.cloneNode(true);
+      for (const tile of copy.querySelectorAll('pattern')) {
+        tile.id = 'fft'+(++tileSeq);
+        tile.closest('svg').lastElementChild.setAttribute('fill','url(#'+tile.id+')');
+      }
       copy.dataset.repeat='';
       copy.tabIndex=-1;
       copy.setAttribute('aria-hidden','true');
@@ -1703,14 +1601,12 @@ const fanLoop = (() => {
 })();
 
 const cardNotes = {
-  runno:'Painted brush', rivet:'Bold square tips',
-  ballpointe:'Ballpoint script', kobar:'Fast brush strokes', tinta:'Broad nib print', loose:'Cut-edge script'
+  rivet:'Bold square tips', kobar:'Fast brush strokes', tinta:'Broad nib print'
 };
-// Fit Runno once, using actual ink bounds so the leading stroke and dot have room.
-function renderHeroWord() {
+function renderHeroWord(family) {
   const host=$('#heroLetters');
   const ctx=document.createElement('canvas').getContext('2d');
-  ctx.font='100px Runno';
+  ctx.font='100px "'+family+'"';
   const label=host.textContent, tracking=-2, dotGap=3;
   const m=ctx.measureText(label);
   const width=m.actualBoundingBoxRight+m.actualBoundingBoxLeft+tracking*(label.length-1)+dotGap;
@@ -1721,7 +1617,7 @@ function renderHeroWord() {
   svg.setAttribute('aria-hidden','true');
   const word=document.createElementNS(svg.namespaceURI,'text');
   word.setAttribute('transform','translate('+x+' 0) scale('+scale+')');
-  word.setAttribute('font-family','Runno');
+  word.setAttribute('font-family',family);
   word.setAttribute('font-size','100');
   word.style.letterSpacing=tracking+'px';
   const dot=document.createElementNS(svg.namespaceURI,'tspan');
@@ -1732,19 +1628,12 @@ function renderHeroWord() {
   host.replaceChildren(svg);
 }
 const specimenLines = ['The quick brown', 'fox jumps over', 'the lazy dog', '0123456789'];
-function bookCover(p, i, entry) {
+function bookCover(p, entry) {
   const family = famCSS(entry);
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.font = entry.family ? '100px "' + entry.family + '"' : '100px sans-serif';
   const widest = Math.max(...specimenLines.map(line => ctx.measureText(line).width));
   const size = Math.min(17, 7900/widest).toFixed(2) + 'cqw';
-  // Fit the visible ink, including swashes that extend beyond the advance width.
-  const title = p.name;
-  const m = ctx.measureText(title);
-  const bounds = [-m.actualBoundingBoxLeft, -m.actualBoundingBoxAscent,
-    m.actualBoundingBoxRight+m.actualBoundingBoxLeft, m.actualBoundingBoxAscent+m.actualBoundingBoxDescent];
-  // The panel swaps the cover's two colours: ink ground, paper shapes.
-  const panel = patternSvg(p.id, p.color, p.ink, 360, 189);
   const endpaper = patternSvg(p.id, p.color, p.ink, 360, 450);
   return `<div class="book" style="--hand:${family}">
     <div class="samplePage">
@@ -1754,10 +1643,7 @@ function bookCover(p, i, entry) {
     <div class="leaf">
     <div class="endpaper">${endpaper}</div>
     <div class="cov">
-    ${coverMark(p)}
-    <span class="kick">Font 0${i+1}</span>
-    <svg class="mid" viewBox="${bounds.join(' ')}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text>${title}</text></svg>
-    ${panel}
+    ${coverFront(p,entry,ctx)}
   </div></div></div>`;
 }
 function renderFan() {
@@ -1769,11 +1655,10 @@ function renderFan() {
   fan.classList.toggle('anim', fanFirst);
   fan.innerHTML = cards.map(({ p, e }, n) => {
     return `<button class="fcard" style="--i:${n};--paper:${p.color};--ink-color:${p.ink}" data-f="${p.id}" aria-label="Preview ${p.name}, ${p.tags.join(', ')}">
-      <div class="cardSheet">${bookCover(p,n,e)}</div></button>`;
+      <div class="cardSheet">${bookCover(p,e)}</div></button>`;
   }).join('');
   fanLoop();
   if (focused) fan.querySelector('[data-f="' + focused + '"]')?.focus({ preventScroll: true });
-  fitCovers();
   if (fanFirst && cards.some(c => c.e.family)) { fanFirst = false; setTimeout(() => fan.classList.remove('anim'), 1600); }
 }
 $('#fan').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; openingBookId = b.dataset.f; openDetail(b.dataset.f); });
@@ -1784,7 +1669,7 @@ function renderPreview() {
   pv.style.fontFamily = famCSS(e);
   paintCut($('#previewCut'),e);
   const joined = e.st?.base === 'script';
-  $('#tbCalt').hidden = $('#tbKern').hidden = joined || (e.external && e.id!=='ballpointe');
+  $('#tbCalt').hidden = $('#tbKern').hidden = joined || e.external;
   pv.style.fontFeatureSettings = joined || $('#tbCalt').getAttribute('aria-pressed')==='true' ? '"calt" 1' : '"calt" 0';
   if (e.family && e.family !== lastFam && !(isD && lastFam.includes('draft'))) { pv.classList.remove('swap'); void pv.offsetWidth; pv.classList.add('swap'); }
   lastFam = e.family || '';
@@ -2421,9 +2306,8 @@ function closeDetail() {
   morphClose(D, () => { D.hidden = true; D._closing = false; $('#dScrim').hidden = true; DET = null; D.replaceChildren(); if (location.hash.startsWith('#font-')) route(); });
 }
 function route() {
-  if (location.hash === '#font-lunetta') history.replaceState(null, '', location.pathname + location.search);
-  if (['#font-mallow','#font-smooth'].includes(location.hash)) history.replaceState(history.state, '', '#font-runno');
-  if (location.hash === '#font-belmonte') history.replaceState(history.state, '', '#font-ballpointe');
+  if (/^#font-(lunetta|mallow|smooth|belmonte|ballpointe|runno|loose)$/.test(location.hash))
+    history.replaceState(null, '', location.pathname + location.search);
   const h = location.hash.slice(1);
   if (h.startsWith('font-')) showDetail(h.slice(5));
   else if (!$('#detail').hidden) closeDetail();
@@ -2495,9 +2379,6 @@ function glyphGroups(res) {
 }
 const gName = (res, ch) => res.names.find(n => res.glyphs[n] && res.glyphs[n].ch === ch && !n.includes('.alt'));
 function styleSamples(e) {
-  if (e.id === 'runno') return ['ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789 &?!@#$%'].map((line,i) =>
-    `<div class="sec"><b>${['Uppercase','Lowercase','Numbers & symbols'][i]}</b><p style="font:400 clamp(30px,4vw,56px)/1.35 ${e.family};overflow-wrap:anywhere">${esc(line)}</p></div>`).join('');
-
   return Object.entries(e.styles).map(([style, face]) =>
     `<div class="sec"><b>${style}</b><p style="font-family:${face.family};font-size:clamp(28px,4vw,56px);overflow-wrap:anywhere">${esc(e.name)}<br>Letters from home, 0123456789</p></div>`).join('');
 }
@@ -2560,7 +2441,7 @@ function renderDetail(e) {
     };
     for (const event of ['select','click','keyup','input']) test.addEventListener(event,followSelection);
   }
-  if (e.external && e.st.base!=='script' && e.id!=='ballpointe') $('#tCalt').closest('.tune').hidden=true;
+  if (e.external && e.st.base!=='script') $('#tCalt').closest('.tune').hidden=true;
   if (!e.external && e.st.base==='script') {
     $('#fKern').closest('.demo').hidden = true;
     $('#fCalt').closest('.two').style.gridTemplateColumns = '1fr';
@@ -3085,7 +2966,6 @@ async function init() {
   dlCap();
   renderFan(); // Show the covers even while storage and font files are loading.
   storeP = (async () => { await store.init(); MINE = await store.list(); storeReady = true; syncDraftStatus(); renderAll(); updateCounts(); warmMine(); })();
-  await Promise.all([resolveRunno(),resolveBallpointe(),resolveLoose()]);
   for (const p of PRESETS) FONTS.set(p.id, { ...p, kind: 'preset', st: presetStyle(p) });
   const d = lsGet('tulisku.draft.v1');
   if (d) { S.rows = d.rows && d.rows.up ? d.rows : S.rows; S.rows.dig = S.rows.dig || []; S.pen = d.pen || S.pen; S.nib = d.nib || 'round'; S.ink = d.ink || 'smooth'; S.base = normalizeCut(d.base); S.both=d.both===true; S.over = d.over || {}; S.alts = d.alts !== false; S.editingId = d.editingId || null; S.dname = d.dname || ''; S.samples = await deserSamples(d.samples); S.ver++; syncDraftStatus(); }
@@ -3113,6 +2993,7 @@ async function init() {
       try { await ensureFull(e); } catch (err) { console.error(err); }
     }
   }));
+  renderHeroWord(FONTS.get('kobar').family || 'sans-serif');
   renderAll();
   if (dirty) await flushDraft();
 

@@ -5,22 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FFFonts — Write a few letters. Get a whole font.</title>
 <meta property="og:title" content="FFFonts — Write a few letters. Get a whole font.">
-<meta property="og:image" content="https://fffonts.vercel.app/fffonts-home-v5.jpg">
-<meta property="og:image:secure_url" content="https://fffonts.vercel.app/fffonts-home-v5.jpg">
+<meta property="og:image" content="https://fffonts.vercel.app/fffonts-home-v6.jpg">
+<meta property="og:image:secure_url" content="https://fffonts.vercel.app/fffonts-home-v6.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:description" content="Draw your letters or use a photo to turn your handwriting into a Print or Cursive font.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://fffonts.vercel.app/fffonts-home-v5.jpg">
-<meta property="og:image:alt" content="FFFonts homepage with a handwritten headline and six colorful font books.">
+<meta name="twitter:image" content="https://fffonts.vercel.app/fffonts-home-v6.jpg">
+<meta property="og:image:alt" content="FFFonts homepage with a handwritten headline and three colorful font books.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FFFonts">
 <meta property="og:url" content="https://fffonts.vercel.app/">
 <meta name="description" content="Draw your letters or use a photo to turn your handwriting into a Print or Cursive font.">
 <meta name="twitter:title" content="FFFonts — Write a few letters. Get a whole font.">
 <meta name="twitter:description" content="Draw your letters or use a photo to turn your handwriting into a Print or Cursive font.">
-<meta name="twitter:image:alt" content="FFFonts homepage with a handwritten headline and six colorful font books.">
+<meta name="twitter:image:alt" content="FFFonts homepage with a handwritten headline and three colorful font books.">
 <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" sizes="any">
 <link rel="icon" href="/favicon-16.png" type="image/png" sizes="16x16">
@@ -210,17 +210,10 @@ html[data-theme=dark] .pad{outline-color:var(--muted);--corner:#fff}
 .tray{grid-template-columns:auto;padding:8px}
 .writeb{background:var(--green);border-color:var(--acc);color:var(--on-acc);min-height:36px}
 .writeb[aria-pressed=true]{background:var(--lime-soft);border-color:transparent;color:var(--hi)}
-.lcov{display:block;width:100%;border:0;padding:0;margin:0 0 10px;border-radius:16px;overflow:hidden;container-type:inline-size;background:none;box-shadow:0 0 0 1px var(--ring);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.lcov{display:block;width:76%;border:0;padding:0;margin:0 auto 10px;border-radius:16px;overflow:hidden;container-type:inline-size;background:none;box-shadow:0 0 0 1px var(--ring);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 .lcov:hover{transform:translateY(-2px)}
-.lcov .cov{border-radius:16px}
+.lcov .cov{aspect-ratio:3/4;border-radius:14px}
 .lcovs{padding:0 2px}
-.lcov .cov{place-items:start;text-align:left}
-.lcov .cov .mark{position:absolute;left:6cqw;top:6cqw;display:grid;justify-items:start;gap:1.2cqw;font:600 2.6cqw/1 var(--ui);letter-spacing:-.03em}
-.lcov .cov .mark .glyph{width:9cqw;height:9cqw;display:block}
-.lcov .cov .mid{position:absolute;left:6cqw;bottom:7cqw;display:grid;justify-items:start;text-align:left;gap:2cqw;padding:0}
-.lcov .cov .kick{font:500 3.2cqw/1 var(--ui);letter-spacing:-.03em}
-.lcov .cov .nm{transform-origin:0 100%}
-.lcov .cov .motif{position:absolute;inset:0 0 0 auto;width:42%;height:100%;opacity:1}
 @media(max-width:600px){.writeb span{display:none}.wnav{display:none}.tray .tbar{gap:4px}.tray .ib{width:32px;height:32px}.gen{padding:0 12px}}
 .tray:not(.w) #penBtn{display:none}
 .rbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 0 18px;min-height:44px}
@@ -1242,7 +1235,7 @@ table.spec th{font-weight:500;color:var(--muted);font-size:12px}
 .hero{width:100%;min-width:0}
 #fan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(93%,690px,78dvh);padding:0;gap:clamp(7px,1.3dvh,14px);margin-top:clamp(6px,2dvh,22px)}
 
-.cov .motif{position:absolute;inset:0;width:100%;height:100%;opacity:.47}
+
 .cov .mid{position:relative;min-width:0;padding:0}
 .cov .c{text-transform:uppercase;letter-spacing:.08em;font-size:3.65cqw}
 @media(max-width:600px) and (min-height:560px){
@@ -1300,12 +1293,9 @@ table.spec th{font-weight:500;color:var(--muted);font-size:12px}
 #fan .cov::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(90deg,#0004,transparent 1.5%,#fff3 3%,transparent 5%,#0003 6%,#fff2 6.8%,transparent 8%,transparent 98%,#fff2);
   box-shadow:inset 0 1px 1px #fff4,inset -1px -1px 1px #0002}
-/* Flat two-tone cover: mark, label and name above a full-bleed pattern panel. */
-#fan .cov .mark{position:absolute;left:10%;top:7%;display:grid;justify-items:start;gap:1.6cqw;font:600 3.6cqw/1 var(--ui);letter-spacing:-.03em}
-#fan .cov .mark .glyph{width:13cqw;height:13cqw;display:block}
-#fan .cov .kick{position:absolute;left:10%;top:33%;font:500 4.4cqw/1 var(--ui);letter-spacing:-.03em}
-#fan .cov .mid{position:absolute;inset:38% 8% 47% 10%;width:82%;height:15%;display:block;overflow:visible;fill:currentColor;font:400 100px var(--hand)}
-#fan .cov .motif{inset:58% 0 0 0;width:100%;height:42%;opacity:1}
+/* A 56.5% title field and an inset panel, with equal physical margins. */
+.cov .coverName{position:absolute;left:12%;width:76%;top:16.25%;height:24%;font-size:100px;font-weight:400;fill:currentColor;overflow:visible}
+.cov .motif{position:absolute;inset:56.5% 3.5% 3%;width:93%;height:40.5%;border-radius:5% / 9%;overflow:hidden;opacity:1}
 #fan .fcard.closing{z-index:7}
 #fan .fcard.closing .cardSheet{pointer-events:none}
 #fan .fcard:is(:focus-visible,.inspecting){z-index:8}
@@ -1502,7 +1492,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 <script src="hershey.js"></script>
 <script src="joins.js?v=flow8"></script>
 <script src="engine.js?v=flow8"></script>
-<script src="lockup.js?v=flow11"></script>
+<script src="lockup.js?v=flow12"></script>
 <script src="mockups.js?v=coffee-3"></script>
 <script src="tunnel.js?v=motion-3"></script>
 <script src="photo-scan.js?v=4"></script>
@@ -1519,6 +1509,6 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
   <svg viewBox="0 0 23 26" fill="currentColor" stroke="white" stroke-width="2" stroke-linejoin="round"><path d="M2.1 4.1Q1.6 1 4.3 2.8L19.8 13.1Q22.3 14.9 19.2 15.3L12.5 16.1Q11.4 16.2 10.8 17.3L7.7 22.5Q6 25.2 5.5 22Z"/></svg>
   <span></span>
 </div>
-<script src="app.js?v=script18"></script>
+<script src="app.js?v=script19"></script>
 </body>
 </html>

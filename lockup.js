@@ -44,19 +44,6 @@ const Lockup = (() => {
   // Each family doubles as a fictional brand. Lines use optical centres
   // and maximum ink bounds in the 960 × 1200 print coordinate system.
   const identities = {
-    loose: {lines: [
-      ['Letters',410,300,733,227,-7],
-      ['Gone',535,530,618,230,-7],
-      ['Loose',462,815,824,312,-7],
-      ['Ink on paper',480,1100,374,70]
-    ]},
-    runno: {
-      lines: [
-        ['Track Club',245,104,362,72], ['No. 01',777,104,235,72],
-        ['Runno',480,423,829,304,-9], ['RUN',476,758,812,351,-9],
-        ['5 km   /   10 km   /   21 km',480,1090,785,89]
-      ]
-    },
     rivet: {
       lines: [
         ['RIVET',480,234,841,357],
@@ -64,14 +51,6 @@ const Lockup = (() => {
         ['24',641,715,518,496],
         ['OPEN',192,907,258,102],
         ['HOURS',645,1075,490,130], ['NYC',190,1075,245,130]
-      ]
-    },
-    ballpointe: {
-      lines: [
-        ['Typeheist',480,113,315,78],
-        ['Ballpointe',480,562,869,365,-8],
-        ['Aa  Bb  01',480,835,346,97],
-        ['Cursive & Print',480,1090,455,83]
       ]
     },
     kobar: {
@@ -95,7 +74,7 @@ const Lockup = (() => {
   };
 
   function wordmark({ type, p }) {
-    const design = p.id==='ballpointe' && !p.external ? null : identities[p.id];
+    const design = identities[p.id];
     if (design) {
       for (const [text,x,y,w,h,angle] of design.lines) type(text,x,y,w,h,p.ink,angle);
       return;
@@ -147,8 +126,8 @@ const Lockup = (() => {
       type(p.line, 480, 983, 472, 52, p.color);
       return;
     }
-    const angle = { 'Ballpointe': -11, Kobar: -12 }[p.name] || 0;
-    const offsets = { Runno: [-40,45,-28], 'Ballpointe': [-18,0,35] }[p.name] || [34,-30,12];
+    const angle = p.name === 'Kobar' ? -12 : 0;
+    const offsets = [34,-30,12];
     c.save();
     c.translate(480, 590);
     c.rotate(angle * Math.PI / 180);
@@ -160,16 +139,6 @@ const Lockup = (() => {
 
   function weights({ type, rule, p, e }, cuts) {
     if (e.external) {
-      if (e.id==='loose') {
-        const styles = Object.entries(e.styles);
-        const row = 1050/styles.length;
-        styles.forEach(([style,face],i) => {
-          const y=75+row*(i+.5);
-          type(style,480,y,824,Math.min(row*.68,240),p.ink,0,face.family);
-          if(i) rule(y-row/2,p.ink);
-        });
-        return;
-      }
       if (Object.keys(e.styles).length===1) {
         [p.name, 'Aa  Bb  Cc', 'Fast lane', '0123456789', 'Start & finish'].forEach((line,i)=>
           type(line,480,150+i*225,820,192,p.ink));
@@ -210,7 +179,7 @@ const Lockup = (() => {
   }
 
   function mount(root, e, preset, cuts, buildWeight) {
-    const p = preset, identity = p.id==='ballpointe' && !p.external ? null : identities[p.id];
+    const p = preset, identity = identities[p.id];
     const tint = 'color-mix(in srgb, '+p.light+' 66%, white)';
     const papers = [p.color, tint, p.ink, p.color];
     const title = root.querySelector('#ds-lockup [data-print-index="0"]');

@@ -1,4 +1,1 @@
-local-fonts/*
-!local-fonts/belmonte-cursive.woff2
-!local-fonts/belmonte-print.woff2
-!local-fonts/joined-belmonte-cursive.woff2
+local-fonts/
