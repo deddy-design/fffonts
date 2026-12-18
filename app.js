@@ -2265,13 +2265,17 @@ function renderDetail(e) {
       compare(test.value.charAt(pos).toLowerCase());
     };
     for (const event of ['select','click','keyup','input']) test.addEventListener(event,followSelection);
-    $('#tCalt').closest('.tune').hidden = true;
+    // Keep contextual substitutions on. Only kern pairs at pen lifts move.
+    const kern = $('#tKern'), features = kern.closest('.tune');
+    const control = kern.closest('label');
+    control.className = 'pairControl';
+    kern.setAttribute('role','switch');
+    control.append(kern);
+    features.hidden = true;
+    features.after(control);
     $('#tTrack').closest('.tune').hidden = true;
   }
-  if (e.external) {
-    if (e.st.base==='script') $('#tTrack').closest('.tune').hidden=true;
-    else if (e.id!=='ballpointe') $('#tCalt').closest('.tune').hidden=true;
-  }
+  if (e.external && e.st.base!=='script' && e.id!=='ballpointe') $('#tCalt').closest('.tune').hidden=true;
   if (!e.external && e.st.base==='script') {
     $('#fKern').closest('.demo').hidden = true;
     $('#fCalt').closest('.two').style.gridTemplateColumns = '1fr';
@@ -2500,7 +2504,18 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
     });
   }
   if (tab === 'test') {
-    const ta = $('#tArea'); const upd = () => { ta.style.fontSize = $('#tSize').value + 'px'; $('#tSizeV').textContent = $('#tSize').value + ' px'; $('#tTrackV').textContent = (+$('#tTrack').value).toFixed(2) + ' em'; $('#tLeadV').textContent = (+$('#tLead').value).toFixed(2); ta.style.letterSpacing = $('#tTrack').value + 'em'; ta.style.lineHeight = $('#tLead').value; ta.style.fontFeatureSettings = $('#tCalt').checked ? '"calt" 1' : '"calt" 0'; ta.style.fontKerning = $('#tKern').checked ? 'normal' : 'none'; };
+    const ta = $('#tArea'), samples = [ta,...$$('#ds-test .water p')];
+    const upd = () => {
+      ta.style.fontSize = $('#tSize').value + 'px';
+      $('#tSizeV').textContent = $('#tSize').value + ' px';
+      $('#tTrackV').textContent = (+$('#tTrack').value).toFixed(2) + ' em';
+      $('#tLeadV').textContent = (+$('#tLead').value).toFixed(2);
+      ta.style.letterSpacing = $('#tTrack').value + 'em';
+      ta.style.lineHeight = $('#tLead').value;
+      ta.style.fontFeatureSettings = $('#tCalt').checked ? '"calt" 1' : '"calt" 0';
+      const kerning = $('#tKern').checked ? 'normal' : 'none';
+      for (const el of samples) el.style.fontKerning = kerning;
+    };
     ['tSize', 'tTrack', 'tLead', 'tCalt', 'tKern'].forEach(k => $('#' + k).addEventListener('input', upd)); upd(); paintTune($('.tctl'));
   }
   if (tab === 'glyphs') {
