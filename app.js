@@ -60,7 +60,7 @@ const PRESETS = [
     line: 'Platform 07, North Station.', words: ['NORTH', 'BOUND', '07:45'],
     desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
     st: { base: 'print', pen: 54, xH: 536, asc: 748, desc: -208, slant: .025, width: .64, wobble: .31, texture: .12, spacing: .84, nib: 'square' } },
-  { name: 'Kobar', tags: ['Brush print', 'Forward slant'], color:'#3E4833', ink:'#C6AEF5', accent:'#C6AEF5',
+  { name: 'Kobar', tags: ['Brush print', 'Forward slant'], color:'#ECA4A3', ink:'#095CEC', accent:'#095CEC',
     line: 'Fast ink, faster nights!', words: ['After', 'the last', 'train!'],
     desc: 'A loaded brush pulled forward at speed. Tapered tips, a high kick on the K and a long cross stroke on the t carry the line.',
     st: { base: 'print', pen: 94, maxPen: 145, xH: 443, asc: 795, desc: -312, slant: .36, width: .99, wobble: .83, texture: .51, spacing: .75, nib: 'brush' } },
@@ -1419,11 +1419,15 @@ let fanFirst = true;
 // pattern fills a cover panel, an endpaper or a small mark at any shape.
 const TILES = {
   rivet: [144,144, '<path fill="currentColor" d="M0 36A36 36 0 1 1 36 72V36ZM72 36A36 36 0 1 0 108 0V36ZM0 108A36 36 0 1 0 36 72V108ZM72 108A36 36 0 1 1 108 144V108Z"/>'],
-  kobar: [144,144, '<path fill="none" stroke="currentColor" stroke-width="8" d="M0 72H62M82 72H144M72 38V62M72 82V106M42 42L65 65M79 79L102 102M102 42L79 65M65 79L42 102M4 0V144M4 0L34 30M4 144L34 114M144 0L114 30M144 144L114 114"/>'],
-  tinta: [116,116, '<path fill="currentColor" fill-rule="evenodd" d="M0 0H116V116H0ZM5 26L26 5H90L111 26V90L90 111H26L5 90Z"/><path fill="none" stroke="currentColor" stroke-width="7" d="M40 20H76L96 40V76L76 96H40L20 76V40Z"/>'],
+  kobar: [144,144, '<path stroke="currentColor" stroke-width="8" fill="none" d="M0 72H62M82 72H144M72 0V62M72 82V144M42 42L65 65M79 79L102 102M102 42L79 65M65 79L42 102M0 0L30 30M114 30L144 0M0 144L30 114M114 114L144 144M0 0H52M92 0H144M0 144H52M92 144H144M0 0V52M0 92V144M144 0V52M144 92V144"/>'],
+  tinta: [192,120, '<g fill="currentColor">'+[34,21,14,8,5,8,14,21,34,33].map((width,i,all)=>{
+    const cx=all.slice(0,i).reduce((a,b)=>a+b,0)+width/2;
+    return [0,120].map(y=>`<ellipse cx="${cx}" cy="${y}" rx="${width/2-.6}" ry="54"/>`).join('');
+  }).join('')+'</g>']
 };
 let tileSeq = 0;
 function patternSvg(id, fg, bg, w, h, cls = 'motif') {
+  if (id==='tinta') [fg,bg]=[bg,fg];
   const [tw, th, art] = TILES[id], key = 'fft' + (++tileSeq);
   return `<svg aria-hidden="true" class="${cls}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" style="color:${fg}">` +
     `<defs><pattern id="${key}" width="${tw}" height="${th}" patternUnits="userSpaceOnUse">${art}</pattern></defs>` +
@@ -2964,6 +2968,12 @@ async function init() {
       if (k === 'open') setRMin(false); if (['style', 'w', 'info'].includes(k)) { setRMin(false); setRTab(k); }
       if (k === 'write') enterWrite(); if (k === 'photo') openPhoto(); if (k === 'otf') downloadOTF(CUR, null); if (k === 'det') openDetail(CUR); }); } paintThemeBtn(); for (const button of $$('.thm')) button.addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
   dlCap();
+  // Load only the characters in the headline, independently of the gallery.
+  const headline = new FontFace('Runno', 'url("previews/letters.woff2")');
+  headline.load().then(face => {
+    document.fonts.add(face);
+    renderHeroWord(face.family);
+  }).catch(() => renderHeroWord('sans-serif'));
   renderFan(); // Show the covers even while storage and font files are loading.
   storeP = (async () => { await store.init(); MINE = await store.list(); storeReady = true; syncDraftStatus(); renderAll(); updateCounts(); warmMine(); })();
   for (const p of PRESETS) FONTS.set(p.id, { ...p, kind: 'preset', st: presetStyle(p) });
@@ -2993,7 +3003,6 @@ async function init() {
       try { await ensureFull(e); } catch (err) { console.error(err); }
     }
   }));
-  renderHeroWord(FONTS.get('kobar').family || 'sans-serif');
   renderAll();
   if (dirty) await flushDraft();
 
