@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FFFonts — Write a few letters. Get a whole font.</title>
 <meta property="og:title" content="FFFonts — Write a few letters. Get a whole font.">
-<meta property="og:image" content="https://fffonts.vercel.app/fffonts-home-v4.jpg">
-<meta property="og:image:secure_url" content="https://fffonts.vercel.app/fffonts-home-v4.jpg">
+<meta property="og:image" content="https://fffonts.vercel.app/fffonts-home-v5.jpg">
+<meta property="og:image:secure_url" content="https://fffonts.vercel.app/fffonts-home-v5.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:description" content="Draw your letters or use a photo to turn your handwriting into a Print or Cursive font.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://fffonts.vercel.app/fffonts-home-v4.jpg">
+<meta name="twitter:image" content="https://fffonts.vercel.app/fffonts-home-v5.jpg">
 <meta property="og:image:alt" content="FFFonts homepage with a handwritten headline and six colorful font books.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FFFonts">
@@ -214,6 +214,13 @@ html[data-theme=dark] .pad{outline-color:var(--muted);--corner:#fff}
 .lcov:hover{transform:translateY(-2px)}
 .lcov .cov{border-radius:16px}
 .lcovs{padding:0 2px}
+.lcov .cov{place-items:start;text-align:left}
+.lcov .cov .mark{position:absolute;left:6cqw;top:6cqw;display:grid;justify-items:start;gap:1.2cqw;font:600 2.6cqw/1 var(--ui);letter-spacing:-.03em}
+.lcov .cov .mark .glyph{width:9cqw;height:9cqw;display:block}
+.lcov .cov .mid{position:absolute;left:6cqw;bottom:7cqw;display:grid;justify-items:start;text-align:left;gap:2cqw;padding:0}
+.lcov .cov .kick{font:500 3.2cqw/1 var(--ui);letter-spacing:-.03em}
+.lcov .cov .nm{transform-origin:0 100%}
+.lcov .cov .motif{position:absolute;inset:0 0 0 auto;width:42%;height:100%;opacity:1}
 @media(max-width:600px){.writeb span{display:none}.wnav{display:none}.tray .tbar{gap:4px}.tray .ib{width:32px;height:32px}.gen{padding:0 12px}}
 .tray:not(.w) #penBtn{display:none}
 .rbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 0 18px;min-height:44px}
@@ -1063,6 +1070,19 @@ html[data-theme=dark] #phTiles canvas{filter:invert(1)}
 @media(max-width:860px){.dbody{grid-template-columns:minmax(0,1fr)}.dclose{top:14px;right:14px}.dnav{margin-right:50px;display:flex;overflow-x:auto;z-index:4;border-radius:16px;padding:4px;scroll-padding-inline:4px}.dnav button{flex:none;min-height:32px}.dnav button i{display:none}}
 .dhead{margin:12px 12px 0;border-radius:26px;padding:76px 20px 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:end}
 .dhead .back{grid-column:1/-1;justify-self:start}
+/* Ready-made fonts carry their cover pattern into the banner, as a panel on the right. */
+.dhead{position:relative;overflow:hidden}
+.dhead>:not(.dpat){position:relative;z-index:1}
+.dhead .dpat{position:absolute;top:0;right:0;width:30%;height:100%;display:block}
+.dhead:has(.dpat){padding-right:calc(30% + 16px)!important}
+@media(max-width:1440px){
+  .dhead:has(.dpat){grid-template-columns:minmax(0,1fr)}
+  .dhead:has(.dpat) .dact{justify-content:flex-start}
+}
+@media(max-width:760px){
+  .dhead:has(.dpat){padding:86px 18px 18px!important}
+  .dhead .dpat{width:100%;height:62px}
+}
 .dname{font-size:clamp(44px,6.5vw,88px);line-height:1;font-weight:400;overflow-wrap:anywhere}
 .dmeta{text-wrap:balance;font-size:13px;margin-top:6px;opacity:.75}
 .dact{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
@@ -1218,7 +1238,7 @@ table.spec th{font-weight:500;color:var(--muted);font-size:12px}
 #fan .cov,#fan .endpaper{backface-visibility:hidden;-webkit-backface-visibility:hidden}
 #fan .endpaper{position:absolute;inset:0;overflow:hidden;transform:rotateY(180deg);border-radius:var(--corner) 0 0 var(--corner);
   background:var(--paper);box-shadow:0 .6cqw var(--paper),0 1cqw color-mix(in srgb,var(--paper),black 25%),0 6px 14px #20100026}
-#fan .endpaper .motif{position:absolute;width:120%;height:100%;left:-10%;top:0;opacity:.88}
+#fan .endpaper .motif{position:absolute;inset:0;width:100%;height:100%;opacity:1}
 #fan .endpaper::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff2,transparent 4%,transparent 91%,#0002 98%,#0004)}
 #fan .samplePage{background:linear-gradient(90deg,#26160040,#26160012 2%,transparent 9%,#fff9 96%,#2416000d),#fffdf7;
   border-radius:0 var(--corner) var(--corner) 0;color:#211e1a;padding:9% 6% 6% 9%;text-align:left;
@@ -1248,19 +1268,19 @@ table.spec th{font-weight:500;color:var(--muted);font-size:12px}
 #fan .cov,#fan .endpaper{isolation:isolate}
 #fan .cov::before,#fan .endpaper::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
   background:url("cover-linen.jpg") center/cover no-repeat;
-  filter:grayscale(1) brightness(1.19) contrast(2.6);mix-blend-mode:hard-light;opacity:.21}
+  filter:grayscale(1) brightness(1.19) contrast(2.6);mix-blend-mode:hard-light;opacity:.13}
 #fan .endpaper::before{transform:scaleX(-1)}
 #fan .cov::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(90deg,#0004,transparent 1.5%,#fff3 3%,transparent 5%,#0003 6%,#fff2 6.8%,transparent 8%,transparent 98%,#fff2);
   box-shadow:inset 0 1px 1px #fff4,inset -1px -1px 1px #0002}
-#fan .cov .mid{position:absolute;inset:17% 10% 59%;width:80%;height:24%;display:block;overflow:visible;fill:currentColor;font:400 100px var(--hand)}
-#fan .cov .motif{inset:44% auto auto 0;width:100%;height:47%;opacity:.88}
-#fan .cov .c{display:block;font-size:3.3cqw}
-#fan .cov :is(.tl,.bl){left:10%}
-#fan .cov :is(.tr,.br){right:8%}
+/* Flat two-tone cover: mark, label and name above a full-bleed pattern panel. */
+#fan .cov .mark{position:absolute;left:10%;top:7%;display:grid;justify-items:start;gap:1.6cqw;font:600 3.6cqw/1 var(--ui);letter-spacing:-.03em}
+#fan .cov .mark .glyph{width:13cqw;height:13cqw;display:block}
+#fan .cov .kick{position:absolute;left:10%;top:33%;font:500 4.4cqw/1 var(--ui);letter-spacing:-.03em}
+#fan .cov .mid{position:absolute;inset:38% 8% 47% 10%;width:82%;height:15%;display:block;overflow:visible;fill:currentColor;font:400 100px var(--hand)}
+#fan .cov .motif{inset:58% 0 0 0;width:100%;height:42%;opacity:1}
 #fan .fcard.closing{z-index:7}
 #fan .fcard.closing .cardSheet{pointer-events:none}
-#fan .cov .motif{clip-path:inset(0 5% 0 9% round 1cqw)}
 #fan .fcard:is(:focus-visible,.inspecting){z-index:8}
 #fan .fcard:is(:focus-visible,.inspecting) .cardSheet{transform:var(--lift)}
 #fan .fcard:is(:focus-visible,.inspecting) .leaf{transform:perspective(500cqw) rotateY(-180deg)}
@@ -1357,13 +1377,12 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
 .brandPixels i:nth-child(6){grid-area:1/4}
 .homeActions{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:clamp(6px,1.5dvh,16px)}
 #homeCreate .ic{overflow:visible}
-#homeCreate .penLine{transform-origin:16px 229px;transform:scaleX(0)}
+#homeCreate .penLine{transform-origin:3px 21px;transform:scaleX(0)}
 @keyframes penWrite{
   0%,100%{transform:translate(0,0)}
-  16%{transform:translate(-16px,40px) scale(.84)}
-  40%{transform:translate(56px,40px) scale(.84)}
-  64%{transform:translate(132px,40px) scale(.84)}
-  78%{transform:translate(142px,-39px) scale(.84)}
+  16%{transform:translate(.6px,5px) scale(.8)}
+  64%{transform:translate(13.6px,5px) scale(.8)}
+  78%{transform:translate(13.6px,1px) scale(.8)}
 }
 @keyframes penTrail{
   0%,16%,100%{transform:scaleX(0);opacity:1}
@@ -1378,7 +1397,7 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
   48%{transform:rotate(3deg)}
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
-  #homeCreate:hover .ic path{animation:penWrite 1.45s linear infinite}
+  #homeCreate:hover .tip{animation:penWrite 1.45s linear infinite}
   #homeCreate:hover .penLine{animation:penTrail 1.45s linear infinite}
   #homePhoto:hover .ic{animation:cameraRock 1.45s ease-in-out infinite}
 }
@@ -1472,6 +1491,6 @@ body:has(#stage[data-mode=write]) #toast{bottom:auto;top:14px}
   <svg viewBox="0 0 23 26" fill="currentColor" stroke="white" stroke-width="2" stroke-linejoin="round"><path d="M2.1 4.1Q1.6 1 4.3 2.8L19.8 13.1Q22.3 14.9 19.2 15.3L12.5 16.1Q11.4 16.2 10.8 17.3L7.7 22.5Q6 25.2 5.5 22Z"/></svg>
   <span></span>
 </div>
-<script src="app.js?v=script17"></script>
+<script src="app.js?v=script18"></script>
 </body>
 </html>

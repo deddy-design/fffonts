@@ -12,62 +12,41 @@ let toastT;
 function toast(msg, ms = 3200) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
 const withTimeout = (p, ms) => Promise.race([p, sleep(ms).then(() => null)]);
 const capUse = name => (window.claude && typeof window.claude.use === 'function') ? withTimeout(window.claude.use(name).catch(() => null), 9000) : Promise.resolve(null);
-// Phosphor 2.1.1 (MIT, phosphor.LICENSE). Inline only the icons used here.
-const ICONS = {
-  x: '<path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/>',
-  camera: '<path d="M208,56H180.28L166.65,35.56A8,8,0,0,0,160,32H96a8,8,0,0,0-6.65,3.56L75.71,56H48A24,24,0,0,0,24,80V192a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V80A24,24,0,0,0,208,56Zm-44,76a36,36,0,1,1-36-36A36,36,0,0,1,164,132Z"/>',
-  type: '<path d="M212,56V88a12,12,0,0,1-24,0V68H140V188h20a12,12,0,0,1,0,24H96a12,12,0,0,1,0-24h20V68H68V88a12,12,0,0,1-24,0V56A12,12,0,0,1,56,44H200A12,12,0,0,1,212,56Z"/>',
-  book: '<path d="M240,56V200a8,8,0,0,1-8,8H160a24,24,0,0,0-24,23.94,7.9,7.9,0,0,1-5.12,7.55A8,8,0,0,1,120,232a24,24,0,0,0-24-24H24a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H88a32,32,0,0,1,32,32v87.73a8.17,8.17,0,0,0,7.47,8.25,8,8,0,0,0,8.53-8V80a32,32,0,0,1,32-32h64A8,8,0,0,1,240,56Z"/>',
-  menu: '<path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128ZM40,76H216a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24ZM216,180H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Z"/>',
-  sliders: '<path d="M32,80a8,8,0,0,1,8-8H77.17a28,28,0,0,1,53.66,0H216a8,8,0,0,1,0,16H130.83a28,28,0,0,1-53.66,0H40A8,8,0,0,1,32,80Zm184,88H194.83a28,28,0,0,0-53.66,0H40a8,8,0,0,0,0,16H141.17a28,28,0,0,0,53.66,0H216a8,8,0,0,0,0-16Z"/>',
-  left: '<path d="M168,48V208a8,8,0,0,1-13.66,5.66l-80-80a8,8,0,0,1,0-11.32l80-80A8,8,0,0,1,168,48Z"/>',
-  pclose: '<path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H88V56H216V200Z"/>',
-  popen: '<path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM64,152H48a8,8,0,0,1,0-16H64a8,8,0,0,1,0,16Zm0-32H48a8,8,0,0,1,0-16H64a8,8,0,0,1,0,16Zm0-32H48a8,8,0,0,1,0-16H64a8,8,0,0,1,0,16ZM216,200H88V56H216V200Z"/>',
-  chevR: '<path d="M181.66,133.66l-80,80A8,8,0,0,1,88,208V48a8,8,0,0,1,13.66-5.66l80,80A8,8,0,0,1,181.66,133.66Z"/>',
-  minus: '<path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z"/>',
-  plus: '<path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/>',
-  shuffle: '<path d="M237.66,178.34a8,8,0,0,1,0,11.32l-24,24A8,8,0,0,1,200,208V192a72.15,72.15,0,0,1-57.65-30.14l-41.72-58.4A56.1,56.1,0,0,0,55.06,80H32a8,8,0,0,1,0-16H55.06a72.12,72.12,0,0,1,58.59,30.15l41.72,58.4A56.08,56.08,0,0,0,200,176V160a8,8,0,0,1,13.66-5.66ZM143,107a8,8,0,0,0,11.16-1.86l1.2-1.67A56.08,56.08,0,0,1,200,80V96a8,8,0,0,0,13.66,5.66l24-24a8,8,0,0,0,0-11.32l-24-24A8,8,0,0,0,200,48V64a72.15,72.15,0,0,0-57.65,30.14l-1.2,1.67A8,8,0,0,0,143,107Zm-30,42a8,8,0,0,0-11.16,1.86l-1.2,1.67A56.1,56.1,0,0,1,55.06,176H32a8,8,0,0,0,0,16H55.06a72.12,72.12,0,0,0,58.59-30.15l1.2-1.67A8,8,0,0,0,113,149Z"/>',
-  kern: '<path d="M200,156c0,6.5-7.33,12-16,12s-16-5.5-16-12,7.33-12,16-12S200,149.5,200,156ZM232,56V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM143.37,172.88l-44-104a8,8,0,0,0-14.74,0l-44,104a8,8,0,0,0,14.74,6.24L66.84,152h50.32l11.47,27.12a8,8,0,0,0,14.74-6.24ZM216,124c0-15.44-14.36-28-32-28a34.86,34.86,0,0,0-20.78,6.68,8,8,0,0,0,9.56,12.83A18.84,18.84,0,0,1,184,112c8.56,0,15.8,5.36,16,11.76v8A35.24,35.24,0,0,0,184,128c-17.64,0-32,12.56-32,28s14.36,28,32,28a35.13,35.13,0,0,0,16.93-4.26A8,8,0,0,0,216,176ZM73.61,136h36.78L92,92.53Z"/>',
-  upright: '<path d="M200,64V168a8,8,0,0,1-13.66,5.66L140,127.31,69.66,197.66a8,8,0,0,1-11.32-11.32L128.69,116,82.34,69.66A8,8,0,0,1,88,56H192A8,8,0,0,1,200,64Z"/>',
-  arrow: '<path d="M221.66,133.66l-72,72A8,8,0,0,1,136,200V136H40a8,8,0,0,1,0-16h96V56a8,8,0,0,1,13.66-5.66l72,72A8,8,0,0,1,221.66,133.66Z"/>',
-  sparkle: '<path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"/>',
-  pen: '<path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z"/>',
-  undo: '<path d="M232,144a64.07,64.07,0,0,1-64,64H80a8,8,0,0,1,0-16h88a48,48,0,0,0,0-96H88v40a8,8,0,0,1-13.66,5.66l-48-48a8,8,0,0,1,0-11.32l48-48A8,8,0,0,1,88,40V80h80A64.07,64.07,0,0,1,232,144Z"/>',
-  trash: '<path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z"/>',
-  file: '<path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,176H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm0-32H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm-8-56V44l44,44Z"/>',
-  download: '<path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40A8,8,0,0,0,168,96H136V32a8,8,0,0,0-16,0V96H88a8,8,0,0,0-5.66,13.66Z"/>',
-  save: '<path d="M219.31,72,184,36.69A15.86,15.86,0,0,0,172.69,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V83.31A15.86,15.86,0,0,0,219.31,72ZM208,208H184V152a16,16,0,0,0-16-16H88a16,16,0,0,0-16,16v56H48V48H172.69L208,83.31ZM160,72a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h56A8,8,0,0,1,160,72Z"/>',
-  info: '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-4,48a12,12,0,1,1-12,12A12,12,0,0,1,124,72Zm12,112a16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40a8,8,0,0,1,0,16Z"/>',
-  check: '<path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/>',
-  eye: '<path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/>',
-  grid: '<path d="M120,56v48a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40h48A16,16,0,0,1,120,56Zm80-16H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm-96,96H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm96,0H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Z"/>',
-  weight: '<path d="M28,64A12,12,0,0,1,40,52H216a12,12,0,0,1,0,24H40A12,12,0,0,1,28,64Zm12,52H168a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24Zm176,16H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Zm-48,40H40a12,12,0,0,0,0,24H168a12,12,0,0,0,0-24Z"/>',
-  italic: '<path d="M204,56a12,12,0,0,1-12,12H160.65l-40,120H144a12,12,0,0,1,0,24H64a12,12,0,0,1,0-24H95.35l40-120H112a12,12,0,0,1,0-24h80A12,12,0,0,1,204,56Z"/>',
-  width: '<path d="M237.66,133.66l-32,32A8,8,0,0,1,192,160V136H64v24a8,8,0,0,1-13.66,5.66l-32-32a8,8,0,0,1,0-11.32l32-32A8,8,0,0,1,64,96v24H192V96a8,8,0,0,1,13.66-5.66l32,32A8,8,0,0,1,237.66,133.66Z"/>',
-  spacing: '<path d="M101.66,122.34a8,8,0,0,1,0,11.32l-32,32A8,8,0,0,1,56,160V136H16a8,8,0,0,1,0-16H56V96a8,8,0,0,1,13.66-5.66ZM240,120H200V96a8,8,0,0,0-13.66-5.66l-32,32a8,8,0,0,0,0,11.32l32,32A8,8,0,0,0,200,160V136h40a8,8,0,0,0,0-16ZM128,32a8,8,0,0,0-8,8V216a8,8,0,0,0,16,0V40A8,8,0,0,0,128,32Z"/>',
-  wobble: '<path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm-4.78,91.44c-16.68,35-31.06,50.56-46.65,50.56-19.68,0-31.39-24.56-43.79-50.56C112,113,101,90,91.43,90c-3.74,0-14.37,4-32.21,41.44a8,8,0,0,1-14.44-6.88C61.46,89.59,75.84,74,91.43,74c19.68,0,31.39,24.56,43.79,50.56C144,143,155,166,164.57,166c3.74,0,14.37-4,32.21-41.44a8,8,0,1,1,14.44,6.88Z"/>',
-  brush: '<path d="M232,32a8,8,0,0,0-8-8c-44.08,0-89.31,49.71-114.43,82.63A60,60,0,0,0,32,164c0,30.88-19.54,44.73-20.47,45.37A8,8,0,0,0,16,224H92a60,60,0,0,0,57.37-77.57C182.3,121.31,232,76.08,232,32ZM124.42,113.55q5.14-6.66,10.09-12.55A76.23,76.23,0,0,1,155,121.49q-5.9,4.94-12.55,10.09A60.54,60.54,0,0,0,124.42,113.55Zm42.7-2.68a92.57,92.57,0,0,0-22-22c31.78-34.53,55.75-45,69.9-47.91C212.17,55.12,201.65,79.09,167.12,110.87Z"/>',
-  globe: '<path d="M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm78.36,64H170.71a135.28,135.28,0,0,0-22.3-45.6A88.29,88.29,0,0,1,206.37,88ZM216,128a87.61,87.61,0,0,1-3.33,24H174.16a157.44,157.44,0,0,0,0-48h38.51A87.61,87.61,0,0,1,216,128ZM128,43a115.27,115.27,0,0,1,26,45H102A115.11,115.11,0,0,1,128,43ZM102,168H154a115.11,115.11,0,0,1-26,45A115.27,115.27,0,0,1,102,168Zm-3.9-16a140.84,140.84,0,0,1,0-48h59.88a140.84,140.84,0,0,1,0,48Zm50.35,61.6a135.28,135.28,0,0,0,22.3-45.6h35.66A88.29,88.29,0,0,1,148.41,213.6Z"/>',
-  dots: '<path d="M224,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V96A16,16,0,0,0,224,80ZM60,140a12,12,0,1,1,12-12A12,12,0,0,1,60,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,196,140Z"/>',
-  share: '<path d="M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96h64v48a8,8,0,0,0,16,0V96h64A16,16,0,0,1,216,112ZM136,43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66L120,43.31V96h16Z"/>',
-  edit: '<path d="M227.32,73.37,182.63,28.69a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H216a8,8,0,0,0,0-16H115.32l112-112A16,16,0,0,0,227.32,73.37ZM192,108.69,147.32,64l24-24L216,84.69Z"/>',
-  link: '<path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM115.7,192.49a43.31,43.31,0,0,1-55-66.43l25.37-25.37a43.35,43.35,0,0,1,61.25,0,42.9,42.9,0,0,1,9.95,15.43,8,8,0,1,1-15,5.6A27.33,27.33,0,0,0,97.37,112L72,137.37a27.32,27.32,0,0,0,34.68,41.91,8,8,0,1,1,9,13.21Zm79.61-62.55-25.37,25.37A43,43,0,0,1,139.32,168h0a43.35,43.35,0,0,1-40.53-28.12,8,8,0,1,1,15-5.6A27.35,27.35,0,0,0,139.28,152h0a27.14,27.14,0,0,0,19.32-8L184,118.63a27.32,27.32,0,0,0-34.68-41.91,8,8,0,1,1-9-13.21,43.32,43.32,0,0,1,55,66.43Z"/>',
-  zip: '<path d="M184,144H168a8,8,0,0,0-8,8v55.73a8.17,8.17,0,0,0,7.47,8.25,8,8,0,0,0,8.53-8v-8h7.4c15.24,0,28.14-11.92,28.59-27.15A28,28,0,0,0,184,144Zm-.35,40H176V160h8A12,12,0,0,1,196,173.16,12.25,12.25,0,0,1,183.65,184ZM136,152v55.73a8.17,8.17,0,0,1-7.47,8.25,8,8,0,0,1-8.53-8V152.27a8.17,8.17,0,0,1,7.47-8.25A8,8,0,0,1,136,152ZM96,208.53A8.17,8.17,0,0,1,87.73,216H56.23a8.27,8.27,0,0,1-6-2.5A8,8,0,0,1,49.05,204l25.16-44H56.27A8.17,8.17,0,0,1,48,152.53,8,8,0,0,1,56,144H87.77a8.27,8.27,0,0,1,6,2.5A8,8,0,0,1,95,156L69.79,200H88A8,8,0,0,1,96,208.53ZM213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40v76a4,4,0,0,0,4,4H212a4,4,0,0,0,4-4V88A8,8,0,0,0,213.66,82.34ZM152,88V44l44,44Z"/>',
-  max: '<path d="M117.66,138.34a8,8,0,0,1,0,11.32L83.31,184l18.35,18.34A8,8,0,0,1,96,216H48a8,8,0,0,1-8-8V160a8,8,0,0,1,13.66-5.66L72,172.69l34.34-34.35A8,8,0,0,1,117.66,138.34ZM208,40H160a8,8,0,0,0-5.66,13.66L172.69,72l-34.35,34.34a8,8,0,0,0,11.32,11.32L184,83.31l18.34,18.35A8,8,0,0,0,216,96V48A8,8,0,0,0,208,40Z"/>',
-  min: '<path d="M120,144v48a8,8,0,0,1-13.66,5.66L88,179.31,53.66,213.66a8,8,0,0,1-11.32-11.32L76.69,168,58.34,149.66A8,8,0,0,1,64,136h48A8,8,0,0,1,120,144ZM213.66,42.34a8,8,0,0,0-11.32,0L168,76.69,149.66,58.34A8,8,0,0,0,136,64v48a8,8,0,0,0,8,8h48a8,8,0,0,0,5.66-13.66L179.31,88l34.35-34.34A8,8,0,0,0,213.66,42.34Z"/>',
-  reset: '<path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L60.63,81.29l17,17A8,8,0,0,1,72,112H24a8,8,0,0,1-8-8V56A8,8,0,0,1,29.66,50.3L49.31,70,60.25,60A96,96,0,0,1,224,128Z"/>',
-  lock: '<path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80Zm-80,84a12,12,0,1,1,12-12A12,12,0,0,1,128,164Zm32-84H96V56a32,32,0,0,1,64,0Z"/>',
-  bookmark: '<path d="M184,32H72A16,16,0,0,0,56,48V224a8,8,0,0,0,12.24,6.78L128,193.43l59.77,37.35A8,8,0,0,0,200,224V48A16,16,0,0,0,184,32ZM132.23,177.22a8,8,0,0,0-8.48,0L72,209.57V180.43l56-35,56,35v29.14Z"/>',
+// The two solid theme glyphs are Phosphor 2.1.1 (MIT, phosphor.LICENSE).
+const themeGlyphs = {
   sun: '<path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/>',
   moon: '<path d="M235.54,150.21a104.84,104.84,0,0,1-37,52.91A104,104,0,0,1,32,120,103.09,103.09,0,0,1,52.88,57.48a104.84,104.84,0,0,1,52.91-37,8,8,0,0,1,10,10,88.08,88.08,0,0,0,109.8,109.8,8,8,0,0,1,10,10Z"/>',
-  image: '<path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM156,88a12,12,0,1,1-12,12A12,12,0,0,1,156,88Zm60,112H40V160.69l46.34-46.35a8,8,0,0,1,11.32,0h0L165,181.66a8,8,0,0,0,11.32-11.32l-17.66-17.65L173,138.34a8,8,0,0,1,11.31,0L216,170.07V200Z"/>',
 };
-ICONS.writing = '<rect class="penLine" x="16" y="218" width="152" height="24" rx="12"/>' + ICONS.pen;
+const ICONS = {
+  image:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.6"/><path d="m4 18 5-5 3 3 5-6 4 5"/>',
+  writing:'<path class="penLine" d="M3 21H16"/><path class="tip" d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>', camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+  type: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>', book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+  left: '<path d="m15 18-6-6 6-6"/>', pclose: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16M8 10l2 2-2 2"/>', popen: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16M10 10l-2 2 2 2"/>', chevR: '<path d="m9 18 6-6-6-6"/>', minus: '<path d="M5 12h14"/>', plus: '<path d="M5 12h14M12 5v14"/>',
+  shuffle: '<path d="m18 14 4 4-4 4M18 2l4 4-4 4"/><path d="M2 18h1.97a4 4 0 0 0 3.3-1.7l5.45-8.6a4 4 0 0 1 3.3-1.7H22M2 6h1.97a4 4 0 0 1 3.4 1.9M22 18h-5.9a4 4 0 0 1-3.4-1.9"/>',
+  kern: '<path d="M3 19 7 5l4 14M4.5 14h5M13 5l4 14 4-14"/>', upright: '<path d="M7 17 17 7M7 7h10v10"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  sparkle: '<path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3z"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>', undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M12 12v6M9 15h6"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  weight: '<path d="M4 6h16"/><path d="M4 12h16" stroke-width="2.6"/><path d="M4 18h16" stroke-width="3.6"/>', italic: '<path d="M19 4h-9M14 20H5M15 4 9 20"/>',
+  width: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', spacing: '<path d="M4 4v16M20 4v16M9 12h6"/>', wobble: '<path d="M2 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/>',
+  brush: '<path d="m14.6 11.6 6.4-6.4a2.1 2.1 0 0 0-3-3l-6.4 6.4"/><path d="M7.1 14.5c-2 0-3.6 1.6-3.6 3.6 0 1.4-1.5 2.4-1.5 2.4 1.5.5 3.6.5 5.1 0 1.6-.6 3.6-2.1 3.6-4.4a3.6 3.6 0 0 0-3.6-3.6z"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/>',
+  dots: '<circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/>', share: '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/>', edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>', zip: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M10 6h1M10 9h1M10 12h1M10 15v2h1v-2z"/>',
+  max: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', min: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>', reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+};
+/* Apple HIG-style scale: small 14, medium 17, large 20; stroke kept ~1.4–1.7px on screen */
 const icSize = s => s <= 12 ? 12 : s <= 15 ? 14 : s <= 18 ? 17 : 20;
-function icon(n, size = 17) {
-  const s = icSize(size);
-  return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${ICONS[n] || ''}</svg>`;
-}
+const icStroke = s => ((s <= 12 ? 1.25 : s <= 14 ? 1.4 : s <= 17 ? 1.55 : 1.7) * 24 / s).toFixed(2);
+const icon = (n, s = 17) => { s = icSize(s); return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${icStroke(s)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`; };
 function hydrateIcons(root = document) { root.querySelectorAll('i[data-ic]').forEach(el => { el.outerHTML = icon(el.dataset.ic, +el.dataset.s || 17); }); }
 const ICON_ARROW = icon('arrow', 15), ICON_DL = icon('download', 15);
 const UP = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], LOW = [...'abcdefghijklmnopqrstuvwxyz'], DIG = [...'0123456789'];
@@ -78,30 +57,30 @@ const PENS = [{ id: 'fine', w: 4.5, label: 'Fine' }, { id: 'pensil', w: 7, label
 
 const PRESETS = [
   { id:'runno', name:'Runno', designer:'FFFonts · after Dx Burst', external:true,
-    tags:['Brush script','Wide strokes'], color:'#a7dcff', ink:'#102d50', accent:'#24609b',
+    tags:['Brush script','Wide strokes'], color:'#ECA4A3', ink:'#095CEC', accent:'#095CEC',
     line:'Move at your own speed.', words:['Make','it look','easy.'],
     desc:'Wide brush marks lean forward, with a bold R, open joins and rounded counters.' },
-  { name: 'Rivet', tags: ['Block print', 'Condensed'], color: '#ff6336', ink: '#ffffff', accent: '#ffb06e',
+  { name: 'Rivet', tags: ['Block print', 'Condensed'], color:'#C6AEF5', ink:'#DE552D', accent:'#DE552D',
     line: 'Platform 07, North Station.', words: ['NORTH', 'BOUND', '07:45'],
     desc: 'Upright, narrow lettering with squared terminals. Look for the low bar of the A, the bent leg of the R and the crossed seven.',
     st: { base: 'print', pen: 54, xH: 536, asc: 748, desc: -208, slant: .025, width: .64, wobble: .31, texture: .12, spacing: .84, nib: 'square' } },
-  { name:'Ballpointe', tags:['Ballpoint script','Fine tip'], color:'#e2ff00', ink:'#121212', accent:'#e2ff00',
+  { name:'Ballpointe', tags:['Ballpoint script','Fine tip'], color:'#DBF66F', ink:'#3E4833', accent:'#3E4833',
     line:'A handwritten note, tucked between the pages.', words:['Notes','from the','road.'],
     desc:'A light ballpoint hand with uneven edges, quick joins and a forward lean.',
     st:{base:'script',pen:49,maxPen:96,xH:454,asc:728,desc:-269,slant:.12,width:.94,
       wobble:.73,texture:.37,spacing:.96,ink:'ball',alts:true} },
-  { name: 'Kobar', tags: ['Brush print', 'Forward slant'], color: '#2038be', ink: '#fff595', accent: '#5164ef',
+  { name: 'Kobar', tags: ['Brush print', 'Forward slant'], color:'#3E4833', ink:'#C6AEF5', accent:'#C6AEF5',
     line: 'Fast ink, faster nights!', words: ['After', 'the last', 'train!'],
     desc: 'A loaded brush pulled forward at speed. Tapered tips, a high kick on the K and a long cross stroke on the t carry the line.',
     st: { base: 'print', pen: 94, maxPen: 145, xH: 443, asc: 795, desc: -312, slant: .36, width: .99, wobble: .83, texture: .51, spacing: .75, nib: 'brush' } },
-  { name: 'Tinta', tags: ['Calligraphy', 'Broad nib'], color: '#163e33', ink: '#f3e9cb', accent: '#70a787',
+  { name: 'Tinta', tags: ['Calligraphy', 'Broad nib'], color:'#E1562D', ink:'#F2A5A3', accent:'#F2A5A3',
     line: 'An atlas of forgotten gardens.', words: ['Wild', 'olive', 'groves.'],
     desc: 'A broad nib held at an angle gives this book hand its cut edges. Wide capitals and a looped g leave a dark, measured impression.',
     st: { base: 'print', pen: 85, maxPen: 156, xH: 437, asc: 744, desc: -242, slant: -.115, width: 1.14, wobble: .36, texture: .12, spacing: .94, nib: 'obl' } }
 ].map(p => p.external ? p : ({ ...p, id: p.name.toLowerCase(), designer: 'FFFonts', st: { ...p.st, design: p.name, alts: true } }));
 const LOOSE = {
   id:'loose', name:'Loose', designer:'FFFonts', external:true,
-  color:'#191918', ink:'#fffaf0', accent:'#ece4d4', tags:['Cut-edge script','Heavy strokes'],
+  color:'#901D09', ink:'#AADDEE', accent:'#AADDEE', tags:['Cut-edge script','Heavy strokes'],
   line:'Efficiency Is Not the Same as Beauty', words:['Letters','gone','Loose'],
   desc:'Brush lettering with heavy downstrokes, angular turns and an uneven baseline.'
 };
@@ -125,7 +104,7 @@ function paintThemeBtn() {
   const dark = isDark();
   for (const b of $$('.thm')) {
     const size = b.id === 'homeTheme' ? 18 : 14;
-    b.innerHTML = icon(dark ? 'sun' : 'moon', size);
+    b.innerHTML = `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${dark ? themeGlyphs.sun : themeGlyphs.moon}</svg>`;
     b.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
     b.setAttribute('aria-label', b.title);
   }
@@ -1241,7 +1220,7 @@ function renderList() {
   const it = (id, e, color, sub, det) => `<button class="item" data-f="${esc(id)}" aria-current="${CUR === id && $('#stage').dataset.mode === 'preview'}">${glTile(e, color)}<span class="nm"><b>${esc(entryName(e))}</b><i>${esc(sub)}</i></span><span class="go" data-det="${esc(id)}" role="button" tabindex="0" aria-label="Open details page for ${esc(entryName(e))}" title="Details page">${icon('upright', 14)}</span><span class="more" data-more="${esc(id)}" role="button" tabindex="0" aria-haspopup="menu" aria-label="Actions for ${esc(entryName(e))}">${icon('dots', 17)}</span></button>`;
   let h = draft.family && isReady() ? `<div class="lh">Your font</div>` + it('draft', draft, '', `${draft.res ? draft.res.info.fromSamples : 0} letters from your hand`, false) : '';
   const W = $('#stage') && $('#stage').dataset.mode === 'write';
-  h += `<div class="lh">Ready-made <span>${PRESETS.length}</span></div>` + (W ? `<div class="lcovs">${PRESETS.map(p => { const C = COVER[p.id], e = FONTS.get(p.id) || p; return `<button class="lcov" data-cov="${p.id}" aria-label="Open ${esc(p.name)}"><div class="cov" style="background:${C.bg};color:${C.ink}">${C.html(famCSS(e))}</div></button>`; }).join('')}</div>` : '') + (W ? '' : PRESETS.map(p => it(p.id, FONTS.get(p.id) || p, p.color, p.tags.join(' · '), true)).join(''));
+  h += `<div class="lh">Ready-made <span>${PRESETS.length}</span></div>` + (W ? `<div class="lcovs">${PRESETS.map(p => { const C = COVER[p.id], e = FONTS.get(p.id) || p; return `<button class="lcov" data-cov="${p.id}" aria-label="Open ${esc(p.name)}"><div class="cov" style="background:${C.bg};color:${C.ink};--paper:${C.bg}">${C.html(famCSS(e))}</div></button>`; }).join('')}</div>` : '') + (W ? '' : PRESETS.map(p => it(p.id, FONTS.get(p.id) || p, p.color, p.tags.join(' · '), true)).join(''));
   if (MINE.length) h += `<div class="lh">Saved <span>${MINE.length}</span></div>` + MINE.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map(r => it(r.id, { ...r, ...(FONTS.get(r.id) || {}) }, r.color, `by ${r.designer || '-'} · ${fdate(r.updated || r.created || Date.now())}`, true)).join('');
   const list = $('#fontList');
   if (list._markup === h) return;
@@ -1258,26 +1237,35 @@ function renderList() {
 $('#fontList').addEventListener('click', e => { const lc = e.target.closest('[data-cov]'); if (lc) { openingBookId = lc.dataset.cov; openDetail(lc.dataset.cov); return; } const dd = e.target.closest('[data-det]'); if (dd) { e.stopPropagation(); openDetail(dd.dataset.det); return; } const d = e.target.closest('[data-more]'); if (d) { e.stopPropagation(); openCtx(d.dataset.more, d); return; } const b = e.target.closest('[data-f]'); if (b) select(b.dataset.f); });
 async function warmMine() { for (const r of MINE) { const e = await openMine(r.id); if (!e) continue; if (!e.family && !e._fullP) { try { await buildEntry(e, false); } catch { continue; } } renderList(); await sleep(20); } }
 let fanFirst = true;
-const series = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join('');
-const motifs = {
-  runno: series(7, i => '<path d="M32 298 Q195 140 485 77 Q515 69 491 87 Q251 163 32 298Z" fill="currentColor" transform="translate('+ (i*8) +' '+ (i*28-72) +')"/>'),
-  rivet: series(36, i => '<path d="M' + (20+16*i) + ' 0v' + (i%3 ? 52 : 82) + 'm0 400v-110" stroke="currentColor" stroke-width="6"/>'),
-  ballpointe: '',
-  // A single halftone spiral, tapered towards its outer edge.
-  loose: '<g fill="currentColor">' + series(144, i => {
-    const t = Math.sqrt(i / 144), angle = i * Math.PI * (3 - Math.sqrt(5));
-    const x = 300 + 176 * t * Math.cos(angle), y = 200 + 176 * t * Math.sin(angle);
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(11 - 8 * t * t).toFixed(1)}"/>`;
-  }) + '</g>',
-  kobar: series(8, i => '<path d="M' + (i*49+198) + ' -10l-260 420" stroke="currentColor" stroke-width="' + (5+i*4) + '"/>'),
-  tinta: series(12, i => '<ellipse cx="300" cy="200" rx="210" ry="90" transform="rotate(' + (i*15) + ' 300 200)" fill="none" stroke="currentColor" stroke-width="3"/>')
+// Two-tone geometric tiles. Each tile repeats seamlessly, so the same
+// pattern fills a cover panel, an endpaper or a small mark at any shape.
+const TILES = {
+  runno: [128,128, '<path stroke="currentColor" stroke-width="8" d="M0 64H52M76 64H128M64 0V52M64 76V128M8 8L56 56M72 72L120 120M120 8L72 56M56 72L8 120"/><circle cx="64" cy="64" r="9" fill="currentColor"/>'],
+  rivet: [144,144, '<path fill="currentColor" d="M0 36A36 36 0 1 1 36 72V36ZM72 36A36 36 0 1 0 108 0V36ZM0 108A36 36 0 1 0 36 72V108ZM72 108A36 36 0 1 1 108 144V108Z"/>'],
+  ballpointe: [156,120, '<path fill="currentColor" d="M0 0H156V120H0Z"/><path fill="var(--tile-bg)" d="M0 0H52L0 22ZM52 0H104L52 22ZM104 0H156V38L104 60ZM0 52L52 30V60L0 82ZM52 82L104 60V90L52 112ZM104 82L156 60V90L104 112Z"/>'],
+  kobar: [144,144, '<path fill="none" stroke="currentColor" stroke-width="8" d="M0 72H62M82 72H144M72 38V62M72 82V106M42 42L65 65M79 79L102 102M102 42L79 65M65 79L42 102M4 0V144M4 0L34 30M4 144L34 114M144 0L114 30M144 144L114 114"/>'],
+  tinta: [116,116, '<path fill="currentColor" fill-rule="evenodd" d="M0 0H116V116H0ZM5 26L26 5H90L111 26V90L90 111H26L5 90Z"/><path fill="none" stroke="currentColor" stroke-width="7" d="M40 20H76L96 40V76L76 96H40L20 76V40Z"/>'],
+  loose: [192,120, '<g fill="currentColor">'+[34,21,14,8,5,8,14,21,34,33].map((width,i,all)=>{
+    const cx=all.slice(0,i).reduce((a,b)=>a+b,0)+width/2;
+    return [0,120].map(y=>`<ellipse cx="${cx}" cy="${y}" rx="${width/2-.6}" ry="54"/>`).join('');
+  }).join('')+'</g>']
 };
+let tileSeq = 0;
+function patternSvg(id, fg, bg, w, h, cls = 'motif') {
+  if (id==='loose' && bg) [fg,bg]=[bg,fg];
+  const [tw, th, art] = TILES[id] || TILES.runno, key = 'fft' + (++tileSeq);
+  return `<svg aria-hidden="true" class="${cls}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" style="color:${fg};--tile-bg:${bg || "var(--paper)"}">` +
+    `<defs><pattern id="${key}" width="${tw}" height="${th}" patternUnits="userSpaceOnUse">${art}</pattern></defs>` +
+    (bg ? `<rect width="${w}" height="${h}" fill="${bg}"/>` : '') + `<rect width="${w}" height="${h}" fill="url(#${key})"/></svg>`;
+}
+// A small brand mark: one tile of the cover's pattern, in its ink colour.
+const coverMark = p => { const t = TILES[p.id] || TILES.runno, side = Math.max(t[0], t[1]);
+  return `<span class="mark">${patternSvg(p.id, p.ink, '', side, side, 'glyph')}<span>FFFonts</span></span>`; };
 const COVER = Object.fromEntries([...PRESETS,LOOSE].map((p,i) => [p.id, {
   bg: p.color, ink: p.ink,
-  html: f => '<svg aria-hidden="true" class="motif" viewBox="0 0 600 400" style="color:'+p.accent+'">'+motifs[p.id]+'</svg>' +
-    '<span class="c tl">FF / 0'+(i+1)+'</span><span class="c tr">'+p.tags[1]+'</span>' +
-    '<div class="mid"><b class="nm" style="font-family:'+f+';font-size:'+ [24,31,21,25,26,27][i] +'cqw">'+(p.id==='rivet'?'RIVET':p.name)+'</b></div>' +
-    '<span class="c bl">'+p.tags[0]+'</span><span class="c br">Aa – 09</span>'
+  html: f => coverMark(p) +
+    '<div class="mid"><span class="kick">Font 0'+(i+1)+'</span><b class="nm" style="font-family:'+f+';font-size:'+ [15,19,13,15,16,16][i] +'cqw">'+p.name+'</b></div>' +
+    patternSvg(p.id, p.color, p.ink, 214, 340)
 }]));
 let fitFrame;
 function fitCovers() {
@@ -1285,7 +1273,7 @@ function fitCovers() {
   fitFrame = requestAnimationFrame(() => {
     fitFrame = 0;
     const sizes = $$('.lcov .cov .nm, .lcov .cov .sub').map(el => {
-      const box = el.closest('.lcov').clientWidth * (el.classList.contains('nm') ? .86 : .8);
+      const box = el.closest('.lcov').clientWidth * (el.classList.contains('nm') ? .5 : .8);
       const width = el.scrollWidth;
       return [el, width > box ? 'scale(' + (box / width).toFixed(3) + ')' : ''];
     });
@@ -1486,27 +1474,26 @@ function bookCover(p, i, entry) {
   ctx.font = entry.family ? '100px "' + entry.family + '"' : '100px sans-serif';
   const widest = Math.max(...specimenLines.map(line => ctx.measureText(line).width));
   const size = Math.min(17, 7900/widest).toFixed(2) + 'cqw';
-  // Centre the visible ink, including swashes that extend beyond the advance width.
-  const title = p.id === 'rivet' ? 'RIVET' : p.name;
+  // Fit the visible ink, including swashes that extend beyond the advance width.
+  const title = p.name;
   const m = ctx.measureText(title);
   const bounds = [-m.actualBoundingBoxLeft, -m.actualBoundingBoxAscent,
     m.actualBoundingBoxRight+m.actualBoundingBoxLeft, m.actualBoundingBoxAscent+m.actualBoundingBoxDescent];
-  const art = p.id === 'ballpointe'
-    ? '<path d="M32 310C206 245 581 -20 494 46S-10 406 126 339S570 78 491 151S183 377 286 330L560 219" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>'
-    : motifs[p.id];
-  const pattern = `<svg aria-hidden="true" class="motif" viewBox="0 0 600 400" style="color:${p.id==='ballpointe'?p.ink:p.accent}">${art}</svg>`;
+  // The panel swaps the cover's two colours: ink ground, paper shapes.
+  const panel = patternSvg(p.id, p.color, p.ink, 360, 189);
+  const endpaper = patternSvg(p.id, p.color, p.ink, 360, 450);
   return `<div class="book" style="--hand:${family}">
     <div class="samplePage">
       <div class="sampleText" style="font-size:${size}">${specimenLines.map(line=>`<span>${line}</span>`).join('')}</div>
       <span class="cardNote"><b>${p.name}</b><span>${cardNotes[p.id]}</span></span>
     </div>
     <div class="leaf">
-    <div class="endpaper">${pattern}</div>
+    <div class="endpaper">${endpaper}</div>
     <div class="cov">
-    <span class="c tl">FF / 0${i+1}</span><span class="c tr">${p.tags[1]}</span>
-    <svg class="mid" viewBox="${bounds.join(' ')}" aria-hidden="true"><text>${title}</text></svg>
-    ${pattern}
-    <span class="c bl">${p.tags[0]}</span><span class="c br">Aa – 09</span>
+    ${coverMark(p)}
+    <span class="kick">Font 0${i+1}</span>
+    <svg class="mid" viewBox="${bounds.join(' ')}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><text>${title}</text></svg>
+    ${panel}
   </div></div></div>`;
 }
 function renderFan() {
@@ -2261,7 +2248,7 @@ function renderDetail(e) {
   if (e.st.base==='script') sectionsList.splice(1,0,['variants','Cursive variants']);
   const i = e.res?.info, isMine = e.kind === 'mine';
   $('#detail').innerHTML = `<button class="dclose" id="dBack" aria-label="Close details" title="Close">${icon('x', 17)}</button><div class="dscroll" id="dscroll">
-  <div class="dhead" data-tone="${bannerTone(banner.bg)}" style="background:${banner.bg};color:${banner.ink}">
+  <div class="dhead" data-tone="${bannerTone(banner.bg)}" style="background:${banner.bg};color:${banner.ink}">${PRESETS.some(p => p.id === e.id) ? patternSvg(e.id, banner.bg, banner.ink, 400, 200, 'dpat') : ''}
     <div><h1 class="dname" style="font-family:${famCSS(e)}">${esc(e.name)}</h1><p class="dmeta">${cutLabel(e.st)} · by ${esc(e.designer || 'FFFonts')} · ${isMine ? 'made ' + fdate(e.created || Date.now()) + ' · ' : ''}${e.external ? (Object.keys(e.styles).length>2 ? Object.keys(e.styles).length+' styles' : Object.keys(e.styles).join(' & ')) : `version 1.000 · 6 weights · ${num(i.glyphCount)} glyphs`}</p></div>
     <div class="dact">
       <button class="pill primary" id="dTryIt">${icon('type', 14)}Try it</button>${e.external ? '' : `
@@ -2634,7 +2621,9 @@ async function makePDF(e, btn) {
     const page = (bg = '#ffffff') => { const c = document.createElement('canvas'); c.width = PW; c.height = PHh; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, PW, PHh); x.fillStyle = '#16181c'; pages.push(c); return x; };
     const foot = (x, n) => { x.font = `500 20px ${ui}`; x.fillStyle = '#606773'; x.fillText(`${cutName(st)} · font guide · page ${n} · FFFonts`, M, PHh - 56); x.fillStyle = '#16181c'; };
     const fit = (x, text, max, size, family) => { let s = size; do { x.font = `${s}px ${family}`; s -= 4; } while (x.measureText(text).width > max && s > 20); return s + 4; };
-    let x = page(e.color);
+    const cover = headBg(e);
+    let x = page(cover.bg);
+    x.fillStyle = bannerTone(cover.bg)==='light' ? '#121418' : '#fff';
     x.font = `600 26px ${ui}`; x.fillText('Handwritten font', M, M + 20);
     const s1 = fit(x, e.name, PW - 2 * M, 230, hf); x.font = `${s1}px ${hf}`; x.fillText(e.name, M, 520);
     x.font = `500 30px ${ui}`; x.fillText(`by ${e.designer || 'FFFonts'}`, M, 600);
