@@ -1179,21 +1179,10 @@ function classDef(map) { // gid->class (>0)
   const w = bw(); w.u16(2); w.u16(rg.length); rg.forEach(r => { w.u16(r[0]); w.u16(r[1]); w.u16(r[2]); }); return w.out();
 }
 function layoutTable(feature, lookups) {
-  // Each feature points to its own lookup. Contextual GSUB also has
-  // auxiliary lookups reached through lookup 0 alone.
-  const tags = Array.isArray(feature) ? feature : [feature];
-  const w = bw(), scripts = bw(), features = bw();
-  scripts.u16(2);
-  scripts.tag('DFLT'); scripts.u16(14);
-  scripts.tag('latn'); scripts.u16(14 + 10 + 2*tags.length);
-  for (let i=0; i<2; i++) {
-    for (const value of [4,0,0,0xffff,tags.length]) scripts.u16(value);
-    tags.forEach((_,index)=>scripts.u16(index));
-  }
-  features.u16(tags.length);
-  tags.forEach((tag,i)=>{ features.tag(tag); features.u16(2+6*tags.length+6*i); });
-  tags.forEach((_,i)=>{ features.u16(0); features.u16(1); features.u16(i); });
-  const scriptList = scripts.out(), featList = features.out();
+  // lookups: [{type, subs:[Uint8Array]}]; feature uses lookup 0
+  const w = bw();
+  const scriptList = (() => { const s = bw(); s.u16(2); s.tag('DFLT'); s.u16(14); s.tag('latn'); s.u16(26); for (let i = 0; i < 2; i++) { s.u16(4); s.u16(0); s.u16(0); s.u16(0xFFFF); s.u16(1); s.u16(0); } return s.out(); })();
+  const featList = (() => { const s = bw(); s.u16(1); s.tag(feature); s.u16(8); s.u16(0); s.u16(1); s.u16(0); return s.out(); })();
   const lookupList = (() => {
     const tabs = lookups.map(L => { const s = bw(); s.u16(L.type); s.u16(0); s.u16(L.subs.length); let off = 6 + 2 * L.subs.length; L.subs.forEach(sb => { s.u16(off); off += sb.length; }); L.subs.forEach(sb => s.bytes(sb)); return s.out(); });
     const s = bw(); s.u16(tabs.length); let off = 2 + 2 * tabs.length; tabs.forEach(t => { s.u16(off); off += t.length; }); tabs.forEach(t => s.bytes(t)); return s.out();
@@ -1221,21 +1210,11 @@ function liftGPOS(samples,h) {
     offset+=2+4*row.length;
   }
   w.bytes(cov);
-  // Default kern plus four optional tenths, matching tools/preview_kerning.py.
-  const headerBytes = w.out();
-  const lookups = [10,1,2,4,8].map(step => {
-    const sub = bw();
-    sub.bytes(headerBytes);
-    for (const row of rows.values()) {
-      sub.u16(row.length);
-      for (const [second,value] of row) {
-        sub.u16(second);
-        sub.i16(Math.round(value*step/10));
-      }
-    }
-    return {type:2,subs:[sub.out()]};
-  });
-  return layoutTable(['kern','kr01','kr02','kr04','kr08'],lookups);
+  for(const row of rows.values()) {
+    w.u16(row.length);
+    for(const [second,value] of row) {w.u16(second);w.i16(value);}
+  }
+  return layoutTable('kern',[{type:2,subs:[w.out()]}]);
 }
 
 function buildGPOS(res) {

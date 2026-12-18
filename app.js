@@ -85,7 +85,7 @@ async function resolveLoose() {
   const cuts = ['Regular','Round','Blur','Textured','Round Textured','Blur Textured'];
   const styles = Object.fromEntries(cuts.map(style => {
     const slug = style.toLowerCase().replaceAll(' ', '-');
-    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=9")')];
+    return [style, new FontFace('Loose-Cursive-'+slug, 'url("previews/cuts/joined-loose-'+slug+'.woff2?v=10")')];
   }));
   try { await styles.Regular.load(); }
   catch (error) { console.warn('Loose cover unavailable', error); return; }
@@ -126,7 +126,7 @@ async function compileEntry(e, full, weightOnly = false) {
     try {
       const samples = await Promise.all((e.samples || []).map(async sample =>
         ({ ...sample, img: await createImageBitmap(sample.img) })));
-      worker = new Worker('preset-worker.js?v=flow9');
+      worker = new Worker('preset-worker.js?v=flow8');
       return await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = worker.onmessageerror = reject;
@@ -161,7 +161,7 @@ async function resolveRunno() {
     document.fonts.add(headline);
     renderHeroWord();
   }).catch(error=>console.warn('Headline unavailable',error));
-  const face = new FontFace('Runno-Cursive', 'url("previews/cuts/joined-runno.woff2?v=9")');
+  const face = new FontFace('Runno-Cursive', 'url("previews/cuts/joined-runno.woff2?v=10")');
   try {
     await face.load();
     document.fonts.add(face);
@@ -177,7 +177,7 @@ async function resolveBallpointe() {
   const e=PRESETS.find(p=>p.id==='ballpointe');
   const styles = await Promise.all(['Cursive','Print'].map(async style => {
     const family = 'Belmonte-' + style;
-    const file = style==='Cursive' ? 'joined-belmonte-cursive.woff2?v=9' : 'belmonte-print.woff2';
+    const file = style==='Cursive' ? 'joined-belmonte-cursive.woff2?v=10' : 'belmonte-print.woff2';
     const face = new FontFace(family, 'url("local-fonts/' + file + '")');
     await face.load();
     return [style, face];
@@ -1112,7 +1112,7 @@ async function switchCut(e,base,control) {
     const text = $('#tArea').value, scroll = $('#dscroll').scrollTop;
     const custom = $('#cuArea')?.value;
     const chosen = $('#ds-test .segc:not(.cutSwitch) [aria-pressed=true]')?.textContent;
-    const sizes = ['tSize','tLead'].map(id=>[id,$('#'+id).value]);
+    const sizes = ['tSize','tTrack','tLead'].map(id=>[id,$('#'+id).value]);
     releaseDetail(); DET = result; renderDetail(result);
     $('#tArea').value = text;
     if (custom != null) $('#cuArea').value = custom;
@@ -2350,9 +2350,7 @@ function showAll(e, sectionsList) {
   const cursive = st.base==='script';
   const controls = [
     { k:'Size', label:'Size', min:14, max:160, step:1, f:v=>v+' px', v:64 },
-    cursive
-      ? { k:'Kern', label:'Kerning', min:0, max:200, step:10, f:v=>v+'%', v:100 }
-      : { k:'Track', label:'Tracking', min:-.1, max:.4, step:.01, f:v=>(+v).toFixed(2)+' em', v:0 },
+    { k:'Track', label:'Letter spacing', min:-.1, max:.4, step:.01, f:v=>(+v).toFixed(2)+' em', v:0 },
     { k:'Lead', label:'Leading', min:.8, max:2, step:.05, f:v=>(+v).toFixed(2), v:1.2 }
   ];
   const H = {
@@ -2508,15 +2506,8 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
       for (const t of controls) $('#t'+t.k+'V').textContent = t.f($('#t'+t.k).value);
       ta.style.fontSize = $('#tSize').value + 'px';
       ta.style.lineHeight = $('#tLead').value;
-      if (cursive) {
-        // Scale measured pairs only. Keep contextual joins at their anchors.
-        const units = $('#tKern').valueAsNumber / 10;
-        const extra = units >= 10 ? units-10 : units;
-        const features = ['"calt" 1', '"kern" '+Number(units>=10)];
-        for (const step of [1,2,4,8]) if (extra & step) features.push('"kr0'+step+'" 1');
-        for (const el of samples) el.style.fontFeatureSettings = features.join(', ');
-      } else {
-        ta.style.letterSpacing = $('#tTrack').value + 'em';
+      for (const el of samples) el.style.letterSpacing = $('#tTrack').value + 'em';
+      if (!cursive) {
         ta.style.fontFeatureSettings = $('#tCalt').checked ? '"calt" 1' : '"calt" 0';
         for (const el of samples) el.style.fontKerning = $('#tKern').checked ? 'normal' : 'none';
       }
