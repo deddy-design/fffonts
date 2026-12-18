@@ -629,6 +629,10 @@ $('#goBtn').addEventListener('click', async () => {
 });
 /* generating sequence */
 const gridCell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--grid-cell'));
+const loadingDots = '<span class="loadingDots" aria-hidden="true">...</span>';
+function loadingText(el, text) {
+  el.innerHTML=esc(text)+loadingDots;
+}
 async function generateWith(prepare) {
   const host = $('#genx'), label = $('#gTitle'), frame = $('#frame');
   const motion = !calm();
@@ -636,9 +640,9 @@ async function generateWith(prepare) {
   frame.inert = true;
   host.hidden = false;
   host.classList.add('on');
-  label.textContent = 'Your handwriting is taking shape…';
+  loadingText(label, 'Your handwriting is taking shape');
   const timer = setTimeout(() => {
-    label.textContent = 'Giving the rest of the alphabet your touch…';
+    loadingText(label, 'Giving the rest of the alphabet your touch');
   }, 2700);
   try {
     if (motion && typeof generationTunnel === 'function') {
@@ -703,7 +707,8 @@ function photoStep(step) {
   $('#phReview').hidden = !review;
   $('#phActions').hidden = !review || !PH?.boxes.length;
   $('#phBusy').hidden = !busy;
-  $('#phBusy').textContent = busy ? 'Reading your handwriting…' : '';
+  if (busy) loadingText($('#phBusy'), 'Reading your handwriting');
+  else $('#phBusy').textContent = '';
   $('.phBody').scrollTop = 0;
 }
 function showPhotoTips(open) {
@@ -1569,7 +1574,7 @@ function renderRight() {
     ${i.fromSamples ? `<div class="sec"><div class="sh">Written by hand <span>${i.fromSamples} letters</span></div><div class="handchips">${[...i.sampleChars].map(c => `<span>${esc(c)}</span>`).join('')}</div></div>` : ''}
     ${i.hand ? `<div class="sec"><div class="sh">How you write <span>used for every other letter</span></div><div class="htraits">${[['Stroke contrast', i.hand.weights && i.hand.variable ? 'varies by direction' : 'even'], ...(i.hand.force ? [['Pressure','from stylus']] : []), ['Vertical lines', i.hand.bowV ? `bowed ${i.hand.bowV > 0 ? 'right' : 'left'} ${Math.round(Math.abs(i.hand.bowV) * 100)}%` : 'straight'], ['Horizontal lines', i.hand.tilt ? `${i.hand.tilt > 0 ? 'rising' : 'falling'} ${Math.abs(i.hand.tilt)}°` : 'level'], ['Curves', i.hand.corner > .5 ? 'angular, with corners' : i.hand.corner < .2 ? 'very smooth' : 'smooth'], ['Loops', i.hand.ring ? 'from your sample' : i.hand.gap > .02 ? 'left slightly open' : 'closed'], ['Line jitter', i.hand.jitter > .006 ? 'shaky' : i.hand.jitter > .002 ? 'a little' : 'steady']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></div>` : ''}
     ${i.derivedChars ? `<div class="sec"><div class="sh">Rebuilt from your strokes <span>${i.derivedChars.length} letters</span></div><p class="pdesc" style="margin-bottom:8px">Cut and reassembled from your own stems, bowls and arches, so they share your anatomy.</p><div class="handchips">${[...i.derivedChars].map(c => `<span>${esc(c)}</span>`).join('')}</div></div>` : ''}
-    <div class="sec"><div class="stack">${CUR === 'draft' ? `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details page</button><button class="pill" data-act="save">${icon('save', 15)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details</button><button class="pill" data-act="pdf">${icon('book', 15)}PDF guide</button>`}<button class="pill" data-act="otf">${icon('download', 15)}${downloadLabel(e)}</button></div>${CUR === 'draft' ? `<p class="muted" style="font-size:11.5px">The preview holds the basic set. Saving or exporting builds the full font with accents.</p>` : ''}</div>` : `<div class="sec"><div class="locked">Preparing font…</div></div>`;
+    <div class="sec"><div class="stack">${CUR === 'draft' ? `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details page</button><button class="pill" data-act="save">${icon('save', 15)}${S.editingId ? 'Update saved font' : 'Save font'}</button>` : `<button class="pill acc" data-act="det">${icon('upright', 15)}Open details</button><button class="pill" data-act="pdf">${icon('book', 15)}PDF guide</button>`}<button class="pill" data-act="otf">${icon('download', 15)}${downloadLabel(e)}</button></div>${CUR === 'draft' ? `<p class="muted" style="font-size:11.5px">The preview holds the basic set. Saving or exporting builds the full font with accents.</p>` : ''}</div>` : `<div class="sec"><div class="locked">Preparing font${loadingDots}</div></div>`;
 }
 $('#rInfo').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; if (a === 'save') openSave(); if (a === 'det') openDetail(CUR); if (a === 'pdf') makePDF(curEntry(), b); if (a === 'otf') downloadOTF(CUR, b); });
 const panelTabs = [$('#rtStyle'), $('#rtW'), $('#rtInfo')];
@@ -1735,7 +1740,7 @@ function companion(e) {
 async function downloadOTF(id, btn, selected) {
   const e = selected || (id === 'draft' ? draft : activeEntry(FONTS.get(id) || await openMine(id)));
   if (e?.external) return;
-  if (!e) return; const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.textContent = 'Building…'; }
+  if (!e) return; const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; loadingText(btn, 'Building'); }
   try {
     await ensureFull(e);
     if (pairedExport(e)) {
@@ -1841,7 +1846,7 @@ function askDelete(id) {
   const btn = $('#cfYes');
   btn.onclick = async () => {
     $('#cfOvl').setAttribute('aria-busy', 'true');
-    $('#cfNo').disabled = btn.disabled = true; btn.textContent = 'Deleting…';
+    $('#cfNo').disabled = btn.disabled = true; loadingText(btn, 'Deleting');
     const removed = await store.del(id);
     $('#cfOvl').removeAttribute('aria-busy');
     $('#cfNo').disabled = btn.disabled = false; btn.textContent = 'Delete';
@@ -1924,7 +1929,7 @@ function renderWeights() {
   box.innerHTML = `<div class="sec"><p class="pdesc">Six weights from the same hand. Each one is a full .otf with its own name, so apps group them as one family.</p></div>
   <div class="sec"><div class="wtools"><span>${WSEL.size} of 6 selected</span><button id="wAll" ${WBUSY ? 'disabled' : ''}>${WSEL.size === 6 ? 'Select none' : 'Select all'}</button></div>
   <div class="wlist">${WEIGHTS.map(W => `<div class="wrow"><input type="checkbox" data-w="${W.name}" ${WSEL.has(W.name) ? 'checked' : ''} aria-label="Include ${W.name}"><span class="wn"><b>${W.name}</b><small>${W.cls}</small></span><span class="ws ${w[W.name] ? '' : 'wait'}" style="${w[W.name] ? `font-family:'${w[W.name].family}'` : ''}">${w[W.name] ? 'Handgloves' : 'Not built yet'}</span><button class="ib sm" ${WBUSY ? 'disabled' : ''} data-wdl="${W.name}" aria-label="Download ${W.name}" title="Download ${W.name}">${icon('download', 14)}</button></div>`).join('')}</div></div>
-  <div class="sec"><div class="stack"><button class="pill" id="wGen" ${WBUSY || done === 6 ? 'disabled' : ''}>${icon('sparkle', 14)}${done === 6 ? 'All weights built' : WBUSY ? 'Building… ' + done + '/6 ready' : 'Build all weights'}</button><button class="pill acc" id="wZip" ${!WSEL.size || WBUSY ? 'disabled' : ''}>${icon('zip', 14)}Download ${WSEL.size === 1 ? [...WSEL][0] : WSEL.size + ' weights'} ${WSEL.size === 1 ? '.otf' : '(.zip)'}</button></div><p class="pdesc" style="margin-top:8px">Each weight takes a few seconds to build.</p></div>`;
+  <div class="sec"><div class="stack"><button class="pill" id="wGen" ${WBUSY || done === 6 ? 'disabled' : ''}>${icon('sparkle', 14)}${done === 6 ? 'All weights built' : WBUSY ? 'Building' + loadingDots + ' ' + done + '/6 ready' : 'Build all weights'}</button><button class="pill acc" id="wZip" ${!WSEL.size || WBUSY ? 'disabled' : ''}>${icon('zip', 14)}Download ${WSEL.size === 1 ? [...WSEL][0] : WSEL.size + ' weights'} ${WSEL.size === 1 ? '.otf' : '(.zip)'}</button></div><p class="pdesc" style="margin-top:8px">Each weight takes a few seconds to build.</p></div>`;
   if (focus) {
     const selector = focus.id ? '#' + focus.id : focus.dataset.w ? '[data-w="' + focus.dataset.w + '"]' : '[data-wdl="' + focus.dataset.wdl + '"]';
     box.querySelector(selector)?.focus({ preventScroll: true });
@@ -2037,7 +2042,7 @@ $('#svGo').addEventListener('click', async () => {
   if (!validName($('#svName'), S.editingId)) return;
   const name = $('#svName').value.trim(), designer = $('#svBy').value.trim() || 'Anonymous', desc = $('#svDesc').value.trim();
   $('#svOvl').setAttribute('aria-busy','true');
-  const btn = $('#svGo'), label = btn.textContent; $('#svCancel').disabled = btn.disabled = true; btn.textContent = 'Saving…';
+  const btn = $('#svGo'), label = btn.textContent; $('#svCancel').disabled = btn.disabled = true; loadingText(btn, 'Saving');
   try {
     const old = MINE.find(r => r.id === S.editingId);
     const id = old ? old.id : 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), now = Date.now();
@@ -2117,7 +2122,7 @@ async function showDetail(id) {
   let e = FONTS.get(id);
   pending.style.setProperty('--cover', e?.color || 'var(--acc)');
   pending.innerHTML = `<div class="pageTurn" aria-hidden="true"><i></i><i></i><i></i></div>
-    <strong>Opening ${esc(e?.name || 'your font')}…</strong>
+    <strong>Opening ${esc(e?.name || 'your font')}${loadingDots}</strong>
     <span>In a moment, you can try it in your own words.</span>`;
   $('#dBack').focus({preventScroll:true});
   const timer = setTimeout(() => {
@@ -2275,15 +2280,18 @@ function renderDetail(e) {
 }
 function fontTerms(e) {
   const name=entryName(e);
-  if (e.external) {
-    const copy=`${name} is part of the FFFonts collection. Try it here for free. Use outside FFFonts requires a separate license.`;
-    return {name,copy,label:'Download preview terms',file:'preview-terms',
-      text:`FFFonts preview terms — ${name}\n\n${copy}\n\nThese terms cover the online preview only. They do not grant permission to redistribute the font files.\n\nhttps://fffonts.vercel.app/`};
-  }
-  const source=e.kind==='mine' || e.id==='draft' ? 'was created with FFFonts' : 'is part of the FFFonts collection';
-  const copy=`${name} ${source}. Use it for free in any project, personal or commercial.`;
-  return {name,copy,label:'Download license',file:'license',
-    text:`FFFonts license — ${name}\n\n${copy}\n\nKeep the credits embedded in the font file.\n\nhttps://fffonts.vercel.app/`};
+  const madeHere=e.kind==='mine' || e.id==='draft';
+  const copy=madeHere
+    ? `${name} was created with FFFonts. It’s yours to use for free in personal and commercial projects.`
+    : e.external
+      ? `${name} is part of the FFFonts collection. Personal previews are free on FFFonts. A separate license is needed to use this font elsewhere.`
+      : `${name} is part of the FFFonts collection. Try it here or use it in your personal projects for free.`;
+  const note=madeHere ? '' : 'Create a font from your own handwriting on FFFonts and use it for free in both personal and commercial projects.';
+  const scope=e.external ? 'preview terms' : 'license';
+  const text=[`FFFonts ${scope} — ${name}`,copy,note,
+    e.external ? '' : 'Keep the credits embedded in the font file.',
+    'https://fffonts.vercel.app/'].filter(Boolean).join('\n\n');
+  return {name,copy,note,text,label:'Download '+scope,file:scope.replace(' ','-')};
 }
 
 function showAll(e, sectionsList) {
@@ -2307,7 +2315,7 @@ function showAll(e, sectionsList) {
       <textarea class="tarea" id="tArea" spellcheck="false" aria-label="Test text" style="font-family:${fam}">${esc(e.desc && isMine ? e.name + '\n' + e.desc : e.name + '\n' + (preset ? preset.line : 'I love writing letters to Grandma.'))}</textarea>
       <div class="water">${[14, 18, 24, 32, 48, 72].map(s => `<div><span>${s} px</span><p style="font-family:${fam};font-size:${s}px">A short sentence to see ${esc(e.name)} at this size.</p></div>`).join('')}</div></div>`,
     weights: () => `<p class="lede">Six weights from the same hand, Thin to Black. Each is its own .otf, so apps group them as one family.</p>
-      <div class="dwlist">${WEIGHTS.map(W => `<div class="dwrow" data-dw="${W.name}"><span class="dwn"><b>${W.name}</b><small>${W.cls}</small></span><span class="dws wait">Waiting…</span><button class="ib" data-dwdl="${W.name}" aria-label="Download ${W.name} .otf" disabled>${icon('download', 16)}</button></div>`).join('')}</div>
+      <div class="dwlist">${WEIGHTS.map(W => `<div class="dwrow" data-dw="${W.name}"><span class="dwn"><b>${W.name}</b><small>${W.cls}</small></span><span class="dws wait">Waiting${loadingDots}</span><button class="ib" data-dwdl="${W.name}" aria-label="Download ${W.name} .otf" disabled>${icon('download', 16)}</button></div>`).join('')}</div>
       <div class="stack" style="margin-top:14px;flex-direction:row;flex-wrap:wrap"><button class="pill acc" id="retryWeights" hidden>Retry failed weights</button><span id="weightStatus" role="status" class="muted"></span><button class="pill acc" id="dwZip" disabled>${icon('zip', 14)}Download family (.zip)</button></div>`,
     custom: () => `<div class="cust"><div class="cctl">${TUNE.map(t => { const v = st[t.k] ?? (t.k === 'width' || t.k === 'spacing' ? 1 : 0); return tuneCtl(t, v, 'cu-' + t.k, 'cv-' + t.k, v, false); }).join('')}
       <div class="stack" style="margin-top:6px"><button class="pill acc" id="cuDl">${icon('download', 14)}Download this version</button><button class="pill ghost" id="cuReset">${icon('undo', 14)}Reset</button></div><p class="pdesc" id="cuNote" role="status">Changes stay here until you download. The original ${esc(e.name)} is untouched.</p></div>
@@ -2338,6 +2346,7 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
       <div class="two" style="margin-top:16px"><div><b>For t-shirts and screen printing</b><p class="muted" style="margin-top:6px">So lines don't break up in print, use at least <b style="color:var(--ink)">${mp} pt</b>. At that size the stroke is about 0.8 mm and capitals are ${(0.7 * mp * 0.3528 / 10).toFixed(1)} cm tall. Before sending to a printer or DTF shop, convert text to outlines (Create Outlines in Illustrator, Outline Stroke or Flatten in Figma) so the font can't be swapped.</p></div>
       <div><b>For websites</b><div class="codebox"><pre><code>${esc(css)}</code></pre><button class="pill" id="copyCss">Copy</button></div></div></div>`,
     license: () => `<p class="licenseCopy">${esc(terms.copy)}</p>
+      ${terms.note ? `<p class="licenseCopy muted" style="margin-top:10px">${esc(terms.note)}</p>` : ''}
       <button class="pill" id="licenseDownload">${icon('download',15)}${terms.label} (.txt)</button>`,
   };
   if (e.external) H.styles = () => styleSamples(e);
@@ -2382,7 +2391,7 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
       const t = TUNE.find(x => x.k === inp.dataset.k);
       V.st[t.k] = +inp.value;
       $('#cv-' + t.k).textContent = t.f(+inp.value);
-      version = ++sequence; note.textContent = 'Updating preview…';
+      version = ++sequence; loadingText(note, 'Updating preview');
       clearTimeout(timer); timer = setTimeout(rebuild, 180);
     });
     $('#cuReset').addEventListener('click', () => {
@@ -2396,7 +2405,7 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
     });
     $('#cuDl').addEventListener('click', async event => {
       const b = event.currentTarget, old = b.innerHTML, st = { ...V.st };
-      b.disabled = true; b.textContent = 'Building…';
+      b.disabled = true; loadingText(b, 'Building');
       try {
         const { otf } = await compileEntry({ ...V, st }, true, true);
         await saveFile(cutFile(st) + '-Regular.otf', otf, 'otf');
@@ -2414,7 +2423,7 @@ AaBbCcDdEe 0123456789</textarea></div></div>`,
       for (const W of WEIGHTS) {
         if (!section.isConnected || $('#detail')._closing) return;
         const row = section.querySelector('[data-dw="' + W.name + '"]'), sp = row.querySelector('.dws');
-        sp.textContent = 'Preparing…';
+        loadingText(sp, 'Preparing');
         try {
           const w = await buildWeight(e, W);
           sp.classList.remove('wait'); sp.style.fontFamily = "'" + w.family + "'"; sp.textContent = sample;
@@ -2510,7 +2519,7 @@ function loadScript(src) {
 }
 function wrapText(x, text, X, Y, maxW, lh) { const words = String(text).split(/\s+/); let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { x.fillText(line, X, Y); Y += lh; line = w; } else line = t; } if (line) { x.fillText(line, X, Y); Y += lh; } return Y; }
 async function makePDF(e, btn) {
-  const old = btn.innerHTML; btn.disabled = true; btn.textContent = 'Making PDF…';
+  const old = btn.innerHTML; btn.disabled = true; loadingText(btn, 'Making PDF');
   try {
     await ensureFull(e);
     await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
@@ -2553,7 +2562,8 @@ async function makePDF(e, btn) {
     x.font = `600 26px ${ui}`; x.fillText('For t-shirts and screen printing', M, y5 + 30); x.font = `400 22px ${ui}`;
     y5 = wrapText(x, `Use at least ${minPt(st.pen)} pt so strokes are about 0.8 mm thick. Convert text to outlines before sending files to a printer or DTF shop.`, M, y5 + 70, PW - 2 * M, 32);
     x.font = `600 26px ${ui}`; x.fillText('License', M, y5 + 30); x.font = `400 22px ${ui}`;
-    wrapText(x, fontTerms(e).copy, M, y5 + 70, PW - 2 * M, 32);
+    const terms=fontTerms(e);
+    wrapText(x, [terms.copy,terms.note].join(' '), M, y5 + 70, PW - 2 * M, 32);
     foot(x, 4);
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     pages.forEach((c, n) => { if (n) pdf.addPage(); pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297); });
